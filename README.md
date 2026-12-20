@@ -62,6 +62,8 @@ On a touch screen, use the arrows and action buttons. Landscape provides the lar
 
 Press F to see all 36 fighters and their moves. Click or tap a portrait, or move the selection with the arrow keys. Press Enter, double-click the portrait or use the gold button to equip. The check mark shows your current fighter. Your player name, position, progress and items carry over. Switching removes your active projectiles and preserves cooldowns.
 
+![Hold a direction and press J for Goro’s hammer, Raigo’s spear, Bolt’s two punches or Viper’s back toss](docs/side-tilts.jpg)
+
 Select Specials, Ground, Air or Smash in the fighter menu and click any move to watch it at 40% speed. Drag the slider to freeze a frame. Press V or click Hitboxes. Red shows where an attack can connect and cyan shows where the fighter can be hit. The animation and the server evaluate the same moving shapes each simulation step. A glow or spark outside these shapes deals no damage.
 
 All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. After a jab, sweep or aerial strike connects, you can interrupt the recovery with a jump, dash, L or a special. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
@@ -72,38 +74,40 @@ All four directions of B have separate cooldowns. K also works for every special
 | Goro | Iron Rush | Anchor Chain | Fault Line | Anvil Drop | Skybreaker | Bell Crusher |
 | Nami | Tide Orb | Undertow | Whirlpool | Mist Step | Wellspring | Deep Freeze |
 | Rook | Feather Fan | Return Flight | Skyfall | Talon Kick | Jetstream | Gale Break |
-| Pip | Seed Skip | Overstep | Briar Snare | Spring Kick | Cloud Hop | Bitter Bloom |
-| Mori | Loose Change | Wheel Kick | Time Bomb | Pinwheel | Sky Hook | Cash Out |
-| Anko | Kiln Breaker | Guard Rush | Aftershock | Skull Drop | Uppercut | Drop Hammer |
-| Sable | Last Light | Crescent | Halo Guard | Flying Kick | Jet Lift | Sheath Cut |
-| Raigo | King’s Reach | Skewer | Updraft | Skull Drop | Sky Hook | Lion’s Standard |
-| Iris | Eclipse | Flash Cut | Cloudburst | Air Brake | Cold Front | Omen |
-| Ashpaw | Coal Pounce | Bank Shot | Time Bomb | Spring Kick | Cloud Hop | Tail Flare |
-| Mistfang | Pale Hunt | Slipstream | Spirit Veil | Flying Kick | Cold Front | Winter Bite |
-| Embermane | Wildfire | Guard Rush | Reversal | Pinwheel | Jet Lift | Furnace Roar |
-| Iron Tusk | Rampage | Grapple | Aftershock | Skull Drop | Uppercut | Gate Crasher |
-| Hollow King | Soul Reaper | Flash Cut | Gravity Well | Pinwheel | Sky Hook | Last Rites |
-| Storm Dragon | Thunder Road | Overstep | Hailstorm | Flying Kick | Jet Lift | Thunderjaw |
-| Rin | Crimson Arc | Flash Cut | Updraft | Flying Kick | Sky Hook | Heartfire |
-| Bolt | Rocket Fist | Guard Rush | Gravity Well | Skull Drop | Uppercut | Overdrive |
-| Hex | Nine Lives | Pursuit | Spirit Veil | Air Brake | Cloud Hop | Bad Luck |
-| Tao | Open Palm | Wheel Kick | Aftershock | Spring Kick | Uppercut | Temple Bell |
-| Skip | Tongue Lash | Flash Cut | Briar Snare | Spring Kick | Jet Lift | Lily Strike |
-| Sol | Daybreak | Guard Rush | Halo Guard | Pinwheel | Uppercut | High Noon |
-| Scarab | Horn Toss | Skewer | Reversal | Skull Drop | Sky Hook | Shell Split |
-| Yule | Rime Arrow | Crosswind | Hailstorm | Air Brake | Cold Front | Ice Rack |
-| Tide | Broadside | Grapple | Time Bomb | Flying Kick | Jet Lift | Keelhaul |
-| Luma | Lantern Dance | Pursuit | Halo Guard | Spring Kick | Cloud Hop | Star Dust |
-| Crag | Rock Garden | Bank Shot | Updraft | Skull Drop | Uppercut | Landslide |
-| Viper | Venom Spit | Slipstream | Briar Snare | Pinwheel | Sky Hook | Coil Break |
-| Nova | Launch Pad | Skewer | Time Bomb | Flying Kick | Jet Lift | Blast Off |
-| Kite | Wing Shear | Overstep | Hailstorm | Spring Kick | Jet Lift | Slip Wing |
-| Oak | Bamboo Flute | Crescent | Briar Snare | Pinwheel | Sky Hook | Old Growth |
-| Fin | Undertow Bite | Slipstream | Gravity Well | Skull Drop | Uppercut | Breaker |
-| Mochi | Gum Drops | Wheel Kick | Reversal | Spring Kick | Cloud Hop | Sugar Rush |
-| Veil | Paper Parade | Crescent | Spirit Veil | Pinwheel | Cold Front | Encore |
-| Cinder | Falling Coals | Guard Rush | Time Bomb | Skull Drop | Uppercut | Burning Oath |
-| Echo | Double Beat | Bank Shot | Cloudburst | Spring Kick | Cloud Hop | Final Beat |
+| Pip | Seed Skip | Bramble vault | Briar snare | Spring Kick | Seedling Step | Bitter Bloom |
+| Mori | Loose Change | Wheel kick | Coin fuse | Pinwheel | Purse Swing | Cash Out |
+| Anko | Kiln Breaker | Forge ram | Aftershock | Skull Drop | Forge Lift | Drop Hammer |
+| Sable | Last Light | Crescent | Steel halo | Flying Kick | Moon Gate | Sheath Cut |
+| Raigo | King’s Reach | Banner lance | Spear line | Skull Drop | Standard Vault | Lion’s Standard |
+| Iris | Eclipse | Moon gate | Nightfall | Air Brake | Lunar Parallax | Omen |
+| Ashpaw | Coal Pounce | Skipping coal | Flare pit | Spring Kick | Coal Skip | Tail Flare |
+| Mistfang | Pale Hunt | Whiteout | Cold breath | Flying Kick | Frost Fang | Winter Bite |
+| Embermane | Wildfire | Furnace leap | Roar | Pinwheel | Cinder Wheel | Furnace Roar |
+| Iron Tusk | Rampage | Tusk hook | Stomp | Skull Drop | Siege Ramp | Gate Crasher |
+| Hollow King | Soul Reaper | Grave passage | Royal summons | Pinwheel | Royal Decree | Last Rites |
+| Storm Dragon | Thunder Road | Thunder sail | Cloud fracture | Flying Kick | Storm Wing | Thunderjaw |
+| Rin | Crimson Arc | Flash cut | Flame pillars | Flying Kick | Scarlet Arch | Heartfire |
+| Bolt | Rocket Fist | Piston drive | Magnet lock | Skull Drop | Second Gear | Overdrive |
+| Hex | Nine Lives | Black cats | Borrowed breath | Air Brake | Cat’s Cradle | Bad Luck |
+| Tao | Open Palm | Temple wheel | Temple tremor | Spring Kick | Temple Step | Temple Bell |
+| Skip | Tongue Lash | Reed blade | Lily pad | Spring Kick | Reed Switch | Lily Strike |
+| Sol | Daybreak | Sun shield | Solar orbit | Pinwheel | Sun halo | High Noon |
+| Scarab | Horn Toss | Horn drill | Shell shock | Skull Drop | Horn Jack | Shell Split |
+| Yule | Rime Arrow | Ice fan | Hail curtain | Air Brake | Ice Notch | Ice Rack |
+| Tide | Broadside | Boarding line | Keg toss | Flying Kick | Mast Swing | Keelhaul |
+| Luma | Lantern Dance | Guiding light | Lantern guard | Spring Kick | Lamp Drift | Star Dust |
+| Crag | Rock Garden | Rockslide | Stone spur | Skull Drop | Bedrock | Landslide |
+| Viper | Venom Spit | Shed skin | Snakebite | Pinwheel | Sidewinder | Coil Break |
+| Nova | Launch Pad | Rail launch | Separation | Flying Kick | Stage Two | Blast Off |
+| Kite | Wing Shear | Wind shear | Feather fall | Spring Kick | Thermal | Slip Wing |
+| Oak | Bamboo Flute | Split staff | Snaring root | Pinwheel | Canopy | Old Growth |
+| Fin | Undertow Bite | Riptide | Deep current | Skull Drop | Rip Current | Breaker |
+| Mochi | Gum Drops | Gum roll | Pop pop | Spring Kick | Gum Bounce | Sugar Rush |
+| Veil | Paper Parade | Silk shuttle | Silk screen | Pinwheel | Silk Waltz | Encore |
+| Cinder | Falling Coals | Oath charge | Ember line | Skull Drop | Ash Column | Burning Oath |
+| Echo | Double Beat | Rim shot | Downbeat | Spring Kick | Drum step | Final Beat |
+
+Try the same input with different fighters. Up + B lifts Goro straight overhead, takes Skip in a zigzag and carries Rook into a long glide. Hold a direction for a moment, then press J for a tilt. Raigo hits hardest at the spear tip. Bolt can land a second punch if the target stays close. Viper throws a rival behind her. In the air, try a forward attack with Nova to fire a jet that also pushes you backward.
 
 ## The Silent Bell
 

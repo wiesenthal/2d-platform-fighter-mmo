@@ -75,17 +75,17 @@ export function castArt(battle, f, attack, art) {
         s.radius = 19
         break
       case 'well':
-        s.x = x + face * 120
+        s.x = x + face * (art.offset ?? 120)
         s.radius = 158
         break
       case 'trap':
-        s.x = x + face * 66
+        s.x = x + face * ((art.offset ?? 66) + i * (art.spacing ?? 0))
         s.y += 20
-        s.delay = 0.21
+        s.delay = art.arm ?? 0.21
         s.radius = 74
         break
       case 'spout':
-        s.x = x + face * (70 + i * 94)
+        s.x = x + face * (70 + i * (art.spacing ?? 94))
         s.vy = -speed
         s.vx = 0
         s.delay = i * 0.075
@@ -93,12 +93,12 @@ export function castArt(battle, f, attack, art) {
         s.radius = 43
         break
       case 'storm':
-        s.x = x + face * (70 + i * 112)
+        s.x = x + face * (70 + i * (art.spacing ?? 112))
         s.delay = 0.14 + 0.086 * i
         s.radius = 54
         break
       case 'rain':
-        s.x = x + face * (54 + i * 66)
+        s.x = x + face * (54 + i * (art.spacing ?? 66))
         s.y -= 311
         s.vy = speed
         s.vx = 0
@@ -126,12 +126,12 @@ function moveArt(battle, f, s) {
     case 'pulse':
       s.x = f.x
       s.y = f.y - 46
-      s.radius = (s.count === 1 ? 175 : s.i ? 212 : 126) * Math.min(1, 0.21 + age / life)
+      s.radius = (s.art.radius ?? (s.count === 1 ? 175 : s.i ? 212 : 126)) * Math.min(1, 0.21 + age / life)
       return true
     case 'orbit': {
-      const a = age * 7.3 + (tau * s.i) / s.count
-      s.x = f.x + Math.cos(a) * 110 * s.face
-      s.y = f.y - 50 + Math.sin(a) * 68
+      const a = age * (s.art.spin ?? 7.3) + (tau * s.i) / s.count
+      s.x = f.x + Math.cos(a) * (s.art.ring ?? 110) * s.face
+      s.y = f.y - 50 + Math.sin(a) * (s.art.rise ?? 68)
       return true
     }
     case 'seek': {
@@ -181,7 +181,7 @@ function moveArt(battle, f, s) {
       s.ground = floor[2]
       if (s.vy > 0 && s.y + 19 >= s.ground && s.y < s.ground + 64) {
         s.y = s.ground - 19
-        s.vy = -455 - s.i * 125
+        s.vy = -(s.art.bounce ?? 455) - s.i * 125
       }
     } else if (floor && Math.abs(s.y + 28 - floor[2]) < 95) s.y = floor[2] - 28
   }

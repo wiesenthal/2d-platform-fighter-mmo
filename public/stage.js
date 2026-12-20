@@ -1385,6 +1385,219 @@ function zones(c, shapes, color) {
   c.stroke()
   c.restore()
 }
+// Each mark is drawn in the coordinates of one live contact segment. Disjoint
+// contacts stay separate, so a gap between two prongs is also a visible gap.
+function drawWeapon(c, sample, color) {
+  const { strokes, shape, t } = sample
+  const white = '#fff6d9'
+  const ink = '#24122d'
+  for (let i = 0; i < strokes.length; i++) {
+    const seg = strokes[i]
+    const [ax, ay, bx, by, radius] = seg
+    const len = Math.hypot(bx - ax, by - ay)
+    const r = radius * 0.86
+    const head = i === (shape === 'ribbon' || shape === 'maul' ? strokes.length - 1 : 0)
+    if (head) light(c, bx, by, r * 2.1, color)
+    c.save()
+    c.translate(ax, ay)
+    c.rotate(Math.atan2(by - ay, bx - ax))
+    const line = (r, fill) => capsule(c, [0, 0, len, 0, r], fill)
+    const ring = (x, y, size, width, fill) => {
+      c.beginPath()
+      c.arc(x, y, size, 0, TAU)
+      c.lineWidth = width
+      c.strokeStyle = fill
+      c.stroke()
+    }
+    if (shape === 'maul') {
+      if (head) {
+        path(
+          c,
+          [-r, 0, -r * 0.72, -r, len + r * 0.55, -r, len + r * 0.96, 0, len + r * 0.55, r, -r * 0.72, r],
+          ink,
+        )
+        path(
+          c,
+          [
+            -r * 0.82,
+            0,
+            -r * 0.54,
+            -r * 0.82,
+            len + r * 0.45,
+            -r * 0.82,
+            len + r * 0.7,
+            0,
+            len + r * 0.45,
+            r * 0.82,
+            -r * 0.54,
+            r * 0.82,
+          ],
+          color,
+        )
+        path(
+          c,
+          [-r * 0.54, -r * 0.82, len + r * 0.42, -r * 0.82, len + r * 0.25, -r * 0.41, -r * 0.59, -r * 0.45],
+          white,
+        )
+        rect(c, -r * 0.46, -r * 0.4, len + r * 0.91, r * 1.05, '#382346')
+        rect(c, -r * 0.46, -r * 0.3, len + r * 0.91, r * 0.53, '#61405f')
+        for (const x of [-1, len - 5]) {
+          rect(c, x - 2, -r * 0.88, 11, r * 1.76, ink)
+          rect(c, x, -r * 0.83, 7, r * 1.65, '#b5572e')
+          rect(c, x, -r * 0.76, 6, r * 1.19, '#ffbc4c')
+          rect(c, x, -r * 0.71, 6, 5, white)
+          rect(c, x + 2, -1, 3, 3, ink)
+        }
+        c.translate(len * 0.5, 0)
+        for (const [size, fill] of [
+          [0.85, ink],
+          [0.72, '#ffc358'],
+          [0.53, ink],
+          [0.4, color],
+        ]) {
+          const d = r * size
+          path(c, [-d, 0, 0, -d, d, 0, 0, d], fill)
+        }
+        path(c, [-r * 0.29, 0, 0, -r * 0.37, r * 0.18, -r * 0.12, 0, 0], white)
+      } else {
+        line(8, ink)
+        line(5, '#d38c4d')
+        line(2, white)
+      }
+    } else if (shape === 'lance') {
+      if (!i) {
+        line(6, ink)
+        line(3, '#ae5034')
+        rect(c, 2, -3, len - 27, 2, color)
+        const base = Math.max(0, len - 43)
+        const half = r * 1.18
+        path(c, [base - 3, 0, base + 8, -half, len + r, 0, base + 8, half], ink)
+        path(c, [base, 0, base + 9, 2 - half, len + r - 5, 0, base + 9, half - 2], white)
+        path(c, [base, 0, len + r - 5, 0, base + 9, half - 2], '#c47553')
+        path(c, [base + 2, 0, base + 9, -4, len - 9, 0, base + 9, 4], color)
+        for (let k = 0; k < 3; k++) {
+          rect(c, base - 6 - 6 * k, -5, 4, 10, '#ffad32')
+          rect(c, base - 6 - 6 * k, -4, 4, 3, white)
+        }
+      }
+    } else if (shape === 'fist') {
+      line(r * 0.42, color)
+      path(
+        c,
+        [
+          len - r,
+          -r * 0.4,
+          len - r * 0.3,
+          -r,
+          len + r * 0.65,
+          -r,
+          len + r,
+          -r * 0.45,
+          len + r,
+          r * 0.42,
+          len + r * 0.6,
+          r,
+          len - r * 0.6,
+          r,
+          len - r,
+          r * 0.5,
+        ],
+        color,
+      )
+      path(
+        c,
+        [
+          len - r * 0.25,
+          -r * 0.76,
+          len + r * 0.55,
+          -r * 0.76,
+          len + r * 0.8,
+          -r * 0.25,
+          len + r * 0.56,
+          r * 0.33,
+          len + 0.2 * r,
+          -0.41 * r,
+        ],
+        white,
+      )
+      for (let j = 0; j < 3; j++) {
+        c.fillStyle = white
+        c.fillRect(len - r * 0.22, r * (j * 0.36 - 0.3), r * 0.5, 2)
+      }
+    } else if (shape === 'orbit') {
+      line(r * 0.53, color)
+      const x = len * 0.5
+      c.translate(x, 0)
+      c.rotate(t * TAU)
+      ring(0, 0, r, 5, color)
+      ring(0, 0, r * 0.74, 2, white)
+      path(c, [-r * 0.5, 0, 0, -r * 0.8, r * 0.5, 0, 0, r * 0.8], white)
+    } else if (shape === 'pulse') {
+      line(5, color)
+      line(2, white)
+      for (const x of [0, len * 0.5, len]) {
+        ring(x, 0, r * 0.71, 3, color)
+        ring(x, 0, r * 0.41, 2, white)
+      }
+    } else if (shape === 'ribbon') {
+      line(r * 0.72, ink)
+      line(r * 0.54, color)
+      line(r * 0.13, white)
+      ring(0, 0, r * 0.45, 2, '#ffe4a6')
+      if (head) {
+        path(c, [len - r * 1.9, -r, len + r, 0, len - r * 1.9, r, len - r, 0], ink)
+        path(
+          c,
+          [len - r * 1.45, -r * 0.7, len + r * 0.66, 0, len - r * 1.45, r * 0.7, len - r * 0.7, 0],
+          white,
+        )
+        path(c, [len - r, 0, len + r * 0.66, 0, len - r * 1.45, r * 0.7], color)
+      }
+    } else if (shape === 'briar') {
+      line(5, '#224131')
+      line(3, color)
+      for (const s of [-1, 1]) {
+        path(c, [len * 0.32, 0, len * 0.43, s * r * 0.83, len * 0.75, 0], color)
+        path(c, [len * 0.43, 0, len * 0.43, s * r * 0.53, len * 0.6, 0], white)
+      }
+      path(c, [len - 17, -r * 0.62, len + r, 0, len - 17, r * 0.62, len - 9, 0], white)
+    } else if (shape === 'jet') {
+      path(
+        c,
+        [
+          0,
+          -r * 0.5,
+          len * 0.6,
+          -r,
+          len * 0.48,
+          -r * 0.42,
+          len + r,
+          0,
+          len * 0.52,
+          r * 0.39,
+          len * 0.65,
+          r,
+          0,
+          r * 0.62,
+        ],
+        color,
+      )
+      path(c, [0, -r * 0.35, len * 0.86, 0, 0, r * 0.35], white)
+    } else if (shape === 'tide') {
+      line(r * 0.46, color)
+      ring(len, 0, r * 0.89, 3, white)
+      ring(len * 0.69, -r * 0.38, r * 0.52, 3, color)
+      ring(len * 0.43, r * 0.41, r * 0.29, 2, white)
+    } else {
+      path(c, [0, 0, len * 0.46, -r * 0.62, len * 0.88, -r * 0.77, len + r, 0, len * 0.5, r * 0.23], color)
+      path(c, [len * 0.28, -r * 0.13, len * 0.85, -r * 0.49, len + r, 0], white)
+      if (shape === 'talon')
+        path(c, [len - r * 0.2, -r * 0.48, len + 0.76 * r, 0.18 * r, len - 0.3 * r, r], white)
+    }
+    c.restore()
+  }
+}
+
 function drawStrokes(c, sample, kind) {
   const { strokes, move, t } = sample
   if (!strokes.length) return
@@ -1397,6 +1610,11 @@ function drawStrokes(c, sample, kind) {
   // The bright core follows the leading edge. The translucent width is active.
   for (let j = strokes.length - 1; j >= 0; j--) {
     capsule(c, strokes[j], color + (j ? '38' : '55'))
+  }
+  if (sample.shape) {
+    drawWeapon(c, sample, color)
+    c.restore()
+    return
   }
   if (strokes.length >= 3) {
     const [, , x2, y2, w2] = strokes[2]
@@ -1412,11 +1630,8 @@ function drawStrokes(c, sample, kind) {
     c.stroke()
   }
   if (
-    move === 'rise' ||
-    move === 'upTilt' ||
-    move === 'upPower' ||
-    move === 'upAir' ||
-    move === 'forwardAir'
+    strokes.length >= 3 &&
+    (move === 'rise' || move === 'upTilt' || move === 'upPower' || move === 'upAir' || move === 'forwardAir')
   ) {
     const [, , lastX, lastY] = strokes[2]
     const dx = lastX - bx,

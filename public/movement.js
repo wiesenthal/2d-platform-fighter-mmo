@@ -9,6 +9,8 @@ import {
   cooldownKey,
 } from './commands.js'
 import { actionFrame } from './motion.js'
+import { fly } from './styles.js'
+import { setPace } from './strikes.js'
 import { roster, keys, limit, step as dt, dashTime, riseTime, ladderAt } from './world.js'
 function approach(x, target, speed) {
   return x + limit(target - x, -speed, speed)
@@ -301,15 +303,18 @@ export class Movement {
     if (move === 'rise') {
       if (f.riseCd) return false
       f.riseCd = riseTime
-      f.lock = 0.35
-      f.vy = -(kit?.rise.vy ?? [983, 948, 1010, 890][f.kind])
-      f.vx = f.face * (kit?.rise.vx ?? [280, 0, 95, 800][f.kind])
+      f.vy = -kind.style.vy
+      f.vx = f.face * kind.style.vx
       if (f.kind === 2 || kit?.rise.type === 'leap') f.jumps = Math.max(1, f.jumps)
       f.ground = -1
       f.jumps = Math.min(1, f.jumps)
-      duration = 0.27
+      duration = Math.max(0.27, Math.round(((kind.style.turn + 6) * 1000) / 60) / 1000)
+      f.lock = duration + 0.09
       delay = 0
     }
+    const pace = setPace(f, move, kind)
+    if (pace) [delay, duration] = pace
+    if (!smashes.has(move) && pace) f.lock = Math.max(f.lock, delay + duration + 0.04)
     f.attack = {
       move,
       charge: 0,
@@ -334,7 +339,7 @@ export class Movement {
       atk.charge = Math.min(1, atk.charge + dt / 0.87)
       if (atk.charge < 1 && f.mask & (atk.heldBy ?? keys.power)) return
       atk.charging = false
-      f.lock = 0.31 + atk.charge * 0.12
+      f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
       f.vx = atk.move === 'power' ? atk.face * (360 + atk.charge * 460) : 0
     }
     atk.age += dt
@@ -438,11 +443,11 @@ export class Movement {
       f.queue = 0
     }
     if (f.stun) f.vx *= 0.993
+    else if (f.attack?.move === 'rise') fly(f, spec.style)
     else if (
       !f.dash &&
       !(f.attack?.move === 'special' && f.kind === 1) &&
       !(f.attack?.move === 'side' && f.kind === 0) &&
-      !(f.attack?.move === 'rise' && (f.kind === 3 || spec.kit?.rise.type === 'jet')) &&
       !(f.attack?.fired && spec.kit?.[f.attack.move]?.pattern === 'rush') &&
       f.attack?.move !== 'dashAttack' &&
       f.attack?.move !== 'sweep'

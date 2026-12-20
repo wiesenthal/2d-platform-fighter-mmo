@@ -9,34 +9,263 @@ const cast = (name, detail, pattern, damage, effect, speed, life, options = {}) 
   life,
   ...options,
 })
-const sides = {
-  hook: cast('Grapple', 'Pull a rival into reach for a combo.', 'hook', 11, 'pull', 1540, 0.32),
-  blink: cast('Flash Cut', 'Blink through a line of enemies.', 'blink', 16, 'lift', 0, 0.14),
-  rush: cast('Guard Rush', 'Charge through the first blow.', 'rush', 20, 'push', 1340, 0.23, { armor: 0.13 }),
-  bank: cast('Bank Shot', 'Bounce a shot off the road.', 'bounce', 18, 'lift', 794, 1.14),
-  arc: cast('Crescent', 'Slice out and back for a second hit.', 'return', 12, 'tap', 1080, 0.94),
-  vault: cast('Overstep', 'Leap forward behind a rising blade.', 'rush', 19, 'lift', 1030, 0.32, {
-    hop: 487,
-  }),
-  skewer: cast('Skewer', 'Pierce a whole line at high speed.', 'lance', 17, 'push', 1430, 0.54),
-  stream: cast('Slipstream', 'Ride a low wave and slow your target.', 'rush', 15, 'slow', 1120, 0.31),
-  roll: cast('Wheel Kick', 'Spin forward and rebound on contact.', 'rush', 17, 'spring', 970, 0.36, {
-    hop: 275,
-  }),
-  volley: cast('Crosswind', 'Send a spread across three heights.', 'fan', 10, 'tap', 910, 0.76),
-  hunt: cast('Pursuit', 'Release a spark that tracks a rival.', 'seek', 15, 'tap', 627, 1.22),
-}
-const lows = {
-  root: cast('Briar Snare', 'Set a trap that slows the first intruder.', 'trap', 21, 'slow', 0, 3.8),
-  wave: cast('Aftershock', 'Launch rivals on either side.', 'wave', 20, 'lift', 660, 0.62),
-  storm: cast('Cloudburst', 'Summon three bolts in a line ahead.', 'storm', 15, 'lift', 0, 0.18),
-  coil: cast('Gravity Well', 'Draw a crowd in, then erupt.', 'well', 21, 'lift', 0, 0.91),
-  ring: cast('Halo Guard', 'Two motes orbit you as you move.', 'orbit', 10, 'tap', 0, 1.14),
-  bomb: cast('Time Bomb', 'Plant a blast and leap backward.', 'trap', 26, 'lift', 0, 2.1, { retreat: 650 }),
-  rain: cast('Hailstorm', 'Drop five darts across the road.', 'rain', 11, 'slow', 1230, 0.49),
-  clap: cast('Reversal', 'Push away everyone close to you.', 'pulse', 18, 'push', 0, 0.31),
-  pin: cast('Updraft', 'Lob foes skyward for an air chase.', 'spout', 20, 'lift', 924, 0.36),
-  veil: cast('Spirit Veil', 'Drain damage with a sweeping ring.', 'pulse', 14, 'drain', 0, 0.38),
+// Side and down specials are authored as pairs. A travel speed has a gameplay
+// meaning: it controls how far the technique can reach before its lifetime ends.
+const signatures = {
+  Pip: [
+    cast('Bramble vault', 'Hop over low attacks and scoop a rival upward.', 'rush', 19, 'lift', 1030, 0.32, {
+      hop: 487,
+    }),
+    cast('Briar snare', 'Leave a slowing thorn patch at your feet.', 'trap', 21, 'slow', 0, 3.65, {
+      offset: 38,
+    }),
+  ],
+  Mori: [
+    cast('Wheel kick', 'Rebound off a rival and gain a jump.', 'rush', 17, 'spring', 970, 0.36, { hop: 275 }),
+    cast('Coin fuse', 'Leave a delayed blast as you jump away.', 'trap', 26, 'lift', 0, 0.33, {
+      arm: 0.84,
+      retreat: 650,
+    }),
+  ],
+  Anko: [
+    cast('Forge ram', 'Charge behind a hammer with brief armor.', 'rush', 20, 'push', 1340, 0.23, {
+      armor: 0.13,
+    }),
+    cast('Aftershock', 'Crack the ground on both sides of the forge.', 'wave', 20, 'lift', 660, 0.62),
+  ],
+  Sable: [
+    cast('Crescent', 'A long, fast slash cuts again on its return.', 'return', 12, 'tap', 1180, 0.98),
+    cast('Steel halo', 'Two close blades orbit as you move.', 'orbit', 11, 'tap', 0, 1.1, {
+      ring: 80,
+      spin: 10,
+    }),
+  ],
+  Raigo: [
+    cast('Banner lance', 'Pierce a line and pin the first retreat.', 'lance', 17, 'slow', 1430, 0.53),
+    cast('Spear line', 'Three rising points erupt in sequence.', 'spout', 12, 'lift', 924, 0.36, {
+      count: 3,
+    }),
+  ],
+  Iris: [
+    cast('Moon gate', 'Phase through a crowd and drain health.', 'blink', 15, 'drain', 0, 0.14, {
+      range: 292,
+    }),
+    cast('Nightfall', 'Call down three bolts of cold moonlight.', 'storm', 15, 'slow', 0, 0.18),
+  ],
+  Ashpaw: [
+    cast('Skipping coal', 'Bounce a fast, low coal along the ground.', 'bounce', 18, 'lift', 886, 0.94, {
+      bounce: 293,
+    }),
+    cast('Flare pit', 'Leap backward and leave a warm coal on guard.', 'trap', 21, 'push', 0, 2.1, {
+      retreat: 445,
+      offset: 83,
+    }),
+  ],
+  Mistfang: [
+    cast('Whiteout', 'Chill prey with a low sliding rush.', 'rush', 15, 'slow', 1120, 0.31),
+    cast('Cold breath', 'Slow everyone caught by a spreading frost ring.', 'pulse', 16, 'slow', 0, 0.44, {
+      radius: 208,
+    }),
+  ],
+  Embermane: [
+    cast('Furnace leap', 'Armor through a blow in a rising arc.', 'rush', 18, 'lift', 1090, 0.29, {
+      armor: 0.16,
+      hop: 350,
+    }),
+    cast('Roar', 'Push everyone back with a fast expanding ring.', 'pulse', 18, 'push', 0, 0.25, {
+      radius: 191,
+    }),
+  ],
+  'Iron Tusk': [
+    cast('Tusk hook', 'Pull a distant target into close quarters.', 'hook', 13, 'pull', 1420, 0.36),
+    cast('Stomp', 'Send two heavy ground waves out from your feet.', 'wave', 19, 'push', 517, 0.94),
+  ],
+  'Hollow King': [
+    cast('Grave passage', 'Blink a short distance and chill your wake.', 'blink', 17, 'slow', 0, 0.19, {
+      range: 192,
+    }),
+    cast('Royal summons', 'Draw a crowd together and steal back damage.', 'well', 20, 'drain', 0, 1.13, {
+      offset: 99,
+    }),
+  ],
+  'Storm Dragon': [
+    cast('Thunder sail', 'Fly low over the road and carry a rival.', 'rush', 19, 'carry', 1300, 0.37, {
+      hop: 276,
+    }),
+    cast('Cloud fracture', 'Drop a wide row of bolts from the sky.', 'rain', 11, 'lift', 1420, 0.53, {
+      count: 6,
+      spacing: 84,
+    }),
+  ],
+  Rin: [
+    cast('Flash cut', 'Blink forward and lift your opponent.', 'blink', 16, 'lift', 0, 0.14, { range: 337 }),
+    cast('Flame pillars', 'Two rising flames send opponents sideways.', 'spout', 16, 'push', 1173, 0.29, {
+      count: 2,
+      spacing: 118,
+    }),
+  ],
+  Bolt: [
+    cast('Piston drive', 'A short armored dash resets your dodge on hit.', 'rush', 18, 'reset', 1550, 0.15, {
+      armor: 0.105,
+    }),
+    cast('Magnet lock', 'Pull rivals into a quick point-blank blast.', 'well', 19, 'lift', 0, 0.58, {
+      offset: 48,
+    }),
+  ],
+  Hex: [
+    cast('Black cats', 'Two curses hunt rivals, one after the other.', 'seek', 9, 'slow', 605, 1.32, {
+      count: 2,
+    }),
+    cast('Borrowed breath', 'Drain damage with a close sweeping ring.', 'pulse', 16, 'drain', 0, 0.38, {
+      radius: 149,
+    }),
+  ],
+  Tao: [
+    cast('Temple wheel', 'Vault high and kick the target upward.', 'rush', 18, 'lift', 792, 0.42, {
+      hop: 625,
+    }),
+    cast('Temple tremor', 'Race shockwaves across the floor to slow rivals.', 'wave', 17, 'slow', 960, 0.45),
+  ],
+  Skip: [
+    cast('Reed blade', 'Cross a wide gap, recovering your dodge on hit.', 'blink', 13, 'reset', 0, 0.12, {
+      range: 392,
+    }),
+    cast('Lily pad', 'Jump away from a spring trap that lifts foes.', 'trap', 17, 'lift', 0, 2.7, {
+      arm: 0.13,
+      retreat: 826,
+      offset: 46,
+    }),
+  ],
+  Sol: [
+    cast('Sun shield', 'Hold armor through a slow advancing shield bash.', 'rush', 17, 'push', 796, 0.38, {
+      armor: 0.32,
+    }),
+    cast('Solar orbit', 'Three motes circle low around you.', 'orbit', 8, 'push', 0, 1.24, {
+      count: 3,
+      ring: 108,
+      rise: 32,
+      spin: 6,
+    }),
+  ],
+  Scarab: [
+    cast('Horn drill', 'A piercing strike pulls enemies toward you.', 'lance', 16, 'pull', 1110, 0.39),
+    cast('Shell shock', 'Blow rivals into the air with a compact pulse.', 'pulse', 21, 'lift', 0, 0.24, {
+      radius: 126,
+    }),
+  ],
+  Yule: [
+    cast('Ice fan', 'Fire five cold arrows at different heights.', 'fan', 7, 'slow', 1081, 0.66, {
+      count: 5,
+    }),
+    cast('Hail curtain', 'Drop icicles in a tight line from above.', 'rain', 10, 'slow', 1150, 0.56, {
+      count: 4,
+      spacing: 49,
+    }),
+  ],
+  Tide: [
+    cast('Boarding line', 'Reel yourself toward the rival you snag.', 'hook', 12, 'chase', 1660, 0.31),
+    cast('Keg toss', 'Leave a timed blast and jump clear.', 'trap', 24, 'push', 0, 0.42, {
+      arm: 0.56,
+      offset: 134,
+      retreat: 605,
+    }),
+  ],
+  Luma: [
+    cast('Guiding light', 'A slow lantern pursues a target and heals you.', 'seek', 16, 'drain', 496, 1.63),
+    cast('Lantern guard', 'Two lights circle high and launch intruders.', 'orbit', 10, 'lift', 0, 1.37, {
+      ring: 95,
+      rise: 114,
+      spin: -6.8,
+    }),
+  ],
+  Crag: [
+    cast('Rockslide', 'Two boulders bounce at different heights.', 'bounce', 11, 'push', 698, 1.26, {
+      count: 2,
+      bounce: 550,
+    }),
+    cast('Stone spur', 'Raise one fast pillar to intercept a jump.', 'spout', 23, 'lift', 1410, 0.39),
+  ],
+  Viper: [
+    cast('Shed skin', 'Slide past a rival and steal back damage.', 'rush', 15, 'drain', 1415, 0.23),
+    cast('Snakebite', 'Place a lingering ambush further out.', 'trap', 17, 'drain', 0, 3.21, {
+      arm: 0.35,
+      offset: 147,
+    }),
+  ],
+  Nova: [
+    cast('Rail launch', 'Kick backward as a piercing beam flies out.', 'lance', 17, 'push', 1850, 0.4, {
+      retreat: 576,
+    }),
+    cast('Separation', 'Rocket away from a short fuse launch charge.', 'trap', 22, 'lift', 0, 0.24, {
+      arm: 0.35,
+      retreat: 980,
+      offset: 100,
+    }),
+  ],
+  Kite: [
+    cast('Wind shear', 'Glide forward and bounce off the first target.', 'rush', 15, 'spring', 1296, 0.31, {
+      hop: 182,
+    }),
+    cast('Feather fall', 'Leap backward and rain five quills.', 'rain', 9, 'tap', 1120, 0.6, {
+      count: 5,
+      spacing: 67,
+      retreat: 750,
+    }),
+  ],
+  Oak: [
+    cast('Split staff', 'Throw two returning branches in a fork.', 'return', 8, 'lift', 791, 1.1, {
+      count: 2,
+    }),
+    cast('Snaring root', 'Two patches of roots guard the path ahead.', 'trap', 12, 'slow', 0, 2.48, {
+      count: 2,
+      spacing: 135,
+      offset: 49,
+    }),
+  ],
+  Fin: [
+    cast('Riptide', 'Surf forward with a rival caught in the wave.', 'rush', 17, 'carry', 976, 0.39, {
+      hop: 136,
+    }),
+    cast('Deep current', 'Pull rivals into a distant whirlpool.', 'well', 21, 'push', 0, 0.93, {
+      offset: 191,
+    }),
+  ],
+  Mochi: [
+    cast('Gum roll', 'Compress and ricochet from the first contact.', 'rush', 16, 'spring', 1218, 0.26, {
+      hop: 401,
+    }),
+    cast('Pop pop', 'The first pulse holds, the second knocks away.', 'pulse', 10, 'hold', 0, 0.27, {
+      count: 2,
+    }),
+  ],
+  Veil: [
+    cast('Silk shuttle', 'A ribbon slows on the way out and back.', 'return', 11, 'slow', 992, 0.73),
+    cast('Silk screen', 'A broad lifesaving sweep draws health.', 'pulse', 13, 'drain', 0, 0.56, {
+      radius: 243,
+      retreat: 317,
+    }),
+  ],
+  Cinder: [
+    cast('Oath charge', 'Shoulder into an enemy to recover damage.', 'rush', 20, 'drain', 911, 0.33, {
+      armor: 0.19,
+    }),
+    cast('Ember line', 'Guard two points with smoldering mines.', 'trap', 15, 'push', 0, 1.9, {
+      count: 2,
+      offset: 83,
+      spacing: 161,
+      arm: 0.49,
+    }),
+  ],
+  Echo: [
+    cast('Rim shot', 'Bounce three light beats down the road.', 'bounce', 8, 'tap', 772, 1.38, {
+      count: 3,
+      bounce: 433,
+    }),
+    cast('Downbeat', 'Two delayed strikes launch rivals above you.', 'storm', 17, 'lift', 0, 0.21, {
+      count: 2,
+      spacing: 143,
+    }),
+  ],
 }
 const airs = {
   spin: ['Pinwheel', 'Strike in a full circle around you.'],
@@ -45,13 +274,7 @@ const airs = {
   drift: ['Air Brake', 'Stop falling and hit with a slow.'],
   lunge: ['Flying Kick', 'Lunge forward and carry your target.'],
 }
-const rises = {
-  leap: ['Cloud Hop', 'Rise high and regain a jump.', 1090, 110, 12],
-  jet: ['Jet Lift', 'Fly diagonally and chase a launch.', 865, 792, 14],
-  crush: ['Uppercut', 'Strike straight up with heavy force.', 972, 20, 21],
-  ice: ['Cold Front', 'Chill rivals as you rise.', 1015, 258, 14],
-  hook: ['Sky Hook', 'Pull a rival into the air with you.', 990, 420, 16],
-}
+const riseDamage = { leap: 12, jet: 14, crush: 21, ice: 14, hook: 16 }
 const finishers = {
   fling: ['Send a rival flying sideways.', 'push'],
   lift: ['Scoop rivals high into the air.', 'lift'],
@@ -72,16 +295,12 @@ function fighter(
   power,
   cooldown,
   special,
-  side,
-  low,
   aerial,
   rise,
   finisher,
   heavyName,
 ) {
-  const horizontal = sides[side],
-    down = lows[low],
-    [up, upDetail, vy, vx, damage] = rises[rise]
+  const [horizontal, down] = signatures[name]
   return {
     name,
     role,
@@ -98,14 +317,13 @@ function fighter(
     side: [horizontal.name, horizontal.detail],
     low: [down.name, down.detail],
     air: airs[aerial],
-    rise: [up, upDetail],
     heavy: [heavyName, finishers[finisher][0]],
     kit: {
       special,
       side: horizontal,
       low: down,
       aerial,
-      rise: { type: rise, vy, vx, damage },
+      rise: { type: rise, damage: riseDamage[rise] },
       heavy: finishers[finisher][1],
     },
   }
@@ -124,8 +342,6 @@ export const challengers = [
     8,
     1.6,
     cast('Seed Skip', 'Bounce a seed down the road. Each hit heals you.', 'bounce', 14, 'drain', 680, 1.45),
-    'vault',
-    'root',
     'spring',
     'leap',
     'steal',
@@ -152,8 +368,6 @@ export const challengers = [
       1.1,
       { count: 3 },
     ),
-    'roll',
-    'bomb',
     'spin',
     'hook',
     'fling',
@@ -179,8 +393,6 @@ export const challengers = [
       750,
       0.76,
     ),
-    'rush',
-    'wave',
     'spike',
     'crush',
     'sink',
@@ -200,8 +412,6 @@ export const challengers = [
     cast('Last Light', 'Vanish and cut through everyone along a long dash.', 'blink', 20, 'push', 0, 0.14, {
       range: 372,
     }),
-    'arc',
-    'ring',
     'lunge',
     'jet',
     'step',
@@ -227,8 +437,6 @@ export const challengers = [
       1670,
       0.45,
     ),
-    'skewer',
-    'pin',
     'spike',
     'hook',
     'lift',
@@ -254,8 +462,6 @@ export const challengers = [
       0,
       1.16,
     ),
-    'blink',
-    'storm',
     'drift',
     'ice',
     'frost',
@@ -282,8 +488,6 @@ export const challengers = [
       0.29,
       { hop: 321 },
     ),
-    'bank',
-    'bomb',
     'spring',
     'leap',
     'step',
@@ -309,8 +513,6 @@ export const challengers = [
       616,
       1.42,
     ),
-    'stream',
-    'veil',
     'lunge',
     'ice',
     'frost',
@@ -337,8 +539,6 @@ export const challengers = [
       0.49,
       { count: 5, pierce: true },
     ),
-    'rush',
-    'clap',
     'spin',
     'jet',
     'fling',
@@ -358,8 +558,6 @@ export const challengers = [
     cast('Rampage', 'Plow through a crowd with a long armored charge.', 'rush', 25, 'push', 1234, 0.38, {
       armor: 0.24,
     }),
-    'hook',
-    'wave',
     'spike',
     'crush',
     'lift',
@@ -385,8 +583,6 @@ export const challengers = [
       1030,
       1.35,
     ),
-    'blink',
-    'coil',
     'spin',
     'hook',
     'steal',
@@ -413,8 +609,6 @@ export const challengers = [
       0.22,
       { count: 5 },
     ),
-    'vault',
-    'rain',
     'lunge',
     'jet',
     'fling',
@@ -440,8 +634,6 @@ export const challengers = [
       1005,
       0.63,
     ),
-    'blink',
-    'pin',
     'lunge',
     'hook',
     'step',
@@ -468,8 +660,6 @@ export const challengers = [
       0.71,
       { retreat: 424 },
     ),
-    'rush',
-    'coil',
     'spike',
     'crush',
     'fling',
@@ -489,8 +679,6 @@ export const challengers = [
     cast('Nine Lives', 'Summon three tracking wisps. Their hits heal you.', 'seek', 8, 'drain', 525, 1.61, {
       count: 3,
     }),
-    'hunt',
-    'veil',
     'drift',
     'leap',
     'steal',
@@ -516,8 +704,6 @@ export const challengers = [
       0,
       0.28,
     ),
-    'roll',
-    'wave',
     'spring',
     'crush',
     'lift',
@@ -543,8 +729,6 @@ export const challengers = [
       1432,
       0.38,
     ),
-    'blink',
-    'root',
     'spring',
     'jet',
     'step',
@@ -571,8 +755,6 @@ export const challengers = [
       1.08,
       { armor: 0.18 },
     ),
-    'rush',
-    'ring',
     'spin',
     'crush',
     'fling',
@@ -593,8 +775,6 @@ export const challengers = [
       hop: 512,
       armor: 0.14,
     }),
-    'skewer',
-    'clap',
     'spike',
     'hook',
     'sink',
@@ -612,8 +792,6 @@ export const challengers = [
     9,
     1.82,
     cast('Rime Arrow', 'Fire a long piercing arrow. Slow everyone it hits.', 'lance', 16, 'slow', 1540, 0.76),
-    'volley',
-    'rain',
     'drift',
     'ice',
     'frost',
@@ -640,8 +818,6 @@ export const challengers = [
       1.23,
       { retreat: 300 },
     ),
-    'hook',
-    'bomb',
     'lunge',
     'jet',
     'fling',
@@ -668,8 +844,6 @@ export const challengers = [
       1.29,
       { count: 4 },
     ),
-    'hunt',
-    'ring',
     'spring',
     'leap',
     'steal',
@@ -687,8 +861,6 @@ export const challengers = [
     15,
     2.38,
     cast('Rock Garden', 'Raise stone pillars on both sides of your feet.', 'wave', 24, 'push', 498, 0.83),
-    'bank',
-    'pin',
     'spike',
     'crush',
     'sink',
@@ -708,8 +880,6 @@ export const challengers = [
     cast('Venom Spit', 'Fire three swaying fangs that slow the chase.', 'snake', 9, 'slow', 810, 0.94, {
       count: 3,
     }),
-    'stream',
-    'root',
     'spin',
     'hook',
     'frost',
@@ -730,8 +900,6 @@ export const challengers = [
       retreat: 782,
       count: 2,
     }),
-    'skewer',
-    'bomb',
     'lunge',
     'jet',
     'fling',
@@ -752,8 +920,6 @@ export const challengers = [
       retreat: 673,
       count: 2,
     }),
-    'vault',
-    'rain',
     'spring',
     'jet',
     'step',
@@ -780,8 +946,6 @@ export const challengers = [
       0.44,
       { count: 3 },
     ),
-    'arc',
-    'root',
     'spin',
     'hook',
     'lift',
@@ -807,8 +971,6 @@ export const challengers = [
       1295,
       0.32,
     ),
-    'stream',
-    'coil',
     'spike',
     'crush',
     'fling',
@@ -835,8 +997,6 @@ export const challengers = [
       1.45,
       { count: 2 },
     ),
-    'roll',
-    'clap',
     'spring',
     'leap',
     'lift',
@@ -857,8 +1017,6 @@ export const challengers = [
       count: 5,
       retreat: 650,
     }),
-    'arc',
-    'veil',
     'spin',
     'ice',
     'step',
@@ -885,8 +1043,6 @@ export const challengers = [
       0.49,
       { count: 7 },
     ),
-    'rush',
-    'bomb',
     'spike',
     'crush',
     'sink',
@@ -913,8 +1069,6 @@ export const challengers = [
       0.23,
       { count: 2 },
     ),
-    'bank',
-    'storm',
     'spring',
     'leap',
     'step',

@@ -37,6 +37,8 @@ async function deploy(files) {
       f === 'public/challengers.js' ||
       f === 'public/commands.js' ||
       f === 'public/motion.js' ||
+      f === 'public/styles.js' ||
+      f === 'public/strikes.js' ||
       f === 'public/movement.js',
   )
   if (client) {

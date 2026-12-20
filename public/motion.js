@@ -1,5 +1,6 @@
 import { roster } from './world.js'
 import { smashes } from './commands.js'
+import { strikingPose, traceStrike } from './strikes.js'
 
 // Animation tracks are sampled at the simulation's 60 Hz. They produce both
 // the body pose and the live attack strokes in world units, relative to feet.
@@ -78,7 +79,8 @@ export function actionFrame(f, a = f.attack) {
   const part = wind ? 0 : age > last ? 3 : t < (move === 'downPower' ? 0.5 : 0.72) ? 1 : 2
   const h = stature(f)
   const spec = roster[f.kind]
-  const style = spec.kit?.special.pattern
+  const art = spec.kit?.[move]
+  const style = art?.pattern
   const strong = smashes.has(move)
   const direction = move === 'backAir' ? -1 : 1
   const lunge =
@@ -98,14 +100,56 @@ export function actionFrame(f, a = f.attack) {
   const dx = direction * lunge * (wind ? -0.38 : Math.sin((0.17 + t * 0.77) * Math.PI) * (1 - recoil))
   const dy = live && (move === 'upAir' || move === 'aerial') ? -8 * Math.sin(Math.PI * t) : 0
   let pose = keys[part]
-  if (move === 'special' && part === 1) {
+  if (['special', 'side', 'low'].includes(move) && part === 1) {
     if (['pulse', 'well', 'storm', 'orbit', 'rain', 'spout'].includes(style)) pose = 'upper'
-    if (['quake', 'wave'].includes(style)) pose = 'low'
-    if (style === 'rush' || f.kind === 1) pose = 'run'
+    if (['quake', 'wave', 'trap'].includes(style)) pose = 'low'
+    if (style === 'rush') pose = art.hop ? 'kick' : art.armor ? 'guard' : 'run'
+    if (style === 'blink') pose = 'reverse'
+    if (style === 'hook') pose = 'strike'
+    if (style === 'return') pose = 'kick'
+    if (move === 'special' && f.kind === 1) pose = 'run'
   }
-  if (move === 'rise' && part === 1 && (f.kind === 3 || spec.kit?.rise.type === 'jet')) pose = 'kick'
+  if (move === 'rise' && live) {
+    const early = age < spec.style.turn
+    switch (spec.style.path) {
+      case 'glide':
+        pose = early ? 'kick' : 'run'
+        break
+      case 'float':
+        pose = early ? 'upper' : 'air'
+        break
+      case 'fold':
+        pose = early ? 'strike' : 'upper'
+        break
+      case 'spring':
+        pose = early ? 'kick' : 'upper'
+        break
+      case 'piston':
+        pose = early ? 'guard' : 'upper'
+        break
+      case 'vault':
+        pose = early ? 'upper' : 'kick'
+        break
+      case 'mirror':
+        pose = early ? 'wind' : 'strike'
+        break
+      case 'swing':
+        pose = early ? 'strike' : 'reverse'
+        break
+      case 'spiral':
+        pose = ['kick', 'upper', 'reverse', 'air'][Math.floor(4 * t) % 4]
+        break
+      case 'zigzag':
+        pose = Math.floor(age / spec.style.turn) % 2 ? 'reverse' : 'kick'
+        break
+      case 'uppercut':
+        pose = early ? 'upper' : 'guard'
+        break
+    }
+  }
   if (move === 'aerial' && part === 1 && spec.kit?.aerial === 'spike') pose = 'plunge'
   if (move === 'dashAttack' && part === 1 && spec.mass > 1.1) pose = 'guard'
+  pose = strikingPose(spec.style.form, move, part, pose)
   const sample = poseInfo(f, pose, dx, dy)
   Object.assign(sample, { live, t, move, part })
   if (!live) return sample
@@ -131,6 +175,15 @@ export function actionFrame(f, a = f.attack) {
     }
   }
   const y = -h * 0.48
+  const { form } = spec.style
+  if (traceStrike(sample, form, y, reach, charge, stroke, arc)) {
+    if (form !== 'blade') sample.shape = form
+    if (move === 'tilt' && (form === 'fist' || form === 'orbit')) {
+      sample.beat = t < 0.5 ? 1 : 2
+      if (!output.length) sample.live = false
+    }
+    return sample
+  }
   switch (move) {
     case 'jab1':
       stroke(14, y, reach * push * 0.86, y - 3 + 6 * t, 13)
@@ -191,11 +244,56 @@ export function actionFrame(f, a = f.attack) {
       stroke(3, y, 12 + 13 * t, -4 + reach * 0.56 * push, 25)
       break
     case 'rise': {
-      const diagonal = f.kind === 3 || spec.kit?.rise.type === 'jet'
-      const bias = diagonal ? 0.66 : 0.05
-      const width = (f.kind === 1 || spec.kit?.rise.type === 'crush' ? 32 : 24) * scale
-      arc(1, y + 14, reach * 0.9, -0.11 - bias * 0.12, -2.91 + bias, width, 0.41)
-      stroke(-14, y + 12, diagonal ? reach * 0.68 : 16, y - reach * 0.56, width * 0.83)
+      const { path, turn } = spec.style
+      if (!['spiral', 'swing'].includes(path)) sample.shape = form
+      const early = age < turn
+      const w = 22 * scale
+      const span = reach * (0.58 + 0.32 * swing)
+      switch (path) {
+        case 'spiral':
+          arc(1, y, span, 0.14, -Math.PI * 2, w, 0.68)
+          arc(1, y, span, Math.PI + 0.14, -Math.PI, w, 0.68)
+          break
+        case 'uppercut':
+          stroke(14, y + 16, 28, y - span, w * 1.4)
+          stroke(-span * 0.5, y - span, span * 0.7, y - span, w)
+          break
+        case 'float':
+          stroke(-span, y - 9, span, y - 9, w)
+          stroke(0, y - 26, 0, 32 + swing * 35, w * 1.45)
+          break
+        case 'glide':
+          stroke(4, y + 10, span * 1.37, y - (early ? 55 : 3), w)
+          stroke(-28, y, -span, y + 50 * (1 - t), w * 0.63)
+          break
+        case 'spring':
+          stroke(-span * 0.7, -12, span * 0.7, -12, w * (early ? 0.83 : 1.24))
+          if (!early) stroke(0, -10, 0, y - span, w * 0.82)
+          break
+        case 'swing':
+          arc(4, y + 9, reach * 1.17, 0.28, -3.24, w, 0.45)
+          break
+        case 'piston':
+          if (early) stroke(8, y, span, y - 13, w)
+          else stroke(15, y, 19, y - 1.49 * span, w * 1.39)
+          break
+        case 'fold':
+          stroke(0, y, early ? span * 1.42 : 8, early ? y : y - span * 1.26, w)
+          break
+        case 'vault':
+          stroke(18, -9, early ? 29 : span * 1.26, y - (early ? span * 1.4 : 17), w * 0.93)
+          break
+        case 'mirror':
+          stroke(-span, y + 17, span, y - 17, w)
+          if (!early) stroke(0, y, span * 0.9, y + 40, w * 0.88)
+          break
+        case 'zigzag': {
+          const sign = Math.floor(age / turn) % 2 ? -1 : 1
+          stroke(0, y + 17, sign * span * 1.2, y - 31, w)
+          stroke(-15 * sign, y, -sign * span * 0.65, y + 16, w * 0.6)
+          break
+        }
+      }
       break
     }
     case 'special':

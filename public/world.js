@@ -1,3 +1,4 @@
+import { withStyle } from './styles.js'
 import { challengers } from './challengers.js'
 
 export const roster = [
@@ -15,7 +16,6 @@ export const roster = [
     side: ['Crossfire', 'Cut through a rival. A hit shortens the cooldown.'],
     low: ['Cinder Trap', 'Plant an ember that explodes when approached.'],
     air: ['Tailspin', 'Cut on both sides in midair.'],
-    rise: ['Flame Spiral', 'Rise through rivals in a fiery arc.'],
     heavy: ['Sun Cleave', 'Charge a long, launching sword strike.'],
     detail: 'Throw a blazing wisp straight ahead. Chase it down with a dash, then finish with your sword.',
   },
@@ -33,7 +33,6 @@ export const roster = [
     side: ['Anchor Chain', 'Hook a rival and pull them into punching range.'],
     low: ['Fault Line', 'Send two shockwaves along the ground.'],
     air: ['Anvil Drop', 'Spike an airborne rival straight down.'],
-    rise: ['Skybreaker', 'Punch upward for heavy launch damage.'],
     heavy: ['Bell Crusher', 'Lift rivals with a charged uppercut.'],
     detail: 'Charge through attacks with an armored shoulder strike. Your weight makes you harder to launch.',
   },
@@ -51,7 +50,6 @@ export const roster = [
     side: ['Undertow', 'Slip forward, dragging rivals through your wake.'],
     low: ['Whirlpool', 'Draw rivals in, then blast them upward.'],
     air: ['Mist Step', 'Spring upward when your palm connects.'],
-    rise: ['Wellspring', 'Slow rivals and restore a jump.'],
     heavy: ['Deep Freeze', 'Launch and slow everyone in reach.'],
     detail: 'Weave a slow, piercing orb. Every rival it touches is slowed for a moment.',
   },
@@ -69,12 +67,11 @@ export const roster = [
     side: ['Return Flight', 'Throw a crescent that cuts again on its way back.'],
     low: ['Skyfall', 'Vault backward as five blades rain down.'],
     air: ['Talon Kick', 'Bounce off a rival and refresh your recovery.'],
-    rise: ['Jetstream', 'Fly diagonally to intercept a rival.'],
     heavy: ['Gale Break', 'Blast a rival sideways across the road.'],
     detail: 'Toss three blades at different angles. Use your speed to catch rivals in the air.',
   },
   ...challengers,
-]
+].map(withStyle)
 export const trails = [
   { name: 'Classic', color: null, cost: 0, level: 1 },
   { name: 'Gold dust', color: '#ffce39', cost: 35, level: 1 },

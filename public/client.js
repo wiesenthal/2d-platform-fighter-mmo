@@ -1,5 +1,6 @@
 import { openMap } from './map.js'
 import { inviteLink, inviteMessage } from './invite.js'
+import { forms } from './strikes.js'
 import { Stage, paintFaces, movePreview } from './stage.js'
 import { gamepadMask, specialFor, cooldown, smashes } from './commands.js'
 import {
@@ -805,6 +806,7 @@ export function mount(prior, updateBuild) {
     .querySelectorAll('[data-panel]')
     .forEach((btn) => (btn.onclick = () => openPanel(btn.dataset.panel)))
   function moveRows(f) {
+    const form = forms[f.style.form]
     return {
       Specials: [
         ['B', f.move, f.detail, 'special'],
@@ -814,17 +816,17 @@ export function mount(prior, updateBuild) {
       ],
       Ground: [
         ['J', 'Jab combo', 'Hold J to chain three strikes.', 'attack'],
-        ['← → J', 'Side tilt', 'Hold a direction, then strike.', 'tilt'],
+        ['← → J', ...form.tilt, 'tilt'],
         ['↑ J', 'Up tilt', 'Scoop an enemy above you.', 'upTilt'],
         ['↓ J', 'Down tilt', 'Sweep low and pop up a rival.', 'sweep'],
         ['Tap ×2 J', 'Dash attack', 'Double-tap a side, then strike.', 'dashAttack'],
       ],
       Air: [
         ['J', ...f.air, 'aerial'],
-        ['Fwd J', 'Forward air', 'Swing down in front.', 'forwardAir'],
+        ['Fwd J', ...form.fair, 'forwardAir'],
         ['Back J', 'Back air', 'Strike behind you as you drift.', 'backAir'],
         ['↑ J', 'Up air', 'Juggle a rival overhead.', 'upAir'],
-        ['↓ J', 'Down air', 'Spike a rival below you.', 'dive'],
+        ['↓ J', ...form.dive, 'dive'],
       ],
       Smash: [
         ['← → I', ...f.heavy, 'power'],
@@ -917,7 +919,9 @@ export function mount(prior, updateBuild) {
       const { url, scope } = invitation()
       content.innerHTML = `
         <div class="inviteCard">
-          ${url ? `
+          ${
+            url
+              ? `
             <label for="inviteUrl">${scope === 'lan' ? 'Local network link' : 'Game link'}</label>
             <input type="text" readonly id="inviteUrl" spellcheck="false">
             <div class="row">
@@ -925,11 +929,13 @@ export function mount(prior, updateBuild) {
               <span class="small" role="status" id="shareHelp">${inviteMessage[scope]}</span>
             </div>
             <p class="small">To mark your spot for a friend, open the world map and choose <b>Copy invite link</b>.</p>
-          ` : `
+          `
+              : `
             <h2>Start sharing this world</h2>
             <p>Open <b>Share Online.command</b> in the game folder on the host Mac, or run <b>npm run share</b> in a terminal.</p>
             <p>The public link will appear here when it’s ready. Keep the host awake while you play.</p>
-          `}
+          `
+          }
           <a href="https://github.com/wiesenthal/2d-platform-fighter-mmo" target="_blank" rel="noopener noreferrer">View the game on GitHub ↗</a>
         </div>`
       if (url) {

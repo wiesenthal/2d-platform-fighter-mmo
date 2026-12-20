@@ -323,10 +323,13 @@ export class Battle extends Movement {
   }
   melee(f, atk, animation) {
     const { move, face } = atk
+    // A second contact needs a fresh intersection in the second swing.
+    const hits = animation.beat === 2 ? (atk.followUp ??= new Set()) : atk.hit
     for (const b of this.fighters.values()) {
-      if (!this.enemy(f, b) || b.inv || atk.hit.has(b.id)) continue
+      if (!this.enemy(f, b) || b.inv || hits.has(b.id)) continue
       if (Math.abs(b.x - f.x) > 620 || Math.abs(b.y - f.y) > 550) continue
       if (!contact(animation.strokes, f.x, f.y, face, b)) continue
+      hits.add(b.id)
       atk.hit.add(b.id)
       const knockDir =
         move === 'backAir'
@@ -334,7 +337,7 @@ export class Battle extends Movement {
           : ['aerial', 'downPower', 'upPower', 'upTilt', 'upAir', 'rise'].includes(move)
             ? Math.sign(b.x - f.x) || face
             : face
-      this.hit(f, b, move, knockDir, atk.charge)
+      this.hit(f, b, move, knockDir, atk.charge, false, undefined, animation)
       if (f.attack !== atk) break
     }
   }
@@ -352,7 +355,7 @@ export class Battle extends Movement {
     }
     this.emit('parry', b.id, r(b.x), r(b.y - 52))
   }
-  hit(f, b, move, face, charge = 0, ranged = false, art) {
+  hit(f, b, move, face, charge = 0, ranged = false, art, animation) {
     if (b.parry) return this.parry(f, b, !ranged)
     const special = ['special', 'side', 'mine', 'vortex', 'quake', 'return', 'rain', 'mist'].includes(move)
     const finisher = (move === 'attack' && f.combo === 3) || smashes.has(move)
@@ -384,7 +387,13 @@ export class Battle extends Movement {
     const multiplier = f.bot
       ? (f.boss ? 1.12 : 0.65) + Math.min(0.65, f.level * 0.022)
       : 1 + Math.min(0.2, (f.profile.level - 1) * 0.01) + 0.03 * f.profile.bag.shard
-    const damage = r(base * multiplier)
+    const { form } = roster[f.kind].style
+    const tip =
+      form === 'lance' &&
+      ['tilt', 'forwardAir', 'power', 'backAir'].includes(move) &&
+      Math.abs(b.x - f.x) > roster[f.kind].reach * 1.18
+    const comboHit = animation?.beat
+    const damage = r(base * multiplier * (tip ? 1.42 : comboHit === 1 ? 0.43 : comboHit === 2 ? 0.79 : 1))
     b.chain = null
     b.damage = Math.min(999, b.damage + damage)
     b.lastHit = f.id
@@ -483,6 +492,49 @@ export class Battle extends Movement {
       if (move === 'power' && f.kind === 1) b.vy *= 1.21
       if (move === 'power' && f.kind === 3) b.vx *= 1.35
       if (f.kind === 2 && (special || move === 'rise' || move === 'power')) b.slow = 1.6
+      if (tip) {
+        b.vx *= 1.68
+        b.vy *= 1.24
+      }
+      if (comboHit === 1) impact('hold', f, b, face, force, damage)
+      else if (move === 'tilt') {
+        if (form === 'blade') f.dashCd = 0
+        if (form === 'claw') impact('carry', f, b, face, force, damage)
+        if (form === 'tide') impact('pull', f, b, face, force, damage)
+        if (form === 'briar') b.slow = 1.35
+        if (form === 'ribbon') {
+          b.vx = -face * (743 + force * 0.64)
+          b.vy = -428
+          b.stun = 0.36
+        }
+        if (form === 'pulse' || form === 'jet') b.vx *= 1.95
+        if (form === 'maul' || form === 'talon' || form === 'fist') {
+          impact('lift', f, b, face, force, damage)
+          if (form === 'talon') {
+            f.ground = -1
+            f.vy = -509
+            f.lock = 0.11
+          }
+        }
+      }
+      if (move === 'forwardAir') {
+        if (form === 'maul' || (form === 'blade' && animation?.t > 0.55))
+          impact('spike', f, b, face, force, damage)
+        if (form === 'tide') b.slow = 1.22
+        if (form === 'talon') impact('spring', f, b, face, force, damage)
+        if (form === 'briar' || form === 'fist') impact('lift', f, b, face, force, damage)
+        if (form === 'claw') impact('carry', f, b, face, force, damage)
+        if (form === 'orbit' || form === 'ribbon') impact('pull', f, b, face, force, damage)
+        if (form === 'pulse' || form === 'jet') b.vx *= 1.8
+      }
+      if (move === 'dive') {
+        if (['talon', 'jet', 'pulse', 'lance'].includes(form)) {
+          f.vy = form === 'jet' ? -926 : -675
+          f.lock = 0.09
+          f.ground = -1
+        }
+        if (form === 'tide' || form === 'briar') b.slow = 1.3
+      }
     }
     if (
       !b.boss &&
