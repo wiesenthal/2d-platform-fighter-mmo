@@ -1,0 +1,10 @@
+# Vertical world art
+
+Generated with the built-in imagegen tool. [Original atlas](public/art/heights.png) and [web copy](public/delivery/heights.webp).
+
+## Prompt
+
+Use case: illustration-story. Game asset, original hand-painted highly detailed 16-bit pixel art parallax backgrounds for a side-scrolling fantasy fighting RPG. Create ONE square background atlas, composed of TWO equal-width edge-to-edge ultrawide 2:1 landscape panoramas stacked vertically. Exactly two rows, one panorama per row, no border, no gutters, a crisp horizontal boundary at exactly 50 percent height. Full bleed, big pixel clusters, precise stepped silhouettes and dithered light, exquisite warm-cool lighting, atmospheric, lush and cinematic. No writing, no characters, no UI, no platform foreground in either scene. Each half will go behind the game's own platforms.
+TOP HALF of the image ONLY: sweeping view high above an endless sea of fluffy warm peach-apricot and champagne clouds illuminated by a glowing horizon. Sky at the top is cool deep turquoise grading into honey-yellow. Distant Japanese fantasy mountain monasteries on towering floating crags with windblown trees, a red distant pagoda on the right and tiny strings of floating paper lanterns, birds. Low contrast pastel ethereal negative space in the center, lots of depth, sky adventure.
+BOTTOM HALF of the image ONLY: immense, magical underground geode cave, twilight indigo and dark violet rock, luminous turquoise blue crystal clusters framing the left and right walls. Far away in the center is an illuminated abandoned mountain shrine, layers of arched silhouettes of ruined stone bridges, a few tiny warm amber windows, long thin cascades of glowing aqua waterfalls spilling downward into mist. Sparse glowing cyan fireflies. Give the center a quieter atmospheric mid-tone deep blue glow so figures will read against it, and leave the main detail near the edges.
+Preserve the pixel-art style throughout. Keep the two scenes totally separate at the midpoint. No sprites or people.

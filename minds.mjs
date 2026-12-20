@@ -1,0 +1,250 @@
+import { favor } from './stories.mjs'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+import { peoples } from './public/world.js'
+import { conversation, greeting, resolveReply } from './dialogue.mjs'
+
+export const remember = (life, text) => {
+  life.memory.push(text.slice(0, 320))
+  life.memory = life.memory.slice(-8)
+}
+const goals = ['gather', 'trade', 'visit', 'guard', 'hunt', 'patrol', 'rest']
+const action = {
+  gather: 'gather supplies',
+  trade: 'tend the stall',
+  visit: 'visit a neighbor',
+  guard: 'watch the road',
+  hunt: 'track wolves',
+  patrol: 'walk my route',
+  rest: 'take a rest',
+}
+const clock = () => Math.floor(Date.now() / 30000) % 24
+const roleFor = (f) => (f.beast ? (f.boss ? 'ancient toll collector' : 'wild spirit') : peoples[f.role][0])
+export function detail(f, p) {
+  const life = f.life
+  return {
+    name: f.name,
+    role: roleFor(f),
+    favor: favor(f, p),
+    id: f.id,
+    level: f.level,
+    skin: f.skin,
+    kind: f.kind,
+    greeting: greeting(f, p),
+    goal: life.goal,
+    goods: life.goods,
+    trust: life.ties[p.uid] || 0,
+    known: !!p.uid && life.grudge === p.uid,
+    history: (life.chats?.[p.uid] || []).slice(-6),
+  }
+}
+export class Minds {
+  constructor() {
+    this.label = 'Daily routines'
+    this.busy = null
+    this.queue = []
+    this.serial = 0
+    if (process.env.NPC_AI === 'off') return
+    if (process.env.OLLAMA_MODEL) {
+      this.label = 'Ollama · ' + process.env.OLLAMA_MODEL
+      this.ollama = true
+      return
+    }
+    if (process.platform !== 'darwin') return
+    this.label = 'Starting on-device AI'
+    const child = spawn('/usr/bin/swift', [fileURLToPath(new URL('./Residents.swift', import.meta.url))], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    this.child = child
+    child.stderr.on('data', (data) => console.warn('NPC model:', String(data).trim().slice(0, 220)))
+    child.stdin.on('error', () => {})
+    child.on('error', () => this.offline())
+    child.on('exit', () => this.offline())
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      let response
+      try {
+        response = JSON.parse(line)
+      } catch {
+        return
+      }
+      if (response.id === 0) {
+        if (!response.ok) return this.offline()
+        this.label = response.text
+        this.ready = true
+        this.pump()
+      } else this.finish(response.id, response.ok ? response.text : '')
+    })
+  }
+  offline() {
+    this.label = 'Daily routines'
+    this.ready = false
+    this.child = null
+    if (this.busy) this.finish(this.busy.id, '')
+    for (const task of this.queue.splice(0)) {
+      clearTimeout(task.deadline)
+      task.done('')
+    }
+  }
+  finish(id, text) {
+    if (this.busy?.id !== id) return
+    const task = this.busy
+    this.busy = null
+    clearTimeout(task.timer)
+    task.done(
+      text
+        .replace(/[\n\r]+/g, ' ')
+        .replace(/^["“]|["”]$/g, '')
+        .trim(),
+    )
+    this.pump()
+  }
+  pump() {
+    if (this.busy || !this.queue.length || (!this.ready && !this.ollama)) return
+    const task = (this.busy = this.queue.shift())
+    clearTimeout(task.deadline)
+    const { id, role, prompt, words, plan } = task
+    task.timer = setTimeout(() => this.finish(id, ''), plan ? 22000 : 12500)
+    if (this.ollama) {
+      fetch('http://127.0.0.1:11434/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: process.env.OLLAMA_MODEL,
+          system: role,
+          prompt,
+          stream: false,
+          options: { num_predict: words },
+        }),
+        signal: AbortSignal.timeout(20000),
+      })
+        .then((r) => r.json())
+        .then((r) => this.finish(id, r.response || ''))
+        .catch(() => this.finish(id, ''))
+    } else this.child.stdin.write(JSON.stringify({ id, role, prompt, words, plan }) + '\n')
+  }
+  ask(f, prompt, dialog = '') {
+    const life = f.life
+    const role =
+      dialog ||
+      'Roleplay as ' +
+        f.name +
+        ', a level ' +
+        f.level +
+        ' ' +
+        roleFor(f) +
+        ' in a fantasy mountain village. ' +
+        f.persona +
+        ' The village sacrificed memories to the mountain for shelter from storms. A courier broke the shrine bell to save the forgotten. The smith hid its clapper. Never leave character. Keep to this world. Do not invent trades or grant items. You have ' +
+        life.goods +
+        ' supplies. Local hour ' +
+        clock() +
+        '. Your recent memories: ' +
+        life.memory.join(' / ') +
+        '.'
+    if ((!this.child && !this.ollama) || this.queue.length > 24) return Promise.resolve('')
+    return new Promise((done) => {
+      const job = { id: ++this.serial, role, prompt, words: dialog ? 150 : 90, plan: !dialog, done }
+      this.queue.push(job)
+      if (dialog) this.queue.sort((a, b) => Number(a.plan) - Number(b.plan))
+      job.deadline = setTimeout(
+        () => {
+          const i = this.queue.indexOf(job)
+          if (i >= 0) {
+            this.queue.splice(i, 1)
+            done('')
+          }
+        },
+        dialog ? 8500 : 19000,
+      )
+      job.deadline.unref()
+      this.pump()
+    })
+  }
+  async plan(f, battle) {
+    const life = f.life
+    const place = battle.map.get(f.region)
+    const friends = place.residents.filter((n) => n.id !== f.id).map((n) => n.name)
+    const allowed = goals
+    const needs = []
+    if (!life.goods) needs.push('no supplies left, gather at a resource')
+    if (life.goods >= 2) needs.push('trade your surplus')
+    if (f.damage > 25 || clock() < 5) needs.push('rest to regain strength')
+    if (friends.length) needs.push('visit ' + friends[0] + ', a friend you miss')
+    if (!place.town) needs.push('hunt a rival or guard the road against danger')
+    if (f.role === 1) needs.push('trade with passing travelers')
+    if (f.role === 2) needs.push('return to work at the forge')
+    const priority = needs[(Math.floor(Date.now() / 60000) + Math.abs(f.id)) % needs.length]
+    const prompt =
+      'Life in ' +
+      place.name +
+      '. You just finished a shift to ' +
+      action[life.goal] +
+      '. Your pressing concern is ' +
+      priority +
+      '. Other needs: ' +
+      needs.join(', ') +
+      '. What do you choose to do next? Give a concrete personal reason. ' +
+      (this.ollama ? 'Format: ' + allowed.join(' or ') + ', a vertical bar, your reason.' : '')
+    const response = await this.ask(f, prompt)
+    const goal = allowed.find((g) => new RegExp('\\b' + g + '\\b', 'i').test(response.split('|')[0]))
+    if (goal) {
+      life.goal = goal
+      life.thought =
+        response.split('|').slice(1).join(' ').trim().slice(0, 153) || 'I need to ' + action[goal] + '.'
+      life.lastAI = Date.now()
+    } else {
+      const h = clock()
+      life.goal =
+        h < 5
+          ? 'rest'
+          : f.beast
+            ? 'patrol'
+            : h < 10
+              ? 'gather'
+              : h < 16
+                ? place.town
+                  ? 'trade'
+                  : 'patrol'
+                : h < 20
+                  ? 'visit'
+                  : 'guard'
+      life.thought = 'I need to ' + action[life.goal] + '.'
+    }
+    life.lastPlan = Date.now() - (goal ? 0 : 42000)
+  }
+  tick(battle) {
+    if (!battle.humans.size || this.busy || this.queue.length) return
+    const now = Date.now()
+    const candidates = []
+    for (const f of battle.fighters.values()) {
+      if (
+        !f.bot ||
+        f.dead ||
+        f.talking > now ||
+        now - (f.life.lastPlan || 0) < 55000 + Math.abs(f.id % 15) * 1600
+      )
+        continue
+      const d = Math.min(...battle.players.map((p) => Math.abs(f.x - p.x)))
+      if (d < 1880) candidates.push([f, d])
+    }
+    candidates.sort((a, b) => a[1] - b[1])
+    if (candidates.length) this.plan(candidates[0][0], battle)
+  }
+  async reply(f, p, text) {
+    const life = f.life
+    const prior = detail(f, p)
+    const { role, prompt, hint } = conversation(f, p, text, prior)
+    const model = await this.ask(f, prompt, role)
+    const result = resolveReply(model, prior, hint)
+    life.chats ??= {}
+    const thread = life.chats[p.uid] ?? []
+    life.chats[p.uid] = [...thread, { q: text, a: result.answer, topic: hint.topic }].slice(-6)
+    life.ties[p.uid] = limitTrust((life.ties[p.uid] || 0) + (life.grudge === p.uid ? -1 : 1))
+    remember(life, 'I spoke with ' + p.name + ' in ' + f.place + '.')
+    return result
+  }
+}
+function limitTrust(value) {
+  return Math.max(-100, Math.min(100, value))
+}

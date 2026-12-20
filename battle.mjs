@@ -1,0 +1,627 @@
+import { smashes } from './public/commands.js'
+import { Movement, stateOf, timers } from './public/movement.js'
+import { contact } from './public/motion.js'
+import { impact } from './arts.mjs'
+import { cast, advanceShot } from './techniques.mjs'
+import { personality, settleAway } from './stories.mjs'
+import { roster, bossGoal, keys, limit, step as dt, indexOf, Landscape } from './public/world.js'
+
+import { earn, progress } from './progress.mjs'
+export { newProfile, claim, earn, witness, progress } from './progress.mjs'
+const approachRange = 104
+const r = Math.round
+const ms = (x) => r(x * 1000)
+
+export class Battle extends Movement {
+  constructor(seed = 1, store = {}) {
+    super()
+    this.map = new Landscape(seed)
+    this.fighters = new Map()
+    this.humans = new Map()
+    this.shots = []
+    this.events = []
+    this.time = 0
+    this.serial = 0
+    this.store = store
+    this.buildings = store.buildings || []
+    this.collected = store.collected || {}
+    this.age = 0
+  }
+  get players() {
+    return [...this.humans.values()]
+  }
+  emit(...e) {
+    this.events.push(e)
+  }
+  spawn(f, initial = false) {
+    let x = f.home,
+      y = f.homeY
+    if (!f.bot && !initial) {
+      x = f.profile.camp ?? f.safe ?? 0
+      const area = this.map.at(x)
+      x = limit(x, area.a + 65, area.b - 65)
+      y = area.y
+    }
+    const path = this.floor(x, y)[0] || this.map.at(x).path
+    for (const key of timers) f[key] = 0
+    Object.assign(f, {
+      x,
+      y: path[2],
+      path,
+      vx: 0,
+      vy: 0,
+      face: f.bot && x > this.map.at(x).i * 1080 ? -1 : 1,
+      ground: path[3],
+      jumps: 2,
+      damage: 0,
+      dead: 0,
+      lastHit: 0,
+      lastTime: 0,
+      inv: 0,
+      combo: 0,
+      queuedInput: 0,
+      climbing: false,
+      launchY: path[2],
+      upTime: 0,
+      flickDir: 0,
+      downTime: 0,
+      lastDirection: 0,
+      lastDirAt: -1,
+      chain: null,
+      mask: 0,
+      pressed: 0,
+      calm: 0.4,
+      queue: 0,
+      buffer: 0,
+      attack: null,
+      warning: 0,
+      target: 0,
+      contributors: new Set(),
+      safe: x,
+    })
+    if (f.bot && !initial) {
+      f.life.injury = 0
+      f.life.until = 0
+    }
+    if (!initial) this.emit('spawn', f.id, r(x), r(y))
+  }
+  add(id, profile, changed) {
+    let x = profile.position ?? 0
+    if (profile.position === null) {
+      const count = this.players.filter((p) => Math.abs(p.x) < 450).length
+      x = count ? (count % 2 ? -1 : 1) * ((Math.ceil(count / 2) * 143) % 423) : 0
+    }
+    const ground = this.map.at(x)
+    const saved = this.floor(x, profile.elevation).find((p) => p[2] === profile.elevation)
+    const f = {
+      id,
+      profile,
+      changed,
+      name: profile.name,
+      kind: profile.fighter,
+      home: saved ? x : limit(x, ground.a + 30, ground.b - 30),
+      homeY: saved?.[2] ?? ground.y,
+      skin: -1,
+    }
+    this.spawn(f, true)
+    this.fighters.set(id, f)
+    this.humans.set(id, f)
+    this.populate()
+    return f
+  }
+  remove(id) {
+    if (!this.fighters.delete(id)) return
+    this.humans.delete(id)
+    this.shots = this.shots.filter((s) => s.owner !== id)
+    for (const f of this.fighters.values()) f.contributors.delete(id)
+  }
+  populate() {
+    const centers = new Set(this.players.map((p) => indexOf(p.x)))
+    const wanted = new Set()
+    for (const i of centers) for (let j = i - 2; j <= i + 2; j++) wanted.add(j)
+    for (const i of wanted)
+      for (const data of this.map.get(i).residents) {
+        if (this.fighters.has(data.id)) continue
+        const life = this.store.loadLife?.(data.id) || {
+          goal: 'patrol',
+          thought: '',
+          memory: [],
+          ties: {},
+          goods: 0,
+          wins: 0,
+        }
+        settleAway(life, Date.now())
+        const f = {
+          ...data,
+          place: this.map.get(data.region).name,
+          persona: personality(data, this.map),
+          bot: true,
+          life,
+          level: data.level + Math.floor(life.wins / 3),
+          wake: this.time,
+        }
+        this.fighters.set(f.id, f)
+        this.spawn(f, true)
+        if (life.x != null && Math.abs(life.x - f.home) < 1250) {
+          const path = this.floor(life.x, life.y)[0]
+          if (path) Object.assign(f, { x: life.x, y: path[2], path, ground: path[3] })
+        }
+        if (life.until > Date.now()) f.dead = (life.until - Date.now()) / 1000
+        else if (life.injury && !life.until) f.damage = life.injury
+      }
+    for (const f of this.fighters.values())
+      if (f.bot && !wanted.has(f.region) && !wanted.has(indexOf(f.x))) {
+        this.store.saveLife?.(f)
+        this.remove(f.id)
+      }
+  }
+  enemy(a, b) {
+    return a !== b && !b.dead
+  }
+  ai(f, players) {
+    if (f.stun || f.lock) return 0
+    const area = this.map.at(f.x)
+    const high = f.homeY < 0
+    const deep = f.homeY > 1000
+    const route = high ? area.upper : deep ? area.lower : area.path
+    if (f.climbing) return f.y > route[2] + 10 ? keys.up : 0
+    const away = f.x > route[1] || f.x < route[0] || f.y > route[2] + 25
+    if (away) {
+      if (high || deep || f.y > area.y + 220) {
+        const dir =
+          f.x < route[0] + 50
+            ? keys.right
+            : f.x > route[1] - 50
+              ? keys.left
+              : f.x < f.home
+                ? keys.right
+                : keys.left
+        if (f.ground >= 0 && f.y > route[2] + 180) {
+          const ladder = area.ladders[0]
+          if (Math.abs(f.x - ladder.x) > 28) return f.x < ladder.x ? keys.right : keys.left
+          return keys.up
+        }
+        return dir | (f.vy > 10 ? (f.jumps ? keys.jump : keys.rise) : 0)
+      }
+      const dir =
+        f.x < area.b ? keys.right : f.x - area.b < area.i * 1080 + 540 - f.x ? keys.left : keys.right
+      return dir | (f.vy > 10 && f.y > area.y - 70 ? (f.jumps ? keys.jump : keys.rise) : 0)
+    }
+    if (f.warning > 0) return 0
+    if (f.target) {
+      const move = f.target
+      f.target = 0
+      f.think = f.boss ? 0.7 : Math.max(0.5, 1.2 - f.level * 0.034) + Math.random() * 0.45
+      return move
+    }
+    const last = this.fighters.get(f.lastHit)
+    let target =
+      last && !last.dead && this.time - f.lastTime < 8 && Math.abs(f.x - last.x) < 790 ? last : null
+    if (f.calm) return 0
+    if (!target && f.beast) {
+      let range = f.boss ? 540 : 320
+      for (const p of players) {
+        const d = Math.hypot(p.x - f.x, p.y - f.y)
+        if (!p.dead && d < range) {
+          target = p
+          range = d
+        }
+      }
+    }
+    if (!target && !f.beast && !(f.talking > Date.now()) && f.life.goal === 'hunt') {
+      for (const wild of this.fighters.values()) {
+        if (
+          wild.beast &&
+          wild !== f &&
+          !wild.dead &&
+          Math.abs(f.x - wild.x) < 530 &&
+          Math.abs(f.y - wild.y) < 260
+        ) {
+          target = wild
+          break
+        }
+      }
+    }
+    if (target && Math.abs(f.y - target.y) < 390) {
+      const dx = target.x - f.x,
+        dy = target.y - f.y,
+        d = Math.abs(dx)
+      f.face = dx >= 0 ? 1 : -1
+      if (f.ground > 0 && f.ground !== 3 && dy > 75 && d < 210) return keys.down
+      const walk = dx < 0 ? keys.left : keys.right
+      if (d < 240 && dy < -115 && f.ground >= 0 && !f.wind) {
+        f.wind = 0.55
+        return keys.jump | walk
+      }
+      if (!f.think && Math.abs(dy) < 108) {
+        if (d < approachRange + (f.boss ? 52 : 0))
+          f.target = f.boss && !f.specialCd ? keys.special : keys.attack
+        else if (!f.specialCd && d < (f.boss ? 550 : f.kind === 1 ? 231 : 465)) f.target = keys.special
+        if (f.target) {
+          f.warning = f.boss ? 0.46 : 0.36
+          return 0
+        }
+      }
+      if (d < 64) return 0
+      if ((dx > 0 && f.x > route[1] - 35) || (dx < 0 && f.x < route[0] + 35))
+        return f.ground >= 0 ? keys.jump | walk : walk
+      return walk
+    }
+    if (f.talking > Date.now()) return 0
+    const life = f.life
+    const home = this.map.get(f.region)
+    const phase = (this.time + Math.abs(f.id) * 4) % 16
+    let dest = f.home
+    if (life.goal === 'gather')
+      dest =
+        home.nodes.find((n) => n.type === ['herb', 'wood', 'ore'][Math.abs(f.id) % 3])?.x ??
+        home.nodes.find((n) => n.type === 'wood')?.x ??
+        dest
+    else if (life.goal === 'visit') dest = home.residents.find((n) => n.id !== f.id)?.home ?? dest
+    else if (life.goal === 'guard')
+      dest = home.i * 1080 + (f.id % 2 === 0 ? -1 : 1) * (100 + Math.abs(f.id % 5) * 44)
+    else if (life.goal === 'trade')
+      dest =
+        home.nodes.find((n) => n.type === 'shop')?.x ??
+        home.residents.find((n) => n.id !== f.id)?.home ??
+        dest
+    else if (life.goal === 'hunt') dest = home.i * 1080 + Math.sin(this.time * 0.28) * 266
+    else if (life.goal !== 'rest') dest += phase < 6 ? -44 : phase < 12 ? 44 : 0
+    if (high || deep) {
+      const shelf = high ? home.upper : home.lower
+      dest = limit(dest, shelf[0] + 60, shelf[1] - 60)
+      if (f.ground === 4 && f.y < shelf[2] - 40) return keys.down
+    }
+    const dx = dest - f.x,
+      d = Math.abs(dx)
+    if (f.ground > 0 && !high && !deep && d > 175) return keys.down
+    if (f.ground === 0 && ((dx > 0 && f.x > area.b - 44) || (dx < 0 && f.x < area.a + 44)) && d > 90)
+      return keys.jump | (dx > 0 ? keys.right : keys.left)
+    if (d < 13 && !(f.ground === 0 && f.homeY < home.y - 110 && Math.abs(dest - f.home) < 80)) {
+      if (life.goal === 'gather' && Date.now() - (life.gathered || 0) > 17000) {
+        life.goods++
+        life.gathered = Date.now()
+      }
+      if (life.goal === 'trade' && life.goods && Date.now() - (life.sold || 0) > 15000) {
+        life.goods--
+        life.gold = (life.gold || 0) + 4
+        life.sold = Date.now()
+      }
+      if (life.goal === 'visit' && Date.now() - (life.visited || 0) > 40000) {
+        const friend = home.residents.find((n) => n.id !== f.id)
+        const other = this.fighters.get(friend?.id)
+        if (other && !other.dead && Math.abs(f.x - other.x) < 175) {
+          life.memory.push('I visited ' + friend.name + ' on the road.')
+          life.memory = life.memory.slice(-8)
+          other.life.memory.push(f.name + ' came to see me.')
+          other.life.memory = other.life.memory.slice(-8)
+          if (life.goods > other.life.goods + 1) {
+            life.goods--
+            other.life.goods++
+          }
+        }
+        life.visited = Date.now()
+      }
+      if (life.goal === 'rest' && f.damage > 0 && this.time - f.lastTime > 10)
+        f.damage = Math.max(0, f.damage - 0.06)
+      return 0
+    }
+    if (
+      f.ground === 0 &&
+      Math.abs(f.x - f.home) < 100 &&
+      Math.abs(dest - f.home) < 80 &&
+      f.homeY < home.y - 110 &&
+      !f.wind
+    ) {
+      f.wind = 0.8
+      return keys.jump
+    }
+    return dx > 0 ? keys.right : keys.left
+  }
+  cast(f, atk) {
+    cast(this, f, atk)
+  }
+  melee(f, atk, animation) {
+    const { move, face } = atk
+    for (const b of this.fighters.values()) {
+      if (!this.enemy(f, b) || b.inv || atk.hit.has(b.id)) continue
+      if (Math.abs(b.x - f.x) > 620 || Math.abs(b.y - f.y) > 550) continue
+      if (!contact(animation.strokes, f.x, f.y, face, b)) continue
+      atk.hit.add(b.id)
+      const knockDir =
+        move === 'backAir'
+          ? -face
+          : ['aerial', 'downPower', 'upPower', 'upTilt', 'upAir', 'rise'].includes(move)
+            ? Math.sign(b.x - f.x) || face
+            : face
+      this.hit(f, b, move, knockDir, atk.charge)
+      if (f.attack !== atk) break
+    }
+  }
+
+  parry(f, b, melee) {
+    b.parry = b.lock = 0
+    b.inv = 0.21
+    b.dashCd = 0
+    if (melee && !f.boss) {
+      f.vx = Math.sign(f.x - b.x) * 245
+      f.stun = 0.43
+      f.attack = null
+      f.lock = f.dash = f.inv = 0
+      f.freeze = 0.048
+    }
+    this.emit('parry', b.id, r(b.x), r(b.y - 52))
+  }
+  hit(f, b, move, face, charge = 0, ranged = false, art) {
+    if (b.parry) return this.parry(f, b, !ranged)
+    const special = ['special', 'side', 'mine', 'vortex', 'quake', 'return', 'rain', 'mist'].includes(move)
+    const finisher = (move === 'attack' && f.combo === 3) || smashes.has(move)
+    const { power: pow, kit } = roster[f.kind]
+    const base =
+      {
+        special: art?.damage ?? [19, 24, 18, 8][f.kind] ?? kit?.special.damage,
+        rise: kit?.rise.damage ?? [15, 21, 12, 13][f.kind],
+        tilt: pow + 3,
+        upTilt: pow + 1,
+        dashAttack: pow + 5,
+        upPower: pow + 6 + charge * 21,
+        downPower: pow + 4 + charge * 19,
+        upAir: pow + 4,
+        forwardAir: pow + 6,
+        backAir: pow + 8,
+        dive: 18,
+        aerial: pow + 4,
+        side: f.kind === 1 ? 11 : 20,
+        power: pow + 5 + charge * 23,
+        sweep: pow + 1,
+        mine: 27,
+        quake: 22,
+        vortex: 23,
+        return: 12,
+        rain: 11,
+        mist: 15,
+      }[move] ?? (finisher ? pow + 7 : pow)
+    const multiplier = f.bot
+      ? (f.boss ? 1.12 : 0.65) + Math.min(0.65, f.level * 0.022)
+      : 1 + Math.min(0.2, (f.profile.level - 1) * 0.01) + 0.03 * f.profile.bag.shard
+    const damage = r(base * multiplier)
+    b.chain = null
+    b.damage = Math.min(999, b.damage + damage)
+    b.lastHit = f.id
+    b.lastTime = this.time
+    b.contributors.add(f.id)
+    if (b.bot && !f.bot && b.life.grudge !== f.profile.uid) {
+      b.life.grudge = f.profile.uid
+      b.life.memory.push(f.name + ' struck me on the road.')
+      b.life.memory = b.life.memory.slice(-8)
+    }
+    if (!f.bot) {
+      const p = f.profile
+      if (f.chain?.target !== b.id || this.time - f.chain.time > 0.76)
+        f.chain = { target: b.id, hits: 0, damage: 0 }
+      f.chain.hits++
+      f.chain.damage += damage
+      f.chain.time = this.time
+      if (f.chain.hits >= 2) this.emit('combo', f.id, f.chain.hits, f.chain.damage)
+      p.damage += damage
+      progress(p, move)
+      progress(p, 'damage', damage)
+      f.changed()
+    }
+    let force =
+      (finisher ? 515 : special ? 405 : move === 'rise' ? 430 : 155) +
+      b.damage * (finisher || special || move === 'rise' ? 8.8 : 5.1)
+    force = (force * (f.boss ? 1.18 : f.bot ? 0.84 : 1)) / roster[b.kind].mass
+    if (special && f.kind === 3 && !art) force *= 0.57
+    if (move === 'attack' && !finisher) force = Math.min(force * 0.68, 246)
+    if (smashes.has(move)) force *= 0.84 + charge * 0.78
+    const goal = b.boss ? bossGoal(b.level) : 0
+    if (b.boss) force = b.damage >= goal ? 2600 : Math.min(force * 0.3, 265)
+    if (b.boss && b.damage < goal && (b.warning || b.target || b.attack)) {
+      this.emit('hit', f.id, b.id, r(b.x), r(b.y - 52), damage, face, false)
+      return
+    }
+    b.vx = face * force * (move === 'rise' ? 0.48 : 1)
+    b.vy =
+      move === 'dive' && b.ground < 0 ? 980 : -(move === 'rise' ? 580 + force * 0.56 : 131 + force * 0.425)
+    b.stun = b.boss ? 0.11 : limit(0.12 + force / 2900, 0.16, 0.65)
+    if (b.boss && b.damage >= goal) {
+      b.stun = 2
+      b.inv = 2
+      b.vy = -2350
+      b.vx = face * 550
+    }
+    const effect =
+      art?.effect ??
+      (move === 'power'
+        ? kit?.heavy
+        : move === 'aerial'
+          ? ({ drift: 'slow', lunge: 'carry' }[kit?.aerial] ?? kit?.aerial)
+          : move === 'rise'
+            ? { ice: 'slow', hook: 'sky' }[kit?.rise.type]
+            : null)
+    if (effect) impact(effect, f, b, face, force, damage)
+    if (!b.boss) {
+      if (move === 'upAir' || move === 'upTilt' || move === 'upPower') {
+        b.vx = face * force * (move === 'upTilt' ? 0.32 : 0.19)
+        b.vy = -(move === 'upTilt' ? 517 : 633) - force * (move === 'upPower' ? 1.1 : 0.67)
+      }
+      if (move === 'tilt' || move === 'dashAttack' || move === 'backAir' || move === 'forwardAir') {
+        b.vx *= move === 'backAir' ? 1.74 : 1.33
+        b.vy *= move === 'dashAttack' ? 1.46 : 1.12
+      }
+      if (move === 'downPower') {
+        b.vx *= 1.3
+        b.vy = -145 - force * 0.25
+      }
+      if (move === 'sweep' || move === 'quake' || move === 'vortex' || move === 'mine') {
+        b.vx *= 0.39
+        b.vy = -580 - force * 0.42
+      }
+      if (move === 'side' && f.kind === 1) {
+        b.vx = limit((f.x + face * 64 - b.x) / 0.23, -1370, 1370)
+        b.vy = -190
+        b.stun = 0.277
+        f.lock = 0.125
+      }
+      if (move === 'side' && f.kind === 0) {
+        f.specialCd = Math.min(f.specialCd, 0.52)
+        b.vx *= 0.68
+      }
+      if (move === 'mist') {
+        b.vx = (f.x - b.x) * 3.2
+        b.vy = -340
+      }
+      if (move === 'aerial') {
+        if (f.kind === 1 && b.ground < 0) b.vy = 1140
+        if (f.kind === 2) f.vy = -388
+        if (f.kind === 3) {
+          f.vy = -672
+          f.riseCd = 0
+        }
+      }
+      if (move === 'power' && f.kind === 1) b.vy *= 1.21
+      if (move === 'power' && f.kind === 3) b.vx *= 1.35
+      if (f.kind === 2 && (special || move === 'rise' || move === 'power')) b.slow = 1.6
+    }
+    if (
+      !b.boss &&
+      b.damage >= 105 + (b.bot ? Math.min(b.level, 28) : 0) &&
+      (finisher ||
+        (special && move !== 'mist' && !(move === 'side' && f.kind === 1)) ||
+        move === 'rise' ||
+        b.damage >= 145)
+    ) {
+      b.vy = -2110
+      b.vx = face * 775
+      b.stun = 1.65
+    }
+    b.launchY = b.y
+    b.climbing = false
+    b.ground = -1
+
+    b.warning = b.target = b.lock = b.dash = 0
+    if (!b.boss) b.think = 0.35
+    b.attack = null
+    b.freeze = force > 850 ? 0.072 : 0.038
+    if (smashes.has(move)) b.freeze += 0.054 * charge
+    if (!ranged) f.freeze = b.freeze
+    if (f.attack && move === 'attack' && !finisher) f.lock = Math.min(f.lock, 0.142)
+    this.emit('hit', f.id, b.id, r(b.x), r(b.y - 52), damage, face, force > 800)
+  }
+
+  knockout(b) {
+    b.climbing = false
+    const killer = this.time - b.lastTime < 8 ? this.fighters.get(b.lastHit) : null
+    let winners = killer && !killer.bot ? [killer] : []
+    if (b.boss) winners = this.players.filter((p) => b.contributors.has(p.id))
+    b.dead = b.boss ? 24 : b.bot ? 10 : 1.5
+    b.mask = b.pressed = 0
+    if (!b.bot) {
+      b.profile.falls++
+      b.changed()
+    } else {
+      b.life.until = Date.now() + ms(b.dead)
+      b.life.memory.push(killer ? 'I fell to ' + killer.name + '.' : 'I fell into a ravine.')
+      b.life.memory = b.life.memory.slice(-8)
+    }
+    if (killer?.bot) {
+      killer.life.wins++
+      if (killer.life.wins % 3 === 0) killer.level++
+      killer.life.memory.push('I defeated ' + b.name + '.')
+      killer.life.memory = killer.life.memory.slice(-8)
+    }
+    const xp = b.boss ? 135 : !b.bot ? 60 : b.beast ? 45 : 22
+    const coins = b.boss ? 85 : !b.bot ? 30 : b.beast ? 18 : 9
+    for (const winner of winners) {
+      const p = winner.profile
+      p.kos++
+      if (b.boss) {
+        p.bosses++
+        progress(p, 'boss')
+      }
+      if (b.beast) {
+        p.bag.ash += b.boss ? 3 : 1
+        progress(p, 'beast')
+      }
+      earn(p, xp, coins)
+      winner.changed()
+    }
+    this.emit(
+      'ko',
+      b.id,
+      killer?.id ?? 0,
+      r(b.x),
+      r(b.y),
+      winners.map((w) => w.id),
+      xp,
+      coins,
+    )
+  }
+  tick() {
+    this.time += dt
+    if (++this.age % 45 === 0) this.populate()
+    const players = this.players
+    for (const f of this.fighters.values()) this.update(f, players)
+    this.shots = this.shots.filter((s) => advanceShot(this, s))
+  }
+
+  snapshot() {
+    const frames = [...this.fighters.values()].map((f) => {
+      const state = stateOf(f)
+      return [
+        f.id,
+        f.kind,
+        f.name,
+        r(f.x),
+        r(f.y),
+        f.face,
+        state,
+        r(f.damage),
+        ms(f.dead),
+        ms(f.inv),
+        ms(f.dashCd),
+        ms(f.specialCd),
+        ms(f.riseCd),
+        f.profile?.trail || 0,
+        ms(f.slow),
+        ms(f.warning),
+        f.skin,
+        f.profile?.level ?? f.level,
+        !!f.boss,
+        !!f.beast,
+        r((f.attack?.charge || 0) * 100),
+        r(f.vx),
+        r(f.vy),
+        ms(f.sideCd || 0),
+        ms(f.lowCd || 0),
+        f.attack
+          ? [
+              f.attack.move,
+              r(f.attack.age * 60),
+              ms(f.attack.delay),
+              ms(f.attack.duration),
+              f.attack.combo || f.combo,
+            ]
+          : null,
+        f.ground,
+      ]
+    })
+    return {
+      t: 'frame',
+      frames,
+      shots: this.shots.map((s) => [
+        s.sid,
+        s.kind,
+        r(s.x),
+        r(s.y),
+        Math.sign(s.vx) || s.face,
+        s.art?.pattern ?? s.type,
+        ms(s.life),
+        ms(s.delay || 0),
+        ...(s.art ? [r(s.radius), s.owner, r(s.vy), r(s.vx)] : []),
+      ]),
+      events: this.events.splice(0),
+    }
+  }
+}

@@ -1,0 +1,158 @@
+# 2D Platform Fighter MMO
+
+A playable platform fighter in one persistent, procedurally generated world. Towns line the road, the Cloudwalk runs above the rooftops and the Crystal Caves run beneath your feet. All three routes extend east and west. You can fight players, villagers and creatures anywhere, including on a ladder, in town or during a conversation.
+
+## Climb at Sunset Shrine
+
+Walk 7 m left from the starting point to the lanterns on the long ladder. Hold W or ↑ to climb toward the Cloudwalk. Hold S or ↓ to descend into the Crystal Caves. Let go near a platform to stand on it or between ledges to hang. The ladder pauses briefly at the road so you can step off. Jump or move sideways to leave the ladder. A hit can knock you off.
+
+Follow side ladders and ropes to reach high chests and crystal deposits. Look for Sora above the shrine and a wild spirit below. Press M for an overview of all heights, or choose a single route to inspect it. Arrows next to the distance show whether a person or location is above or below you.
+
+## First five minutes
+
+1. Open **Play.command** on this Mac. If the game is already running, it opens the same world. On a fresh start, leave the Terminal window open.
+2. Head right from Sunset Shrine to find Goro or left to reach Reedmarket. People move. Get close to someone and press E when their name appears. You can type your own questions about the cracked bell. If several things are close, the on-screen prompts also offer T and Y.
+3. Press Q to claim rewards and read the next chapter. Look for gold sparkles over plants, ore, and treasure. Gather with E, open the bag with G and pitch a camp on open ground. You'll return there after a knockout.
+4. Press M and drag or use the arrow keys to pan the map in any direction. Scroll vertically or hold Shift to scroll horizontally. Zoom with + and −. Home returns the view to you. Select a name or a location, then press Track or Mark to see its direction and distance in the world. Clear removes the marker.
+5. Press F or tap Fighters. All 36 fighters are available immediately. Pick a portrait and press Enter or tap Equip. Keep an eye on your damage percentage. High damage amplifies knockback. Strong strikes can send you out the top of the world, and a fall into a ravine counts as a knockout.
+
+## Controls
+
+| Action | Keyboard |
+| --- | --- |
+| Move and turn | A / D or left / right |
+| Jump and double jump | Space, then Space again in the air |
+| Climb a ladder or rope | Hold W / ↑ to go up or S / ↓ to go down |
+| Aim up | W or ↑ |
+| Drop through a raised ledge | S or ↓ + Space |
+| Fall faster | S or ↓ |
+| Three-hit jab | Hold J with no direction |
+| Side, up or down tilt | Hold a direction, then J |
+| Dash attack | Double-tap left or right, then J while running |
+| Neutral, forward, back, up or down air | Press J in the air alone or with a direction. Forward and back use your facing when you jump. |
+| Side, up or down smash | Flick the direction and press J together, or aim and press I. Hold to charge and release to fire. |
+| Neutral special | B or K with no direction |
+| Side special | A or D + B |
+| Down special | S + B |
+| Up special and midair recovery | W + B, ↑ + B or L |
+| Show strike and body hitboxes | V |
+| Parry | S + Shift just before a hit |
+| Dodge dash | Shift |
+| Talk, trade, loot, gather and interact | E or the visible action button |
+| Fighters and player name | F |
+| Bag, crafting, construction and trails | G |
+| Journal and rewards | Q |
+| World map and meeting links | M |
+| World chat | Enter |
+| Knockout rankings | R |
+| Settings, controls and fullscreen | Esc or H |
+
+On a touch screen, use the arrows and action buttons. Landscape provides the largest view. On a standard gamepad, aim with the left stick or D-pad. A jumps, X attacks and B uses your directional special. Up + B or Y recovers. Use a bumper to dodge and the right stick or right trigger to smash. Menus open over live gameplay. A hit closes the menu.
+
+## Fighters
+
+Press F to see all 36 fighters and their moves. Click or tap a portrait, or move the selection with the arrow keys. Press Enter, double-click the portrait or use the gold button to equip. The check mark shows your current fighter. Your player name, position, progress and items carry over. Switching removes your active projectiles and preserves cooldowns.
+
+Select Specials, Ground, Air or Smash in the fighter menu and click any move to watch it at 40% speed. Drag the slider to freeze a frame. Press V or click Hitboxes. Red shows where an attack can connect and cyan shows where the fighter can be hit. The animation and the server evaluate the same moving shapes each simulation step. A glow or spark outside these shapes deals no damage.
+
+All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. After a jab, sweep or aerial strike connects, you can interrupt the recovery with a jump, dash, L or a special. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
+
+| Fighter | B | Side + B | Down + B | Neutral air | Up + B | Side smash |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kitsu | Foxfire | Crossfire | Cinder Trap | Tailspin | Flame Spiral | Sun Cleave |
+| Goro | Iron Rush | Anchor Chain | Fault Line | Anvil Drop | Skybreaker | Bell Crusher |
+| Nami | Tide Orb | Undertow | Whirlpool | Mist Step | Wellspring | Deep Freeze |
+| Rook | Feather Fan | Return Flight | Skyfall | Talon Kick | Jetstream | Gale Break |
+| Pip | Seed Skip | Overstep | Briar Snare | Spring Kick | Cloud Hop | Bitter Bloom |
+| Mori | Loose Change | Wheel Kick | Time Bomb | Pinwheel | Sky Hook | Cash Out |
+| Anko | Kiln Breaker | Guard Rush | Aftershock | Skull Drop | Uppercut | Drop Hammer |
+| Sable | Last Light | Crescent | Halo Guard | Flying Kick | Jet Lift | Sheath Cut |
+| Raigo | King’s Reach | Skewer | Updraft | Skull Drop | Sky Hook | Lion’s Standard |
+| Iris | Eclipse | Flash Cut | Cloudburst | Air Brake | Cold Front | Omen |
+| Ashpaw | Coal Pounce | Bank Shot | Time Bomb | Spring Kick | Cloud Hop | Tail Flare |
+| Mistfang | Pale Hunt | Slipstream | Spirit Veil | Flying Kick | Cold Front | Winter Bite |
+| Embermane | Wildfire | Guard Rush | Reversal | Pinwheel | Jet Lift | Furnace Roar |
+| Iron Tusk | Rampage | Grapple | Aftershock | Skull Drop | Uppercut | Gate Crasher |
+| Hollow King | Soul Reaper | Flash Cut | Gravity Well | Pinwheel | Sky Hook | Last Rites |
+| Storm Dragon | Thunder Road | Overstep | Hailstorm | Flying Kick | Jet Lift | Thunderjaw |
+| Rin | Crimson Arc | Flash Cut | Updraft | Flying Kick | Sky Hook | Heartfire |
+| Bolt | Rocket Fist | Guard Rush | Gravity Well | Skull Drop | Uppercut | Overdrive |
+| Hex | Nine Lives | Pursuit | Spirit Veil | Air Brake | Cloud Hop | Bad Luck |
+| Tao | Open Palm | Wheel Kick | Aftershock | Spring Kick | Uppercut | Temple Bell |
+| Skip | Tongue Lash | Flash Cut | Briar Snare | Spring Kick | Jet Lift | Lily Strike |
+| Sol | Daybreak | Guard Rush | Halo Guard | Pinwheel | Uppercut | High Noon |
+| Scarab | Horn Toss | Skewer | Reversal | Skull Drop | Sky Hook | Shell Split |
+| Yule | Rime Arrow | Crosswind | Hailstorm | Air Brake | Cold Front | Ice Rack |
+| Tide | Broadside | Grapple | Time Bomb | Flying Kick | Jet Lift | Keelhaul |
+| Luma | Lantern Dance | Pursuit | Halo Guard | Spring Kick | Cloud Hop | Star Dust |
+| Crag | Rock Garden | Bank Shot | Updraft | Skull Drop | Uppercut | Landslide |
+| Viper | Venom Spit | Slipstream | Briar Snare | Pinwheel | Sky Hook | Coil Break |
+| Nova | Launch Pad | Skewer | Time Bomb | Flying Kick | Jet Lift | Blast Off |
+| Kite | Wing Shear | Overstep | Hailstorm | Spring Kick | Jet Lift | Slip Wing |
+| Oak | Bamboo Flute | Crescent | Briar Snare | Pinwheel | Sky Hook | Old Growth |
+| Fin | Undertow Bite | Slipstream | Gravity Well | Skull Drop | Uppercut | Breaker |
+| Mochi | Gum Drops | Wheel Kick | Reversal | Spring Kick | Cloud Hop | Sugar Rush |
+| Veil | Paper Parade | Crescent | Spirit Veil | Pinwheel | Cold Front | Encore |
+| Cinder | Falling Coals | Guard Rush | Time Bomb | Skull Drop | Uppercut | Burning Oath |
+| Echo | Double Beat | Bank Shot | Cloudburst | Spring Kick | Cloud Hop | Final Beat |
+
+## The Silent Bell
+
+After the bell cracked, every house set an extra place at breakfast. People forgot who was supposed to sit there. Find the missing register, question witnesses, build a lookout and face a collector on the road. Eleven main chapters lead to a choice with two outcomes, followed by repeatable work. Villagers have personal stories that unlock when you give them the requested supplies. The journal keeps the stories and your choice.
+
+Trees, ore, and herbs regrow after 26 seconds. Chests refill after two minutes. Defeated spirits drop ash directly into your bag. Town shops have a turquoise awning. A camp sets a personal return point, a lookout adds a platform everyone can use, and a workshop makes brewing cheaper for nearby players. Walk to your own structures to pack them up and recover some supplies.
+
+## Play with others
+
+- For a second local player, open the game in a separate browser profile. Concurrent tabs also get separate slots. Use the same browser profile and URL to return to your character.
+- For friends on a trusted private network, run **Host on LAN.command** on the Mac. It prints the address to use on their devices. Keep that window open to share. Press Control-C in that window to stop sharing. If the game was already running locally, that local game remains available.
+- For online play, open **Share Online.command** on the host Mac. It uses the installed cloudflared executable to create a temporary HTTPS link. Anyone with that link can join without a login. Keep the host awake, connected and running the game. Open **Stop Sharing.command** to end the link and keep local play running. A new sharing session gets a different address. If Cloudflare rejects an active tunnel as expired, the game requests a replacement and checks that it reaches this host. Anyone using the old address needs the new one. On the host Mac, open [the local game](http://127.0.0.1:4397/) and press M → Copy invite link for the current address. If no public address is available, open **Share Online.command** again.
+- Press **M → Copy invite link** to share a marker for your current location. The game uses the public address while sharing is active. A localhost link works only on the host computer.
+- **Players** lists everyone online, even far away. **In view** lists visible residents, fighters and creatures. Distant residents labeled Home may be elsewhere when you arrive. **Places & supplies** shows currently available resources, landmarks and buildings.
+- The prototype stores a separate player token for each browser and site address. Guests can see player names, levels and locations. Anyone with the link can fight, build and chat in the same saved world. LAN traffic uses HTTP. This build has no moderation, account recovery or production anti-cheat.
+
+## NPCs and saves
+
+The server simulates movement and combat at 60 steps per second and streams nearby activity at 30 updates per second. Players share world chat, the seed, residents, resource depletion and buildings. Only nearby residents run full movement and decision logic. Farther away they keep their saved state and catch up on supplies, rest and work as you return.
+
+On a supported Mac, Residents.swift uses Apple's on-device Foundation Models framework. The model chooses an activity and reason for each nearby character. The simulation handles the consequences, including visiting friends, exchanging supplies, hunting, defending, resting and remembering previous encounters. The chat box opens ready to type. Hit Enter to send and start typing your follow-up while the resident thinks. Escape ends the visit. Combat can interrupt a conversation. Your unsent draft stays in this tab for the next visit.
+
+The model uses each resident’s personality, the current traveler’s recent conversation, relationship, and relevant story facts. The server retains six turns per visitor and resident. The source beneath the conversation identifies a generated reply or a story response. Written story answers cover important facts when the model is unavailable or contradicts a known detail. Freeform answers can still make mistakes. The journal and game server determine rewards and story progress.
+
+The server stores the world, player stats, NPC relationships, recent dialogue, structures and resource timers in data/world.sqlite. Keep the data folder private. For a backup, stop the server and copy the entire data folder. World chat is sent to connected players and is not saved by the game. Clearing browser storage loses the local character token.
+
+## Run from source
+
+Use Node.js 24.18.0 or newer. The live server and test suite also ran on Node.js 26.13.1. The archive includes the ws dependency. When working from source without node_modules, run npm ci. Run npm start from this directory. The default address is http://127.0.0.1:4397/.
+
+| Environment variable | Effect |
+| --- | --- |
+| PORT | Changes the game port |
+| WORLD_SEED | Chooses the terrain seed for a new save. Use 298174 to match the gameplay clip. |
+| DATA_FILE | Selects a different SQLite save file. Use :memory: for a disposable test. |
+| NPC_AI=off | Uses daily routines without starting a model |
+| OLLAMA_MODEL | Uses a model already installed in a local Ollama server in place of the Apple model |
+
+The Mac AI bridge needs the Swift toolchain, Foundation Models and an available system model. Generated replies run on the game host. No paid API is required.
+
+## Smooth movement
+
+The browser draws at the display’s refresh rate. It caches the scenery for the current stretch of road and loads additional fighters as they appear. On supported browsers a worker prepares the sprite sheets in the background. The world canvas is capped at 1620 × 1080 pixels to limit rendering cost on high-density screens. The HUD uses the screen’s native resolution.
+
+Movement, jumps, dashes and attacks begin locally using the same 60 Hz rules as the server. Each server update confirms which inputs it has processed. The browser replays only the remaining inputs and smooths small position corrections. Other fighters and projectiles use the server timeline. The server decides hits, damage, knockouts, rewards and persistent world changes.
+
+During network stalls, the browser predicts up to 30 simulation steps for your fighter and extrapolates other fighters for up to six steps. A longer interruption can still cause a pause or a correction. When playing on the host Mac, the [local address](http://127.0.0.1:4397/) skips the public tunnel. Each site address has its own saved browser identity.
+
+## Live updates
+
+Run the game normally. Saving gameplay modules, dialogue, the AI bridge, browser code, CSS or art triggers a local file watcher. Connected clients receive a version over the existing WebSocket. The server retains the world and sessions. The client keeps the camera, open map, keyboard focus and chat drafts. A stale tab from before live updates were installed needs one refresh. Changes to the watcher itself, the browser bootstrap, launch commands or dependencies require restarting their respective processes.
+
+The browser preloads public/art/arrival.webp with the standing poses for all 36 fighters, residents, scenery and platforms. It downloads animation sheets for visible fighters and the selected preview before adding sharper scenery. The loader retries failed image requests and can read the original sheets if a compact file is unavailable or an animation source has changed.
+
+Game art is delivered as WebP to supported browsers when a current copy is available in public/delivery. The source PNGs and the 18 WebP animation atlases are in public/art. After changing source images or crop coordinates, run node tools/pack-sprites.mjs with sharp installed to regenerate the opening and per-fighter sheets. The archive includes the generated WebP files, so playing requires no image tools.
+
+## Checks and assets
+
+Run npm test for the gameplay and networking tests. Run node test/crowd.mjs for a short local 100-client simulation. The latter equips all 36 fighters across 100 headless WebSocket clients and disables model calls. This is a local simulation only.
+
+[Art prompts and file inventory](Art%20prompts.md) includes the prompts used for the original game art. [Vertical world art](Vertical%20world%20art.md) includes the Cloudwalk and Crystal Caves panoramas and their generation prompt. Jersey 10 and Silkscreen are bundled with their license files in public/fonts. The ws license is in node_modules/ws/LICENSE.

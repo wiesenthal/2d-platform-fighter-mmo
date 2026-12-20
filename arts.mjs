@@ -1,0 +1,295 @@
+import { travelOnCast } from './public/movement.js'
+import { contact, shotGeometry } from './public/motion.js'
+import { limit, step } from './public/world.js'
+
+const tau = Math.PI * 2
+const reflectable = new Set(['fan', 'slug', 'seek', 'bounce', 'lance', 'snake', 'return'])
+const single = new Set(['slug', 'fan', 'seek', 'hook', 'rain'])
+
+// Ownership, movement, hit detection and hit effects stay on the server.
+export function castArt(battle, f, attack, art) {
+  const { face } = attack
+  const { pattern, life, speed } = art
+  const x = f.x,
+    y = f.y - 46
+  const count = art.count ?? { fan: 3, storm: 3, rain: 5, orbit: 2, wave: 2 }[pattern] ?? 1
+  travelOnCast(f, attack)
+  if (pattern === 'blink') battle.emit('dash', f.id, Math.round(x), Math.round(f.y))
+  for (let i = 0; i < count; i++) {
+    const offset = i - (count - 1) / 2
+    const s = {
+      sid: ++battle.serial,
+      owner: f.id,
+      kind: f.kind,
+      type: 'art',
+      art,
+      face,
+      x: x + face * 37,
+      y,
+      vx: face * speed,
+      vy: 0,
+      life,
+      delay: 0,
+      hit: new Set(),
+      i,
+      offset,
+      count,
+      radius: 23,
+    }
+    switch (pattern) {
+      case 'hook':
+        s.radius = 19
+        break
+      case 'blink':
+        s.x = (x + f.x) / 2
+        s.radius = Math.abs(f.x - x) / 2
+        break
+      case 'wave':
+        s.face = i ? 1 : -1
+        s.vx = s.face * speed
+        s.x = x + 23 * s.face
+        break
+      case 'bounce':
+        s.vy = -210 - i * 272
+        s.ground = f.y
+        break
+      case 'return':
+        s.vy = offset * 211
+        break
+      case 'seek':
+        s.vy = offset * 443
+        s.y += offset * 34
+        s.delay = 0.083 * i
+        break
+      case 'snake':
+        s.delay = i * 0.119
+        break
+      case 'pulse':
+        s.x = x
+        s.delay = i * 0.218
+        if (count > 1 && !i) s.art = { ...art, effect: 'hold' }
+        else if (i) s.art = { ...art, effect: 'push' }
+        break
+      case 'orbit':
+        s.x = x
+        s.radius = 19
+        break
+      case 'well':
+        s.x = x + face * 120
+        s.radius = 158
+        break
+      case 'trap':
+        s.x = x + face * 66
+        s.y += 20
+        s.delay = 0.21
+        s.radius = 74
+        break
+      case 'spout':
+        s.x = x + face * (70 + i * 94)
+        s.vy = -speed
+        s.vx = 0
+        s.delay = i * 0.075
+        s.y += 22
+        s.radius = 43
+        break
+      case 'storm':
+        s.x = x + face * (70 + i * 112)
+        s.delay = 0.14 + 0.086 * i
+        s.radius = 54
+        break
+      case 'rain':
+        s.x = x + face * (54 + i * 66)
+        s.y -= 311
+        s.vy = speed
+        s.vx = 0
+        s.delay = 0.08 + 0.055 * i
+        break
+      case 'fan':
+        s.vy = offset * speed * 0.235
+        s.radius = 14
+        break
+    }
+    battle.shots.push(s)
+  }
+}
+
+function moveArt(battle, f, s) {
+  const { pattern, speed, life } = s.art
+  const age = life - s.life
+  switch (pattern) {
+    case 'rush':
+      if (!f.attack || f.stun) return false
+      s.x = f.x + s.face * 54
+      s.y = f.y - 41
+      s.radius = 46
+      return true
+    case 'pulse':
+      s.x = f.x
+      s.y = f.y - 46
+      s.radius = (s.count === 1 ? 175 : s.i ? 212 : 126) * Math.min(1, 0.21 + age / life)
+      return true
+    case 'orbit': {
+      const a = age * 7.3 + (tau * s.i) / s.count
+      s.x = f.x + Math.cos(a) * 110 * s.face
+      s.y = f.y - 50 + Math.sin(a) * 68
+      return true
+    }
+    case 'seek': {
+      let target,
+        range = 720
+      for (const b of battle.fighters.values()) {
+        if (!battle.enemy(f, b) || b.inv || s.hit.has(b.id)) continue
+        const d = Math.hypot(b.x - s.x, b.y - 48 - s.y)
+        if (d < range) {
+          range = d
+          target = b
+        }
+      }
+      if (target) {
+        const a = Math.atan2(target.y - 48 - s.y, target.x - s.x)
+        s.vx += (speed * Math.cos(a) - s.vx) * 0.138
+        s.vy += (speed * Math.sin(a) - s.vy) * 0.138
+      }
+      break
+    }
+    case 'return':
+      if (s.life < life * 0.61) {
+        if (!s.returning) {
+          s.hit.clear()
+          s.returning = true
+        }
+        const dx = f.x - s.x,
+          dy = f.y - 47 - s.y,
+          d = Math.hypot(dx, dy)
+        if (d < 29) return false
+        s.vx = (dx / d) * speed * 1.36
+        s.vy = (dy / d) * speed * 1.36
+      }
+      break
+    case 'snake':
+      s.vy = 566 * Math.cos(age * 15 + s.offset * 2.1)
+      break
+    case 'bounce':
+      s.vy += step * 1610
+      break
+  }
+  s.x += s.vx * step
+  s.y += s.vy * step
+  if (pattern === 'quake' || pattern === 'wave' || pattern === 'bounce') {
+    const floor = battle.floor(s.x, (s.ground ?? s.y) + 23)[0]
+    if (floor && pattern === 'bounce') {
+      s.ground = floor[2]
+      if (s.vy > 0 && s.y + 19 >= s.ground && s.y < s.ground + 64) {
+        s.y = s.ground - 19
+        s.vy = -455 - s.i * 125
+      }
+    } else if (floor && Math.abs(s.y + 28 - floor[2]) < 95) s.y = floor[2] - 28
+  }
+  return true
+}
+export function advanceArt(battle, f, s) {
+  const { pattern } = s.art
+  if (!moveArt(battle, f, s)) return false
+  const strokes = shotGeometry(s)
+  let burst = false
+  for (const b of battle.fighters.values()) {
+    if (!battle.enemy(f, b) || b.inv || s.hit.has(b.id)) continue
+    const extra = b.boss ? 38 : 0
+    const dx = b.x - s.x,
+      dy = b.y - 47 - extra - s.y
+    const d = Math.hypot(dx, dy)
+    if (pattern === 'well' && s.life > 0.11) {
+      if (d < 205 + extra && !b.boss && !b.stun && !b.parry) {
+        b.vx = limit(b.vx - dx * 1.7, -572, 572)
+        b.slow = Math.max(b.slow, 0.19)
+      }
+      continue
+    }
+    if (!contact(strokes, s.x, s.y, Math.sign(s.vx) || s.face, b)) continue
+    if (b.parry) {
+      battle.parry(f, b, pattern === 'rush')
+      if (!reflectable.has(pattern)) return false
+      s.owner = b.id
+      s.kind = b.kind
+      s.face *= -1
+      s.vx *= -1
+      s.vy *= -1
+      s.hit.clear()
+      s.life = s.art.life
+      s.returning = false
+      return true
+    }
+    const face = Math.sign(s.vx) || Math.sign(dx) || s.face
+    battle.hit(f, b, 'special', face, 0, true, s.art)
+    s.hit.add(b.id)
+    if (pattern === 'rush' && s.art.effect === 'spring') {
+      f.vx = -face * 310
+      f.lock = 0.09
+      return false
+    }
+    if (single.has(pattern) && !s.art.pierce) return false
+    if (pattern === 'trap') burst = true
+  }
+  if (burst || (pattern === 'well' && s.life <= 0.11)) {
+    battle.emit('burst', f.id, Math.round(s.x), Math.round(s.y), pattern)
+    return false
+  }
+  return s.life > 0
+}
+
+export function impact(effect, f, b, face, force, damage) {
+  if (effect === 'drain') f.damage = Math.max(0, f.damage - Math.ceil(damage * 0.4))
+  if (effect === 'reset') f.dashCd = 0
+  if (effect === 'spring') {
+    f.ground = -1
+    f.vy = -698
+    f.jumps = Math.max(f.jumps, 1)
+  }
+  if (b.boss) return
+  switch (effect) {
+    case 'hold':
+      b.vx = face * 64
+      b.vy = -170
+      b.stun = 0.27
+      break
+    case 'tap':
+      b.vx *= 0.46
+      b.vy *= 0.77
+      break
+    case 'push':
+      b.vx *= 1.36
+      break
+    case 'lift':
+      b.vx *= 0.41
+      b.vy = -554 - force * 0.49
+      break
+    case 'slow':
+      b.slow = Math.max(b.slow, 1.41)
+      break
+    case 'spike':
+      b.vy = b.ground < 0 ? 1150 : -690
+      b.vx *= 0.44
+      break
+    case 'pull':
+      b.vx = limit((f.x + face * 68 - b.x) / 0.28, -1840, 1840)
+      b.vy = -212
+      b.stun = 0.325
+      f.lock = Math.min(0.108, f.lock)
+      break
+    case 'chase':
+      f.vx = face * 1430
+      f.vy = -305
+      f.ground = -1
+      b.vx *= 0.29
+      b.stun = 0.33
+      break
+    case 'carry':
+      b.vx = face * 554
+      b.vy = -451
+      break
+    case 'sky':
+      b.vx = face * 310
+      b.vy = -930
+      break
+  }
+}

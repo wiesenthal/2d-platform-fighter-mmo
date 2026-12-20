@@ -1,0 +1,592 @@
+import {
+  command,
+  directions,
+  buttons,
+  horizontal,
+  smashes,
+  aerials,
+  cooldown,
+  cooldownKey,
+} from './commands.js'
+import { actionFrame } from './motion.js'
+import { roster, keys, limit, step as dt, dashTime, riseTime, ladderAt } from './world.js'
+function approach(x, target, speed) {
+  return x + limit(target - x, -speed, speed)
+}
+export const timers = [
+  'inv',
+  'stun',
+  'freeze',
+  'slow',
+  'lock',
+  'dash',
+  'dashCd',
+  'specialCd',
+  'sideCd',
+  'lowCd',
+  'flickTime',
+  'sprintTime',
+  'riseCd',
+  'comboCd',
+  'warning',
+  'think',
+  'drop',
+  'jumpGrace',
+  'wind',
+  'calm',
+  'parry',
+  'climbCd',
+  'climbPause',
+]
+const r = Math.round
+
+// The thrower moves on the same tick as the cast, even for a retreat or a blink.
+export function travelOnCast(f, attack) {
+  const { face, move } = attack
+  const art = roster[f.kind].kit?.[move]
+  if (!art) {
+    if (move === 'side' && f.kind === 2) {
+      f.x += face * 288
+      f.vx = 0
+    }
+    if (move === 'low' && f.kind === 3) {
+      f.ground = -1
+      f.vy = -495
+      f.vx = -face * 794
+    }
+    return
+  }
+  if (art.retreat) {
+    f.ground = -1
+    f.vx = -face * art.retreat
+    f.vy = -390
+  }
+  if (art.armor) f.inv = art.armor
+  if (art.pattern === 'rush') {
+    attack.duration = art.life
+    f.lock = art.life + 0.075
+    f.vx = face * art.speed
+    f.vy = -(art.hop || 0)
+    if (art.hop) f.ground = -1
+  }
+  if (art.pattern === 'blink') {
+    f.x += face * (art.range || 255)
+    f.inv = 0.115
+    f.vx = 0
+    f.ground = -1
+  }
+}
+
+export function stateOf(f) {
+  if (f.climbing && !f.stun && !f.dead) return 'climb'
+  return f.dead
+    ? 'dead'
+    : f.stun
+      ? 'hurt'
+      : f.dash
+        ? 'dash'
+        : f.warning
+          ? 'ready'
+          : f.parry
+            ? 'parry'
+            : f.attack?.charging
+              ? 'charge'
+              : f.attack
+                ? f.attack.fired
+                  ? f.attack.move
+                  : 'ready'
+                : f.ground < 0
+                  ? 'air'
+                  : Math.abs(f.vx) > 68
+                    ? 'run'
+                    : f.mask & keys.down
+                      ? 'ready'
+                      : 'idle'
+}
+
+// Shared 60 Hz input and motion rules. Only Battle resolves contacts, damage and world changes.
+export class Movement {
+  climb(f, mask, dir) {
+    const vertical = Number(!!(mask & keys.down)) - Number(!!(mask & keys.up))
+    // Wait long enough to distinguish holding a direction from a combat chord.
+    if (!f.climbing && (!vertical || f.climbCd || Math.max(f.upTime, f.downTime) < 0.14)) return false
+    const rail = ladderAt(this.map.at(f.x), f.x, f.y, vertical)
+    if (!rail || dir || f.stun || f.lock || f.attack || (f.queue | mask) & buttons) {
+      if (f.climbing) {
+        f.climbing = false
+        f.climbCd = 0.23
+        f.vy = 0
+        f.jumps = 2
+        const ledge = this.floor(f.x, f.y)[0]
+        if (ledge && Math.abs(ledge[2] - f.y) < 33) {
+          f.y = ledge[2]
+          f.path = ledge
+          f.ground = ledge[3]
+        }
+      }
+      return false
+    }
+    f.climbing = true
+    f.ground = -1
+    f.jumpGrace = f.drop = f.vx = 0
+    f.x = approach(f.x, rail.x, 480 * dt)
+    f.vy = f.climbPause ? 0 : vertical * (vertical === 1 ? 390 : 350)
+    const old = f.y
+    f.y = limit(f.y + f.vy * dt, rail.top, rail.bottom)
+    const road = this.map.at(f.x).y
+    if ((old - road) * (f.y - road) <= 0 && old !== road) {
+      f.y = road
+      f.climbPause = 0.23
+    }
+    if (!vertical || f.y === rail.top || f.y === rail.bottom) {
+      const ledge = this.floor(f.x, f.y)[0]
+      if (ledge && Math.abs(ledge[2] - f.y) < 53) {
+        f.path = ledge
+        f.ground = ledge[3]
+        f.y = ledge[2]
+        f.climbing = false
+        f.vy = f.riseCd = 0
+        f.jumps = 2
+      }
+    }
+    this.saveFooting(f)
+    return true
+  }
+  saveFooting(f) {
+    if (f.bot || f.ground < 0 || f.stun || f.x < f.path[0] + 22 || f.x > f.path[1] - 22) return
+    if (f.ground === 0) f.safe = f.x
+    const pos = r(f.x)
+    if (f.profile && (f.profile.position !== pos || f.profile.elevation !== f.path[2])) {
+      f.profile.position = pos
+      f.profile.elevation = f.path[2]
+      f.moved?.()
+    }
+  }
+  floor(x, y) {
+    const section = this.map.at(x)
+    const options = section.platforms.filter(([a, b]) => x >= a && x <= b)
+    for (const obj of this.buildings)
+      if (obj.type === 'lookout' && Math.abs(obj.x - x) < 128)
+        options.push([obj.x - 128, obj.x + 128, obj.y - 165, 1])
+    return options.sort((a, b) => Math.abs(a[2] - y) - Math.abs(b[2] - y))
+  }
+  input(f, mask) {
+    if (!Number.isInteger(mask) || mask < 0 || mask > 2047 || f.dead) return
+    const edge = mask & ~f.mask
+    // Preserve the exact chord even when key releases arrive before the next tick.
+    if (edge & buttons) f.queuedInput = mask & directions
+    if (edge & directions) {
+      f.flickDir = edge & directions
+      f.flickTime = mask & keys.soft ? 0 : 0.075
+      const dir = horizontal(edge)
+      if (dir) {
+        if (dir === f.lastDirection && this.time - f.lastDirAt < 0.24) f.sprintTime = 0.42
+        f.lastDirection = dir
+        f.lastDirAt = this.time
+      }
+    }
+    f.pressed |= edge
+    f.mask = mask
+  }
+  start(f, move, heldBy = keys.power) {
+    const kind = roster[f.kind]
+    const heavy = f.kind === 1
+    const kit = kind.kit
+    const ground = f.ground >= 0
+    let delay = 0.05,
+      duration = 0.13
+    if (move === 'dash') {
+      if (f.dashCd) return false
+      f.dash = f.lock = 0.138
+      f.inv = 0.165
+      f.dashCd = dashTime
+      f.vy = 0
+      f.vx = 1100 * f.face
+      this.emit('dash', f.id, r(f.x), r(f.y))
+      return true
+    }
+    if (move === 'parry') {
+      if (f.dashCd) return false
+      f.dashCd = dashTime
+      f.parry = 0.205
+      f.lock = 0.32
+      f.vx *= 0.2
+      f.inv = 0
+      this.emit('guard', f.id, r(f.x), r(f.y - 51))
+      return true
+    }
+    if (smashes.has(move)) {
+      f.lock = 1.1
+      delay = 0.08
+      duration = 0.155
+    }
+    if (move === 'downPower') duration = 0.233
+    if (move === 'upPower') duration = 0.2
+    if (move === 'tilt') {
+      f.lock = 0.274 * kind.mass
+      delay = 0.05
+      duration = 0.128
+      f.vx = f.face * 339
+    }
+    if (move === 'upTilt') {
+      f.lock = 0.308 * kind.mass
+      delay = 0.067
+      duration = 0.158
+      f.vx *= 0.3
+    }
+    if (move === 'dashAttack') {
+      f.lock = 0.412
+      delay = 0.052
+      duration = 0.207
+      f.vx = f.face * 934
+      f.sprintTime = 0
+    }
+    if (move === 'upAir' || move === 'backAir' || move === 'forwardAir') {
+      const forward = move === 'forwardAir'
+      f.lock = (forward ? 0.34 : 0.275) * kind.mass
+      duration = forward ? 0.177 : 0.145
+      delay = move === 'backAir' ? 0.049 : 0.072
+      if (forward) f.vx += f.face * 160
+      if (move === 'upAir') f.vy = Math.min(f.vy, 45)
+    }
+    if (move === 'aerial') {
+      f.lock = kit ? kind.mass * 0.285 : [0.26, 0.39, 0.29, 0.24][f.kind]
+      duration = 0.17
+      delay = heavy ? 0.11 : 0.04
+      if (f.kind === 2 || kit?.aerial === 'drift') f.vy = Math.min(f.vy, 0)
+      if (f.kind === 3 || kit?.aerial === 'lunge') f.vx = f.face * 680
+    }
+    if (move === 'sweep') {
+      f.lock = 0.34
+      duration = 0.145
+      f.vx = f.face * 698
+    }
+    if (move === 'low' || move === 'side') {
+      const timer = cooldownKey[move]
+      if (f[timer]) return false
+      f[timer] = cooldown(kind, move)
+      f.lock = heavy ? 0.395 : 0.26
+      delay = heavy ? 0.135 : 0.058
+      if (move === 'side' && f.kind === 0) {
+        f.vx = f.face * 1460
+        f.vy = 0
+        f.inv = 0.135
+        delay = 0
+        duration = 0.204
+      }
+    }
+    if (move === 'attack') {
+      f.combo = f.comboCd ? (f.combo % 3) + 1 : 1
+      f.comboCd = 0.65
+      delay = heavy ? 0.09 : 0.05
+      f.lock = f.combo === 3 ? 0.43 : kit ? kind.mass * 0.262 : heavy ? 0.345 : f.kind === 3 ? 0.212 : 0.255
+      if (!f.bot && ground) f.vx = f.face * [0, 230, 477, 592][f.combo]
+    }
+    if (move === 'dive') {
+      f.vy = 1180
+      f.lock = 0.33
+      duration = 0.295
+    }
+    if (move === 'special') {
+      if (f.specialCd) return false
+      f.specialCd = f.bot ? kind.cooldown : cooldown(kind, 'special')
+      f.lock = heavy ? 0.42 : 0.32
+      delay = heavy ? 0.08 : 0.105
+      duration = heavy ? 0.32 : 0.11
+      if (heavy) {
+        f.vx = f.face * (f.boss ? 1160 : 905)
+        f.inv = 0.18
+      }
+    }
+    if (move === 'rise') {
+      if (f.riseCd) return false
+      f.riseCd = riseTime
+      f.lock = 0.35
+      f.vy = -(kit?.rise.vy ?? [983, 948, 1010, 890][f.kind])
+      f.vx = f.face * (kit?.rise.vx ?? [280, 0, 95, 800][f.kind])
+      if (f.kind === 2 || kit?.rise.type === 'leap') f.jumps = Math.max(1, f.jumps)
+      f.ground = -1
+      f.jumps = Math.min(1, f.jumps)
+      duration = 0.27
+      delay = 0
+    }
+    f.attack = {
+      move,
+      charge: 0,
+      charging: smashes.has(move),
+      heldBy,
+      combo: f.combo,
+      age: 0,
+      delay,
+      duration,
+      hit: new Set(),
+      fired: false,
+      face: f.face,
+    }
+    if (!f.bot) f.inv = heavy && move === 'special' ? 0.18 : move === 'side' && f.kind === 0 ? 0.135 : 0
+    return true
+  }
+
+  act(f) {
+    const atk = f.attack
+    if (!atk) return
+    if (atk.charging) {
+      atk.charge = Math.min(1, atk.charge + dt / 0.87)
+      if (atk.charge < 1 && f.mask & (atk.heldBy ?? keys.power)) return
+      atk.charging = false
+      f.lock = 0.31 + atk.charge * 0.12
+      f.vx = atk.move === 'power' ? atk.face * (360 + atk.charge * 460) : 0
+    }
+    atk.age += dt
+    const animation = actionFrame(f, atk)
+    if (animation.part === 0) return
+    const { move, face } = atk
+    const special = move === 'special'
+    const projectile = (special && f.kind !== 1) || move === 'low' || (move === 'side' && f.kind > 1)
+    if (!atk.fired) {
+      atk.fired = true
+      this.emit('swing', f.id, move, r(f.x), r(f.y), face, smashes.has(move) ? atk.charge : f.combo)
+      if (projectile) this.cast(f, atk)
+    }
+    if (!animation.live) {
+      if (atk.age >= atk.delay + atk.duration + 0.082 || f.lock <= dt) f.attack = null
+      return
+    }
+    if (projectile) return
+    this.melee(f, atk, animation)
+  }
+  update(f, players) {
+    if (f.dead) {
+      f.dead = Math.max(0, f.dead - dt)
+      if (!f.dead) this.spawn(f)
+      return
+    }
+    if (f.freeze) {
+      f.freeze = Math.max(0, f.freeze - dt)
+      return
+    }
+    for (const key of timers) if (f[key] > 0) f[key] = Math.max(0, f[key] - dt)
+    const spec = roster[f.kind]
+    const ai = f.bot
+    const mask = ai ? this.ai(f, players) : f.mask
+    const tap = ai ? mask : f.pressed
+    f.pressed = 0
+    if (tap & buttons) {
+      f.queue = (tap & buttons) | (ai ? mask & directions : (f.queuedInput ?? mask & directions))
+      f.queuedFlick = !ai && f.flickTime > 0 && !!(f.queue & f.flickDir)
+      f.queuedDash = !ai && f.sprintTime > 0 && !!horizontal(f.queue)
+      f.queuedInput = 0
+      f.buffer = 0.145
+    }
+    f.buffer -= dt
+    if (f.buffer <= 0) f.queue = 0
+    const dir = horizontal(mask | tap)
+    f.downTime = mask & keys.down ? (f.downTime || 0) + dt : 0
+    f.upTime = mask & keys.up ? (f.upTime || 0) + dt : 0
+    if ((!ai || f.climbing || mask & keys.up) && this.climb(f, mask, dir)) return
+    if (
+      !ai &&
+      f.attack?.hit?.size &&
+      (['attack', 'tilt', 'upTilt', 'sweep'].includes(f.attack.move) || aerials.has(f.attack.move)) &&
+      (f.attack.move !== 'attack' || f.combo !== 3)
+    ) {
+      if (
+        (f.queue & keys.rise && !f.riseCd) ||
+        (f.queue & keys.dash && !f.dashCd) ||
+        (f.queue & keys.special && !f[cooldownKey[command(f.queue, true, f.face)]]) ||
+        (f.queue & keys.jump && f.jumps)
+      ) {
+        f.lock = 0
+        f.attack = null
+      }
+    }
+    if (!f.stun && !f.lock) {
+      if (dir && (f.ground >= 0 || ai)) f.face = dir
+      const canDrop = f.ground > 0 && f.ground !== 3
+      if (!ai && canDrop && f.queue & keys.jump && f.queue & keys.down) {
+        f.ground = -1
+        f.drop = 0.18
+        f.climbCd = 0.32
+        f.vy = 150
+      } else if (f.queue & keys.jump && (f.jumps > 0 || f.jumpGrace)) {
+        f.vy = -spec.jump * (f.jumps === 1 && !f.jumpGrace ? 0.91 : 1)
+        f.jumps = f.jumpGrace ? 1 : f.jumps - 1
+        f.ground = -1
+        f.jumpGrace = 0
+        f.drop = 0
+        this.emit('jump', f.id, r(f.x), r(f.y))
+      }
+      if (
+        f.ground > 0 &&
+        f.ground !== 3 &&
+        (ai ? mask & keys.down : f.downTime >= 0.16 && f.downTime < 0.18) &&
+        !(f.queue & buttons) &&
+        !f.attack
+      ) {
+        f.ground = -1
+        f.drop = 0.18
+        f.vy = 150
+      }
+      const action = f.queue || (mask & keys.attack ? keys.attack | (mask & directions) : 0)
+      const rush = !!f.queue && f.queuedDash
+      const move = command(action, f.ground < 0, f.face, !!f.queue && f.queuedFlick && !rush, rush)
+      if (move) {
+        const aim = horizontal(action)
+        if (aim && !aerials.has(move)) f.face = aim
+        this.start(f, move, action & keys.power ? keys.power : keys.attack)
+      }
+      f.queue = 0
+    }
+    if (f.stun) f.vx *= 0.993
+    else if (
+      !f.dash &&
+      !(f.attack?.move === 'special' && f.kind === 1) &&
+      !(f.attack?.move === 'side' && f.kind === 0) &&
+      !(f.attack?.move === 'rise' && (f.kind === 3 || spec.kit?.rise.type === 'jet')) &&
+      !(f.attack?.fired && spec.kit?.[f.attack.move]?.pattern === 'rush') &&
+      f.attack?.move !== 'dashAttack' &&
+      f.attack?.move !== 'sweep'
+    ) {
+      const speed =
+        spec.speed * (ai ? (f.boss ? 0.82 : f.lastHit || f.beast ? 0.61 : 0.28) : 1) * (f.slow ? 0.51 : 1)
+      const control =
+        f.attack?.charging && f.ground >= 0 ? 0 : f.lock && f.ground >= 0 ? 0.5 : mask & keys.soft ? 0.55 : 1
+      f.vx = approach(f.vx, speed * dir * control, (f.ground >= 0 ? 4000 : 2120) * dt)
+    }
+    f.x += f.vx * dt
+    if (f.ground >= 0 && (f.x < f.path[0] || f.x > f.path[1])) {
+      const next = this.map.at(f.x)
+      if (f.ground === 0 && f.x <= next.b && next.y <= f.y + 24) {
+        if (next.y < f.y - 24) {
+          f.vy = -Math.sqrt(3850 * (f.y - next.y + 9))
+          f.ground = -1
+          f.jumps = 1
+        } else {
+          f.path = next.path
+          f.y = next.y
+        }
+      } else {
+        f.ground = -1
+        f.jumpGrace = 0.09
+        f.jumps = 1
+      }
+    }
+    this.saveFooting(f)
+    if (f.ground === -1) {
+      const old = f.y
+      const fall = mask & keys.down && !f.stun && f.vy >= 0 ? 4580 : 1900
+      if (!f.dash) f.vy = Math.min(1400, f.vy + fall * dt)
+      f.y += f.vy * dt
+      if (f.vy >= 0) {
+        this.floor(f.x, old).forEach((platform) => {
+          const [x1, x2, y, i] = platform
+          if (f.drop && i > 0 && i !== 3) return
+          if (f.x >= x1 && f.x <= x2 && old <= y && f.y >= y) {
+            if (f.vy > 460) this.emit('land', f.id, r(f.x), y)
+            f.y = y
+            f.vy = 0
+            f.ground = i
+            f.jumps = 2
+            f.path = platform
+            if (aerials.has(f.attack?.move)) {
+              f.attack = null
+              f.lock = Math.min(0.089, f.lock)
+            }
+            f.riseCd = 0
+          }
+        })
+      }
+    }
+    if (!f.stun && f.y < -1210) {
+      f.y = -1210
+      f.vy = Math.max(0, f.vy)
+    }
+    this.act(f)
+    if (f.y > 1820 || f.y < -1420 || (f.stun && f.y < f.launchY - 805)) this.knockout(f)
+  }
+}
+
+// Only the owner receives these fields. Other players need just the visible pose.
+// Send integer controls and exact timer values so replay respects fractional lockouts.
+const carry = [
+  'mask',
+  'pressed',
+  'queuedInput',
+  'queue',
+  'queuedFlick',
+  'queuedDash',
+  'buffer',
+  'combo',
+  'downTime',
+  'jumps',
+  'lastDirection',
+  'lastDirAt',
+  'flickDir',
+  'stun',
+  'freeze',
+  'lock',
+  'dash',
+  'parry',
+  'comboCd',
+  'jumpGrace',
+  'drop',
+  'flickTime',
+  'sprintTime',
+  'inv',
+  'slow',
+  'specialCd',
+  'sideCd',
+  'lowCd',
+  'riseCd',
+  'dashCd',
+  'upTime',
+  'climbing',
+  'climbCd',
+  'climbPause',
+  'launchY',
+]
+export function ownerState(f, seq = 0, applied = 0) {
+  const a = f.attack
+  return [
+    seq,
+    applied,
+    f.path,
+    f.x,
+    f.y,
+    f.vx,
+    f.vy,
+    a ? [a.face, a.fired, a.heldBy, a.charge, !!a.hit?.size, a.age, a.delay, a.duration] : null,
+    ...carry.map((k) => f[k] ?? 0),
+  ]
+}
+export function readOwner(frame, packed) {
+  const [, , path, x, y, vx, vy, a] = packed
+  const f = {
+    id: frame.key,
+    kind: frame.kind,
+    ground: frame.ground,
+    face: frame.face,
+    path,
+    x,
+    y,
+    vx,
+    vy,
+    attack: null,
+  }
+  for (let i = 0; i < carry.length; i++) f[carry[i]] = packed[8 + i]
+  if (a && frame.attack) {
+    const [face, fired, heldBy, charge, hit, age, delay, duration] = a
+    f.attack = {
+      ...frame.attack,
+      face,
+      fired,
+      heldBy,
+      charge,
+      hit: { size: hit ? 1 : 0 },
+      age,
+      delay,
+      duration,
+    }
+  }
+  return f
+}

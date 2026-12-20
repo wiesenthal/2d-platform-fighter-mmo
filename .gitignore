@@ -1,0 +1,18 @@
+data/
+node_modules/
+.DS_Store
+.env
+.env.*
+*.log
+*.sqlite*
+*.pid
+*.pending
+*.vertical-build
+*.zip
+
+# File-provider conflict copies on the host Mac
+* [0-9].mjs
+* [0-9].js
+* [0-9].html
+* [0-9].css
+* [0-9].md
