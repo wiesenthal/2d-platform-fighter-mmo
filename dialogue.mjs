@@ -1,14 +1,14 @@
-import { names, peoples, quests } from './public/world.js'
+import { names, peoples, quests, stock } from './public/world.js'
 
 const residents = {
   Anko: [
     'Mind the sparks. I’m Anko. What brings you to the forge?',
-    'Blunt, quick to laugh, impatient with the council. You became a smith for the pleasure of fixing ordinary things. You collect bent nails to practice on. You value a clean repair over a pretty blade.',
+    'Friendly and matter-of-fact, quick to laugh. You love fixing ordinary things. You collect bent nails to practice on. You value a clean repair over a pretty blade.',
     'I made the clapper for that bell. If I’d known what a single ring cost us, I’d have melted it down.',
   ],
   Goro: [
     'Hold on, let me set this down. You need a smith?',
-    'You speak quietly, with long pauses and very few words. Your missing apprentice used to tap a hammer twice before starting. You still lay out her apron. You became a smith to teach the craft.',
+    'Quiet, gentle, plain words. You became a smith to teach the craft. You still lay out a clean apron for your missing apprentice each morning.',
     'I had an apprentice once. Some mornings I still set out two aprons.',
   ],
   Rook: [
@@ -61,6 +61,20 @@ export function voice(f) {
   return residents[f.name]?.[1] || f.persona?.split('Your private history:')[0] || peoples[f.role][1]
 }
 
+function introducedName(text) {
+  if (/^\s*(?:what|why|who|did|do|would|can)\b/i.test(text)) return ''
+  return text.match(/\b(?:my name is|call me)\s+([\p{L}\p{N}_-]{1,28})/iu)?.[1] || ''
+}
+function visitorName(text, prior, p) {
+  return (
+    introducedName(text) ||
+    prior.history
+      .map((h) => introducedName(h.q))
+      .filter(Boolean)
+      .at(-1) ||
+    p.name
+  )
+}
 function clue(f, p, text, prior) {
   const q = text.trim().toLowerCase().replaceAll('’', "'")
   const last = prior.history.at(-1)
@@ -72,8 +86,19 @@ function clue(f, p, text, prior) {
   const ask = prior.favor
   const why = /^(why|how come|what for|what do you mean|tell me more|go on)\b/.test(q)
   const pronoun = /\b(it|that|they|them|he|she|her|him)\b/.test(q)
-  const nickname = text.match(/\b(?:my name is|call me)\s+([\p{L}\p{N}_-]+)/iu)?.[1]
-  if (nickname && !q.startsWith('what')) return fact('name', 'Good to meet you, ' + nickname + '.', nickname)
+  const nickname = introducedName(text)
+  if (nickname) return fact('name', 'Good to meet you, ' + nickname + '.', nickname)
+  const apprentice =
+    /\bapprentice\b/.test(q) ||
+    (/^(?:hidden|protect|apprentice|regret|forgotten)$/.test(about) && /\b(?:she|her)\b/.test(q))
+  if (apprentice && /\b(?:name|called|call her|who was she)\b/.test(q))
+    return fact(
+      'forgotten',
+      self === 'Goro'
+        ? 'I can’t remember her name. I’ve turned over every hammer looking for another letter.'
+        : 'Nobody remembers her name. Goro’s still looking for it under the handles of his tools.',
+      /forget|forgot|lost|nobody|no one|can['’]?t|cannot|don['’]?t|gone|wish I/i,
+    )
   if (
     /\b(?:why|how|what).*\b(?:become|became|start|choose|chose|got into|made you)\b.*\b(?:smith|forge|smithing|blacksmith)\b/.test(
       q,
@@ -93,16 +118,21 @@ function clue(f, p, text, prior) {
         ? 'Most days. I still turn to explain what I’m doing, and there’s nobody at the other anvil.'
         : 'Aye. Best part is when someone brings a broken pan in and takes it home to cook supper.',
     )
-  if (['hidden', 'made', 'protect', 'apprentice', 'regret'].includes(about)) {
+  if (['hidden', 'made', 'protect', 'apprentice', 'regret', 'forgotten'].includes(about)) {
     if (/\b(?:worth it|regret|do it again|feel guilty|your fault|blame yourself)\b/.test(q))
       return fact(
         'regret',
         self === 'Goro'
           ? 'I’d bury it again. I wish I’d spent that last day with my apprentice.'
           : 'Ask Goro. He still sets out an apron for the apprentice he lost.',
-        /again|wish|apprentice|regret|worth|saved|lost|time|yes|no\b|Goro/i,
+        /\b(again|wish|apprentice|regret|worth|saved|lost|time|yes|no|Goro|would|couldn['’]t)\b/i,
       )
-    if (/\b(?:she|her)\b/.test(q) && !/\bcourier\b/.test(q) && self === 'Goro')
+    if (
+      /\b(?:she|her)\b/.test(q) &&
+      !/\bcourier\b/.test(q) &&
+      self === 'Goro' &&
+      /\blike\b|\b(?:describe|tell me about|remember about|what kind of)\b/.test(q)
+    )
       return fact(
         'apprentice',
         'Stubborn. She’d tap the anvil twice for luck. I catch myself doing it now.',
@@ -134,15 +164,11 @@ function clue(f, p, text, prior) {
       /little|child|girl/i,
     )
   if (
-    /\b(what('s| is) my name|who am i|remember my name|what did i (say my name was|tell you to call me))\b/.test(
+    /\b(what('?s| is) my name|who am i|remember my name|what did i (say my name was|tell you to call me))\b/.test(
       q,
     )
   ) {
-    const name =
-      prior.history
-        .map((h) => h.q.match(/\b(?:my name is|call me)\s+([\p{L}\p{N}_-]+)/iu)?.[1])
-        .filter(Boolean)
-        .at(-1) || p.name
+    const name = visitorName(text, prior, p)
     return fact('name', 'You’re ' + name + '. I remember.', name)
   }
   if (/\b(who are you|your name|introduce yourself|what do you do)\b/.test(q))
@@ -160,6 +186,24 @@ function clue(f, p, text, prior) {
       }[self] || duties[f.life.goal],
     )
   if (/\b(what are you doing|what are you up to|what's up)\b/.test(q)) return fact('day', duties[f.life.goal])
+  if (
+    /\b(what.*(?:check out|visit|see here|to do here)|show me around|new (?:here|in town)|recommend|worth seeing)\b/.test(
+      q,
+    )
+  ) {
+    if (f.region === -1)
+      return fact(
+        'local',
+        'Talk to Mori under the turquoise awning. The forge is just east of the shop.',
+        /Mori|awning|shop|forge/i,
+      )
+    if (f.region === 0)
+      return fact(
+        'local',
+        'Take the ladder up to the Cloudwalk. Look for Sora above the shrine.',
+        /Cloudwalk|Sora|ladder/i,
+      )
+  }
   if (/\b(quest|what (do i|should i) do|where (next|should i go)|what's next)\b/.test(q)) {
     const chapter = quests[p.quest]
     return fact(
@@ -170,7 +214,9 @@ function clue(f, p, text, prior) {
     )
   }
   if (
-    /\b(how can i help|what (do you|would you) (need|want)|bring you|need any(thing| help))\b/.test(q) &&
+    /\b(how (?:can|do|could) i help|can i help you|what (do you|would you) (need|want)|bring you|need any(thing| help))\b/.test(
+      q,
+    ) &&
     ask
   ) {
     if (ask.known) return fact('gift', 'You’ve already helped me. I haven’t forgotten it.')
@@ -324,23 +370,49 @@ export function conversation(f, p, text, prior) {
     bell: 'Last winter the courier deliberately shattered the bell. Each time it rang the village forgot a person.',
     cost: 'The courier stopped the bell to save the next person from being forgotten. The village accepted this cruel bargain because the mountain kept storms away.',
     made: 'Anko forged the metal clapper with a hollow core to protect a list of missing names. Goro later buried it.',
-    hidden: 'Goro buried the clapper so the council could no longer ring the bell.',
-    protect: 'Goro feared his apprentice was next in line to be forgotten. He was desperate to protect her.',
+    hidden:
+      f.name === 'Goro'
+        ? 'Confess in the first person. You buried the clapper to keep your apprentice safe.'
+        : 'Goro buried the clapper to protect his apprentice, a young smith.',
+    local:
+      f.region === -1
+        ? 'Mori’s shop under the turquoise awning sells only ' +
+          stock.map(([key]) => names[key]).join(', ') +
+          '. The forge is east of it.'
+        : 'A ladder leads to the Cloudwalk above the shrine. Sora lives up there.',
+    protect:
+      f.name === 'Goro'
+        ? 'You were afraid your apprentice would be forgotten the next time the bell rang.'
+        : 'If the bell rang again, Goro feared the village would forget his apprentice.',
+    forgotten: 'The entire village forgot the name of the apprentice. The marks on her tools are illegible.',
     wood: 'Wood comes from red maple trees near Sunset Shrine. The traveler can stand beside one and press E.',
     sister:
       'Nami and Pip lost their sister. Nami remembers a child who needed to stand on tiptoe. Pip remembers a grown woman.',
     apprentice:
-      'Your apprentice went missing. You found her initials on the tools but cannot remember her name. She was stubborn, tapped the anvil twice for luck and taught you that habit.',
+      'Your apprentice was stubborn. She always tapped the anvil twice for luck. Her initials are still on the tools.',
     regret:
       f.name === 'Goro'
-        ? 'You buried the clapper hoping to save your apprentice. You would do it again, but still lost her. Say how you feel.'
+        ? 'You would bury it again for her, even though she went missing anyway. Tell the traveler if you regret your choice.'
         : hint.line,
+    mood:
+      {
+        Anko: 'Sore hands after straightening a whole row of nails. Proud of the work.',
+        Goro: 'You are lonely. You miss hearing two hammers at the forge.',
+        Pip: 'Happy. Your hands smell of lilies.',
+        Nami: 'Tired from checking the lilies since dawn.',
+      }[f.name] || 'How your current activity is going.',
+    craft:
+      f.name === 'Goro'
+        ? 'You love teaching. You miss having someone at the other anvil.'
+        : prior.history.at(-1)?.topic === 'craft'
+          ? 'You love the little repairs. Today you fixed a pan in time for supper.'
+          : 'As a kid you fixed your door with one bent nail. You decided to become a smith that day.',
   }
   const relationship = prior.known
     ? 'They attacked you recently. Be wary.'
     : prior.trust > 3
       ? 'You know this traveler well.'
-      : 'You just met or barely know each other.'
+      : 'You just met. Treat this stranger kindly. You share no past.'
   const ending =
     p.ending === 'ring'
       ? 'The traveler restored the forgotten names.'
@@ -352,7 +424,7 @@ export function conversation(f, p, text, prior) {
   const reference = facts[topic] || hint.line
   const recent = prior.history.slice(-6)
   const continuity = recent.at(-1)?.topic
-  const story = /^(bell|cost|made|hidden|clapper|protect|courier|apprentice|regret|ford)$/
+  const story = /^(bell|cost|made|hidden|clapper|protect|courier|apprentice|regret|forgotten|ford)$/
   const relevant = story.test(topic) || (generic && story.test(continuity))
   const role = [
     'Speak as ' +
@@ -362,18 +434,21 @@ export function conversation(f, p, text, prior) {
       ' in ' +
       f.place +
       '. The traveler is ' +
-      JSON.stringify(p.name) +
+      JSON.stringify(visitorName(text, prior, p)) +
       '.',
     voice(f),
     'Current activity: ' + prior.goal + '. You have ' + prior.goods + ' supplies.',
     relationship,
     ending,
-    relevant
+    relevant && (f.name === 'Goro' || /^(hidden|regret|protect|forgotten|apprentice)$/.test(topic))
+      ? 'The apprentice is missing. Nobody knows her name or if she is alive. Call her the apprentice on first mention.'
+      : '',
+    relevant && (generic || !facts[topic])
       ? 'Background only. Anko forged the clapper. Goro buried it to protect his apprentice. The courier broke the bell to stop the village forgetting people.'
       : '',
     prior.favor?.known ? 'You already told this traveler: ' + prior.favor.text : '',
     generic ? '' : 'Relevant detail for this turn: ' + reference,
-    'Answer only the latest remark in one or two short, natural sentences. Use earlier turns for pronouns. Speak plainly about your feelings when asked. Stick to the facts above. No new events, extra hints, stage directions, riddles, rewards or quests. Avoid quoting the background or repeating yourself. Spoken words only.',
+    'Reply to the last thing the traveler said, in your own voice. Use contractions and everyday words. Give one concrete detail, then stop. Aim for 8 to 20 words. Two short sentences at most. No narration, metaphors, insults, invented events, names, quests or rewards. Never invent a history with the traveler. Spoken words only.',
   ]
     .filter(Boolean)
     .join('\n')
@@ -406,10 +481,17 @@ export function resolveReply(model, prior, hint, role = '') {
     ?.a.split(/(?<=[.!?]) /)
     .some((sentence) => sentence.length > 17 && line.includes(sentence))
   const contradicts =
+    (/^(?:apprentice|forgotten|regret|hidden|protect)$/.test(hint.topic) &&
+      (/\byou (?:taught|showed|knew|met)\b|\bshe (?:died|is dead)\b/i.test(line) ||
+        /(?:\bapprentice,? |\b(?:name (?:was|is)|called her|named) )[“"']?[A-Z][a-z]{1,}\b|\b[A-Z]\. ?[A-Z]\./.test(
+          line,
+        ))) ||
     (hint.topic === 'bell' && /accident|stumbl|unintentional/i.test(line)) ||
     (hint.topic === 'cost' &&
       /mountain (?:wanted|demanded|asked for|needed|received) (?:storm )?protection/i.test(line)) ||
-    (hint.topic === 'hidden' && /(?:buried|hid).*?(?:Sunset Shrine|Reedmarket)/i.test(line)) ||
+    (hint.topic === 'hidden' &&
+      (/(?:buried|hid).*?(?:Sunset Shrine|Reedmarket)|council (?:took|buried|hid)/i.test(line) ||
+        (/\b(?:she|her)\b/i.test(line) && !/apprentice/i.test(line)))) ||
     (hint.topic === 'name' && /call(ed|ing)? me|my name/i.test(line)) ||
     (hint.topic === 'sister' &&
       /Pip (?:says|remembers).*?(?:child|tiptoe)|Nami (?:says|remembers).*?(?:adult|grown)/i.test(line))

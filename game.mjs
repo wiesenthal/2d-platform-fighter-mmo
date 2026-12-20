@@ -138,7 +138,7 @@ export function install(runtime, restartModel = false) {
   }
   const minds = (runtime.minds ??= new Minds())
   Object.setPrototypeOf(minds, Minds.prototype)
-  if (minds.nextCheck == null && !minds.checkingChat) minds.refreshDialogue()
+  if (!minds.checkingChat) minds.refreshDialogue()
   function saveLife(f) {
     f.life.saved = Date.now()
     f.life.injury = f.dead ? 0 : Math.round(f.damage)

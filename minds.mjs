@@ -86,12 +86,14 @@ export class Minds {
   get dialogueLabel() {
     return this.chatModel ? 'Ollama · ' + this.chatModel : this.label
   }
-  async refreshDialogue() {
-    if (this.checkingChat || process.env.NPC_AI === 'off') return
-    this.checkingChat = true
-    this.chatModel = await detectChatModel()
-    this.checkingChat = false
-    this.nextCheck = Date.now() + 60000
+  refreshDialogue() {
+    if (this.checkingChat || process.env.NPC_AI === 'off') return this.checkingChat
+    this.checkingChat = detectChatModel().then((model) => {
+      this.chatModel = model
+      this.checkingChat = null
+      this.nextCheck = Date.now() + 60000
+    })
+    return this.checkingChat
   }
   offline() {
     this.label = 'Daily routines'
@@ -256,6 +258,8 @@ export class Minds {
     if (candidates.length) this.plan(candidates[0][0], battle)
   }
   async reply(f, p, text) {
+    // A conversation can start during the first local model lookup.
+    if (this.checkingChat && !this.chatModel) await this.checkingChat
     const life = f.life
     const prior = detail(f, p)
     const request = conversation(f, p, text, prior)

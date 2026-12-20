@@ -100,6 +100,38 @@ test('a reply cannot echo a block of the character instructions', async () => {
   assert.equal((await send('How are you?')).generated, false)
 })
 
+test('a nickname survives a change of subject and town directions match the resident’s home', async () => {
+  const { send, b, n, p } = fixture()
+  await send('Hi Anko, my name is Sunny.')
+  assert.match((await send('What should I check out?')).answer, /Mori/)
+  const { role } = conversation(n, p, 'Whats my name again?', detail(n, p))
+  assert.match(role, /Sunny/)
+  assert.doesNotMatch(role, /"Ash"/)
+  assert.match((await send('Whats my name again?')).answer, /Sunny/)
+  const goro = b.fighters.get(-3)
+  assert.match((await send('What should I check out?', goro)).answer, /Cloudwalk/)
+  assert.match((await send('How do I help you?', goro)).answer, /wood/)
+})
+
+test('a lost name or a shared past cannot be invented for the apprentice', async () => {
+  let line = 'Goro buried it to save his apprentice, Kaelen, from the council.'
+  const { b, send } = fixture(async () => line)
+  const burial = await send('Who hid the clapper?')
+  assert.equal(burial.generated, false)
+  assert.doesNotMatch(burial.answer, /Kaelen/)
+  const goro = b.fighters.get(-3)
+  line = 'I buried it to save my apprentice.'
+  assert.equal((await send('Who hid the clapper?', goro)).generated, true)
+  line = 'She tapped twice before striking, just as you taught me years ago.'
+  const memory = await send('What was she like?', goro)
+  assert.equal(memory.generated, false)
+  assert.doesNotMatch(memory.answer, /you taught/)
+  line = 'Her name was Kaelen but I forgot her last name.'
+  const lost = await send('What was her name?', goro)
+  assert.match(lost.answer, /can’t remember/)
+  assert.doesNotMatch(lost.answer, /Kaelen/)
+})
+
 test('local chat passes the conversation as messages and returns only spoken content', async (t) => {
   const messages = [{ role: 'user', content: 'Who are you?' }]
   const model = 'qwen3.5:9b'
@@ -126,4 +158,18 @@ test('auto-selection skips unavailable or remote models', async (t) => {
   assert.equal(await detectChatModel(), entry.name)
   models = []
   assert.equal(await detectChatModel(), '')
+})
+
+test('an immediate first question uses a local chat model even while discovery is in progress', async (t) => {
+  if (process.env.NPC_AI === 'off' || process.env.OLLAMA_MODEL) return
+  const { n, p } = fixture()
+  const minds = Object.assign(Object.create(Minds.prototype), { label: 'Daily routines' })
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/tags')) return Response.json({ models: [{ name: 'qwen3.5:9b' }] })
+    return Response.json({ message: { content: 'Pass me that nail, would you?' } })
+  })
+  minds.refreshDialogue()
+  const result = await minds.reply(n, p, 'What are you working on?')
+  assert.equal(result.model, 'Ollama · qwen3.5:9b')
+  assert.equal(result.answer, 'Pass me that nail, would you?')
 })

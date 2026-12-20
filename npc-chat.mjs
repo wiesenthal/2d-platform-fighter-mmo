@@ -31,7 +31,7 @@ export async function localChat(model, messages) {
         stream: false,
         think: false,
         keep_alive: '15m',
-        options: { num_ctx: 4096, num_predict: 130, temperature: 0.68, repeat_penalty: 1.08 },
+        options: { num_ctx: 4096, num_predict: 96, temperature: 0.6, repeat_penalty: 1.05 },
       }),
     })
     if (!response.ok) return ''
