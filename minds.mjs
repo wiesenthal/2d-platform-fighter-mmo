@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { peoples } from './public/world.js'
 import { conversation, greeting, resolveReply } from './dialogue.mjs'
+import { detectChatModel, localChat } from './npc-chat.mjs'
 
 export const remember = (life, text) => {
   life.memory.push(text.slice(0, 320))
@@ -46,6 +47,8 @@ export class Minds {
     this.queue = []
     this.serial = 0
     if (process.env.NPC_AI === 'off') return
+    this.chatModel = process.env.OLLAMA_MODEL || ''
+    this.refreshDialogue()
     if (process.env.OLLAMA_MODEL) {
       this.label = 'Ollama · ' + process.env.OLLAMA_MODEL
       this.ollama = true
@@ -53,8 +56,12 @@ export class Minds {
     }
     if (process.platform !== 'darwin') return
     this.label = 'Starting on-device AI'
+    // Swift must select the host SDK and its matching Foundation Models macros.
+    const env = { ...process.env }
+    delete env.SDKROOT
     const child = spawn('/usr/bin/swift', [fileURLToPath(new URL('./Residents.swift', import.meta.url))], {
       stdio: ['pipe', 'pipe', 'pipe'],
+      env,
     })
     this.child = child
     child.stderr.on('data', (data) => console.warn('NPC model:', String(data).trim().slice(0, 220)))
@@ -75,6 +82,16 @@ export class Minds {
         this.pump()
       } else this.finish(response.id, response.ok ? response.text : '')
     })
+  }
+  get dialogueLabel() {
+    return this.chatModel ? 'Ollama · ' + this.chatModel : this.label
+  }
+  async refreshDialogue() {
+    if (this.checkingChat || process.env.NPC_AI === 'off') return
+    this.checkingChat = true
+    this.chatModel = await detectChatModel()
+    this.checkingChat = false
+    this.nextCheck = Date.now() + 60000
   }
   offline() {
     this.label = 'Daily routines'
@@ -214,6 +231,13 @@ export class Minds {
     life.lastPlan = Date.now() - (goal ? 0 : 42000)
   }
   tick(battle) {
+    if (
+      process.env.NPC_AI !== 'off' &&
+      battle.humans.size &&
+      !this.chatModel &&
+      (!this.nextCheck || Date.now() > this.nextCheck)
+    )
+      this.refreshDialogue()
     if (!battle.humans.size || this.busy || this.queue.length) return
     const now = Date.now()
     const candidates = []
@@ -234,15 +258,26 @@ export class Minds {
   async reply(f, p, text) {
     const life = f.life
     const prior = detail(f, p)
-    const { role, prompt, hint } = conversation(f, p, text, prior)
-    const model = await this.ask(f, prompt, role)
-    const result = resolveReply(model, prior, hint)
+    const request = conversation(f, p, text, prior)
+    const { role, prompt, hint } = request
+    let model = this.dialogueLabel
+    let line = ''
+    // Dialogue needn't wait for the next villager to finish deciding where to walk.
+    if (this.chatModel) {
+      line = await localChat(this.chatModel, request.messages)
+      if (!line) this.refreshDialogue()
+    }
+    if (!line && !this.ollama) {
+      model = this.label
+      line = await this.ask(f, prompt, role)
+    }
+    const result = resolveReply(line, prior, hint, role)
     life.chats ??= {}
     const thread = life.chats[p.uid] ?? []
     life.chats[p.uid] = [...thread, { q: text, a: result.answer, topic: hint.topic }].slice(-6)
     life.ties[p.uid] = limitTrust((life.ties[p.uid] || 0) + (life.grudge === p.uid ? -1 : 1))
     remember(life, 'I spoke with ' + p.name + ' in ' + f.place + '.')
-    return result
+    return { ...result, model: result.generated ? model : 'Story dialogue' }
   }
 }
 function limitTrust(value) {

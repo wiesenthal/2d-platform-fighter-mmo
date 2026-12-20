@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { Battle, newProfile } from '../battle.mjs'
 import { Minds, detail } from '../minds.mjs'
 import { offer } from '../stories.mjs'
+import { conversation } from '../dialogue.mjs'
+import { detectChatModel, localChat } from '../npc-chat.mjs'
 
 function fixture(answer = async () => '') {
   const b = new Battle(298174)
@@ -59,4 +61,69 @@ test('AI receives this visitor’s history and rejects contradictions or repetit
   assert.equal((await send('Who hid the clapper?')).generated, true)
   n.life.grudge = p.uid
   assert.match(detail(n, p).greeting, /hitting me/)
+})
+
+test('an opinion and a memory after the clapper get different answers, including offline', async () => {
+  const { b, send, p, n } = fixture()
+  const goro = b.fighters.get(-3)
+  const burial = await send('Who hid the clapper?', goro)
+  const opinion = await send('Was it worth it?', goro)
+  const memory = await send('What was she like?', goro)
+  assert.equal(new Set([burial.answer, opinion.answer, memory.answer]).size, 3)
+  assert.match(opinion.answer, /apprentice/)
+  assert.match(memory.answer, /anvil/)
+  assert.doesNotMatch(memory.answer, /clapper/)
+  assert.match((await send('Why did you become a smith?')).answer, /nail/)
+  assert.match((await send('Do you still enjoy it?')).answer, /pan/)
+  assert.notEqual((await send('How are you?', n, p)).answer, (await send('How are you?', goro, p)).answer)
+})
+
+test('story questions keep character voice and only this player’s turns in native chat roles', async () => {
+  const { send, n, p } = fixture()
+  n.life.memory.push('Secret from a different traveler')
+  await send('Call me Scout.')
+  await send('How are you?')
+  const { messages, role } = conversation(n, p, 'Who hid the clapper?', detail(n, p))
+  assert.deepEqual(
+    messages.map((m) => m.role),
+    ['system', 'user', 'assistant', 'user', 'assistant', 'user'],
+  )
+  assert.match(role, /bent nails/)
+  assert.match(role, /Goro/)
+  assert.doesNotMatch(JSON.stringify(messages), /Secret from|Your private history/)
+  assert.equal(messages[1].content, 'Call me Scout.')
+  assert.equal(messages.at(-1).content, 'Who hid the clapper?')
+})
+
+test('a reply cannot echo a block of the character instructions', async () => {
+  const { send } = fixture(async (f, prompt, role) => role.split('\n')[1])
+  assert.equal((await send('How are you?')).generated, false)
+})
+
+test('local chat passes the conversation as messages and returns only spoken content', async (t) => {
+  const messages = [{ role: 'user', content: 'Who are you?' }]
+  const model = 'qwen3.5:9b'
+  const seen = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    seen.push([url, JSON.parse(init.body)])
+    return Response.json({ message: { content: 'I’m Anko.', thinking: 'hidden' } })
+  })
+  assert.equal(await localChat(model, messages), 'I’m Anko.')
+  const [[url, body]] = seen
+  assert.equal(url, 'http://127.0.0.1:11434/api/chat')
+  assert.equal(body.model, model)
+  assert.equal(body.think, false)
+  assert.deepEqual(body.messages, messages)
+})
+
+test('auto-selection skips unavailable or remote models', async (t) => {
+  if (process.env.NPC_AI === 'off' || process.env.OLLAMA_MODEL) return
+  const entry = { name: 'qwen3.5:9b' }
+  let models = [{ ...entry, remote_host: 'https://remote.example' }]
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ models }))
+  assert.equal(await detectChatModel(), '')
+  models = [entry]
+  assert.equal(await detectChatModel(), entry.name)
+  models = []
+  assert.equal(await detectChatModel(), '')
 })

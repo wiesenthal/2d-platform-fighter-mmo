@@ -124,7 +124,9 @@ Trees, ore, and herbs regrow after 26 seconds. Chests refill after two minutes. 
 
 The server simulates movement and combat at 60 steps per second and streams nearby activity at 30 updates per second. Players share world chat, the seed, residents, resource depletion and buildings. Only nearby residents run full movement and decision logic. Farther away they keep their saved state and catch up on supplies, rest and work as you return.
 
-On a supported Mac, Residents.swift uses Apple's on-device Foundation Models framework. The model chooses an activity and reason for each nearby character. The simulation handles the consequences, including visiting friends, exchanging supplies, hunting, defending, resting and remembering previous encounters. The chat box opens ready to type. Hit Enter to send and start typing your follow-up while the resident thinks. Escape ends the visit. Combat can interrupt a conversation. Your unsent draft stays in this tab for the next visit.
+For higher quality conversations, install [Ollama](https://ollama.com/) on the host and run `ollama pull qwen3.5:9b`. The game detects the local model while you play. Open a new conversation to see which model is active. Only the server needs a model. The game never downloads one automatically.
+
+On a supported Mac, Residents.swift uses Apple's on-device Foundation Models framework to choose activities for nearby characters. It can also answer questions when the preferred local chat model is unavailable. The simulation handles visiting friends, exchanging supplies, hunting, defending, resting and remembering previous encounters. The chat box opens ready to type. Hit Enter to send and start typing your follow-up while the resident thinks. Escape ends the visit. Combat can interrupt a conversation. Your unsent draft stays in this tab for the next visit.
 
 The model uses each resident’s personality, the current traveler’s recent conversation, relationship, and relevant story facts. The server retains six turns per visitor and resident. The source beneath the conversation identifies a generated reply or a story response. Written story answers cover important facts when the model is unavailable or contradicts a known detail. Freeform answers can still make mistakes. The journal and game server determine rewards and story progress.
 
@@ -149,7 +151,7 @@ Open [the local game](http://127.0.0.1:4397/). For online play, run `npm run sha
 | WORLD_SEED | Chooses the terrain seed for a new save. Use 298174 to match the gameplay clip. |
 | DATA_FILE | Selects a different SQLite save file. Use :memory: for a disposable test. |
 | NPC_AI=off | Uses daily routines without starting a model |
-| OLLAMA_MODEL | Uses a model already installed in a local Ollama server in place of the Apple model |
+| OLLAMA_MODEL | Overrides the model for both dialogue and activities. Choose a local Ollama model to keep conversations on the host. |
 
 The Mac AI bridge needs the Swift toolchain, Foundation Models and an available system model. Generated replies run on the game host. No paid API is required.
 

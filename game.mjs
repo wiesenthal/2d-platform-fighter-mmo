@@ -48,7 +48,7 @@ export function install(runtime, restartModel = false) {
         JSON.stringify({
           game: '2D Platform Fighter MMO',
           online: sessions.size,
-          model: minds.label,
+          model: minds.dialogueLabel,
           build: runtime.build,
         }),
       )
@@ -138,6 +138,7 @@ export function install(runtime, restartModel = false) {
   }
   const minds = (runtime.minds ??= new Minds())
   Object.setPrototypeOf(minds, Minds.prototype)
+  if (minds.nextCheck == null && !minds.checkingChat) minds.refreshDialogue()
   function saveLife(f) {
     f.life.saved = Date.now()
     f.life.injury = f.dead ? 0 : Math.round(f.damage)
@@ -167,7 +168,7 @@ export function install(runtime, restartModel = false) {
   runtime.landChanged ??= true
   let publicUrl = invite(Number(process.env.PORT || 4397))
   function world() {
-    broadcast({ t: 'world', online: sessions.size, model: minds.label, publicUrl })
+    broadcast({ t: 'world', online: sessions.size, model: minds.dialogueLabel, publicUrl })
   }
   function refreshInvite() {
     const port = server.address().port
@@ -293,7 +294,12 @@ export function install(runtime, restartModel = false) {
     if (m.t === 'visit' || m.t === 'offer') {
       witness(s.p, npc)
       update(s)
-      send(s.sock, { t: 'visit', npc: character(s, npc), model: minds.label, offered: m.t === 'offer' })
+      send(s.sock, {
+        t: 'visit',
+        npc: character(s, npc),
+        model: minds.dialogueLabel,
+        offered: m.t === 'offer',
+      })
       return
     }
     const text =
@@ -310,7 +316,7 @@ export function install(runtime, restartModel = false) {
     try {
       const reply = await minds.reply(npc, s.p, text)
       if (road.fighters.get(npc.id) === npc) saveLife(npc)
-      send(s.sock, { t: 'reply', request: m.request, npc: character(s, npc), ...reply, model: minds.label })
+      send(s.sock, { t: 'reply', request: m.request, npc: character(s, npc), ...reply })
     } finally {
       s.pending.delete(npc.id)
     }

@@ -3,12 +3,12 @@ import { names, peoples, quests } from './public/world.js'
 const residents = {
   Anko: [
     'Mind the sparks. I’m Anko. What brings you to the forge?',
-    'You are the practical smith in Reedmarket. You made the hollow clapper for the courier. Goro hid it. You hate what you helped the council build.',
+    'Blunt, quick to laugh, impatient with the council. You became a smith for the pleasure of fixing ordinary things. You collect bent nails to practice on. You value a clean repair over a pretty blade.',
     'I made the clapper for that bell. If I’d known what a single ring cost us, I’d have melted it down.',
   ],
   Goro: [
     'Hold on, let me set this down. You need a smith?',
-    'You are a quiet smith at Sunset Shrine. You hid the clapper to protect your missing apprentice. Anko forged it. You still tend the forge for your apprentice.',
+    'You speak quietly, with long pauses and very few words. Your missing apprentice used to tap a hammer twice before starting. You still lay out her apron. You became a smith to teach the craft.',
     'I had an apprentice once. Some mornings I still set out two aprons.',
   ],
   Rook: [
@@ -58,7 +58,7 @@ export function greeting(f, p) {
   return residents[f.name]?.[0] || hello[f.role]
 }
 export function voice(f) {
-  return residents[f.name]?.[1] || f.persona
+  return residents[f.name]?.[1] || f.persona?.split('Your private history:')[0] || peoples[f.role][1]
 }
 
 function clue(f, p, text, prior) {
@@ -74,6 +74,47 @@ function clue(f, p, text, prior) {
   const pronoun = /\b(it|that|they|them|he|she|her|him)\b/.test(q)
   const nickname = text.match(/\b(?:my name is|call me)\s+([\p{L}\p{N}_-]+)/iu)?.[1]
   if (nickname && !q.startsWith('what')) return fact('name', 'Good to meet you, ' + nickname + '.', nickname)
+  if (
+    /\b(?:why|how|what).*\b(?:become|became|start|choose|chose|got into|made you)\b.*\b(?:smith|forge|smithing|blacksmith)\b/.test(
+      q,
+    ) &&
+    f.role === 2
+  )
+    return fact(
+      'craft',
+      self === 'Goro'
+        ? 'I wanted to teach. First I had to learn how to keep a fire lit.'
+        : 'I straightened a bent nail as a kid. That nail held our door up for another twelve winters.',
+    )
+  if (about === 'craft' && /\b(?:still|love|like|enjoy|hate|miss)\b/.test(q))
+    return fact(
+      'craft',
+      self === 'Goro'
+        ? 'Most days. I still turn to explain what I’m doing, and there’s nobody at the other anvil.'
+        : 'Aye. Best part is when someone brings a broken pan in and takes it home to cook supper.',
+    )
+  if (['hidden', 'made', 'protect', 'apprentice', 'regret'].includes(about)) {
+    if (/\b(?:worth it|regret|do it again|feel guilty|your fault|blame yourself)\b/.test(q))
+      return fact(
+        'regret',
+        self === 'Goro'
+          ? 'I’d bury it again. I wish I’d spent that last day with my apprentice.'
+          : 'Ask Goro. He still sets out an apron for the apprentice he lost.',
+        /again|wish|apprentice|regret|worth|saved|lost|time|yes|no\b|Goro/i,
+      )
+    if (/\b(?:she|her)\b/.test(q) && !/\bcourier\b/.test(q) && self === 'Goro')
+      return fact(
+        'apprentice',
+        'Stubborn. She’d tap the anvil twice for luck. I catch myself doing it now.',
+        /stubborn|anvil|tap|luck|hammer|twice|determined|headstrong/i,
+      )
+    if (/\b(?:tell|say|ask|said)\b.*\b(?:him|goro)\b/.test(q) && self !== 'Goro')
+      return fact(
+        'goro',
+        'Ask him about the spare apron. Give him a little time to answer.',
+        /apron|apprentice/i,
+      )
+  }
   if (/\bapprentice\b/.test(q) && self === 'Goro')
     return fact(
       'apprentice',
@@ -106,8 +147,19 @@ function clue(f, p, text, prior) {
   }
   if (/\b(who are you|your name|introduce yourself|what do you do)\b/.test(q))
     return fact('identity', 'I’m ' + self + ', a ' + prior.role + ' here in ' + f.place + '.', self)
-  if (/\b(what are you doing|what are you up to|how are you|what's up|how's it going)\b/.test(q))
-    return fact('day', duties[f.life.goal])
+  if (/\b(how are you|how's it going|how do you feel|how was your day)\b/.test(q))
+    return fact(
+      'mood',
+      {
+        Anko: 'I’ve got a blister the size of a coin and a whole row of straight nails. Good day.',
+        Goro: 'Quiet today. I miss the noise of two hammers.',
+        Rook: 'Both knees still bend. I’ll take it.',
+        Mori: 'Sold a kettle, bought a rumor. I think I came out ahead.',
+        Nami: 'A little tired. I’ve been checking the lilies since dawn.',
+        Pip: 'My hands smell of lilies again. Here, smell.',
+      }[self] || duties[f.life.goal],
+    )
+  if (/\b(what are you doing|what are you up to|what's up)\b/.test(q)) return fact('day', duties[f.life.goal])
   if (/\b(quest|what (do i|should i) do|where (next|should i go)|what's next)\b/.test(q)) {
     const chapter = quests[p.quest]
     return fact(
@@ -173,7 +225,11 @@ function clue(f, p, text, prior) {
     return fact('personal', residents[self][2])
   const clapper =
     /\bclapper\b/.test(q) ||
-    (['clapper', 'hidden', 'made', 'protect'].includes(about) && (pronoun || why)) ||
+    (['clapper', 'hidden', 'made', 'protect'].includes(about) &&
+      (/^(?:why|how come|what for|tell me more|go on)\s*[?.!]*$/.test(q) ||
+        /\b(?:hid|hide|bury|buried|hollow|made|make|forged|forge|find|where|inside|broke)\b.*\b(?:it|that)\b/.test(
+          q,
+        ))) ||
     /\b(hid|hide|buried)\b/.test(q)
   if (clapper && !/\bbell\b.*\b(broke|break|shatter)/.test(q)) {
     if (
@@ -226,7 +282,7 @@ function clue(f, p, text, prior) {
     )
   if (
     /\bbell\b/.test(q) ||
-    (about === 'bell' && (pronoun || why)) ||
+    (about === 'bell' && (why || /\b(ring|crack|break|shatter|repair)\b.*\bit\b/.test(q))) ||
     /\bwho (broke|shattered|cracked) it/.test(q)
   ) {
     if (why || /cost|price|bargain|memory|memories/.test(q))
@@ -274,7 +330,11 @@ export function conversation(f, p, text, prior) {
     sister:
       'Nami and Pip lost their sister. Nami remembers a child who needed to stand on tiptoe. Pip remembers a grown woman.',
     apprentice:
-      'Your apprentice went missing. You found her initials on the tools in your forge and could no longer remember her name.',
+      'Your apprentice went missing. You found her initials on the tools but cannot remember her name. She was stubborn, tapped the anvil twice for luck and taught you that habit.',
+    regret:
+      f.name === 'Goro'
+        ? 'You buried the clapper hoping to save your apprentice. You would do it again, but still lost her. Say how you feel.'
+        : hint.line,
   }
   const relationship = prior.known
     ? 'They attacked you recently. Be wary.'
@@ -288,43 +348,59 @@ export function conversation(f, p, text, prior) {
         ? 'The traveler carries the missing memories alone.'
         : ''
   const generic = hint.topic === 'open'
+  const topic = hint.topic
+  const reference = facts[topic] || hint.line
+  const recent = prior.history.slice(-6)
+  const continuity = recent.at(-1)?.topic
+  const story = /^(bell|cost|made|hidden|clapper|protect|courier|apprentice|regret|ford)$/
+  const relevant = story.test(topic) || (generic && story.test(continuity))
   const role = [
-    'You are ' + f.name + ', the ' + prior.role + ' in ' + f.place + '. A traveler is speaking to you.',
-    generic
-      ? voice(f)
-      : [
-          'Gentle, a little stubborn.',
-          'Friendly and chatty.',
-          'Direct, down to earth.',
-          'Polite, dry sense of humor.',
-          'Formal, careful.',
-          'Curious, a little impatient.',
-        ][f.role],
+    'Speak as ' +
+      f.name +
+      ', a ' +
+      prior.role +
+      ' in ' +
+      f.place +
+      '. The traveler is ' +
+      JSON.stringify(p.name) +
+      '.',
+    voice(f),
+    'Current activity: ' + prior.goal + '. You have ' + prior.goods + ' supplies.',
     relationship,
     ending,
-    'Answer their question naturally in one or two short, complete sentences. Stick closely to the provided facts. Do not invent events, locations, trades, rewards or motives. Use plain everyday English. Output just your spoken words.',
-  ].join(' ')
-  const turns = prior.history
-    .slice(generic ? -4 : -1)
-    .map((h) => 'Traveler: ' + h.q + '\nYou: ' + h.a)
-    .join('\n')
-  const fact =
-    hint.topic === 'open'
-      ? 'The traveler’s name is ' + p.name + '. Respond directly to their latest comment.'
-      : 'Known facts: ' + (facts[hint.topic] || hint.line)
-  const prompt = [
-    generic || /^(why|how|where|what about)\b/i.test(text) ? turns : '',
-    generic && prior.favor?.known ? 'You shared this story with them: ' + prior.favor.text : '',
-    'Traveler: ' + JSON.stringify(text),
-    fact,
-    'You:',
+    relevant
+      ? 'Background only. Anko forged the clapper. Goro buried it to protect his apprentice. The courier broke the bell to stop the village forgetting people.'
+      : '',
+    prior.favor?.known ? 'You already told this traveler: ' + prior.favor.text : '',
+    generic ? '' : 'Relevant detail for this turn: ' + reference,
+    'Answer only the latest remark in one or two short, natural sentences. Use earlier turns for pronouns. Speak plainly about your feelings when asked. Stick to the facts above. No new events, extra hints, stage directions, riddles, rewards or quests. Avoid quoting the background or repeating yourself. Spoken words only.',
   ]
     .filter(Boolean)
     .join('\n')
-  return { role, prompt, hint }
+  const messages = [
+    { role: 'system', content: role },
+    ...recent.flatMap((h) => [
+      { role: 'user', content: h.q },
+      { role: 'assistant', content: h.a },
+    ]),
+    { role: 'user', content: text },
+  ]
+  const turns = recent.map((h) => 'Traveler: ' + JSON.stringify(h.q) + '\nYou: ' + h.a).join('\n')
+  const prompt = [
+    turns,
+    'Traveler: ' + JSON.stringify(text),
+    'Answer directly in under 28 words. Stay on this subject.',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return { role, prompt, hint, messages }
 }
-export function resolveReply(model, prior, hint) {
-  const line = model.trim().replace(/^\w+\s*:\s*/, '')
+export function resolveReply(model, prior, hint, role = '') {
+  const line = model
+    .trim()
+    .replace(/^\w+\s*:\s*/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^["“]|["”]$/g, '')
   const repeat = prior.history
     .at(-1)
     ?.a.split(/(?<=[.!?]) /)
@@ -341,7 +417,9 @@ export function resolveReply(model, prior, hint) {
     repeat ||
     contradicts ||
     !line ||
-    line.length > 360 ||
+    line.length > 250 ||
+    role.split(/\n|(?<=[.!?]) /).some((part) => part.length > 32 && line.includes(part)) ||
+    /\b(?:Traveler:|Relevant detail|Current activity|Background only|Spoken words only)\b/i.test(line) ||
     /\*|\b(AI|language model|assistant|instructions|prompt|walk my route|hammer blows|your question|reply to)\b/i.test(
       line,
     ) ||
@@ -351,5 +429,21 @@ export function resolveReply(model, prior, hint) {
       !(typeof hint.needs === 'string'
         ? line.toLowerCase().includes(hint.needs.toLowerCase())
         : hint.needs.test(line)))
-  return { answer: bad ? hint.line : line, generated: !bad }
+  if (!bad) return { answer: line, generated: true }
+  let answer = hint.line
+  if (answer === prior.history.at(-1)?.a) {
+    const next = {
+      hidden:
+        prior.name === 'Goro'
+          ? 'I hid it. If you want to know why, I’ll tell you.'
+          : 'Goro did. He’s at Sunset Shrine.',
+      regret: 'Some nights I change my mind about that. Tonight I’d do the same.',
+      apprentice: 'I can tell you the sound of her hammer. I still can’t tell you her name.',
+      open: 'I lost you there. Which part do you mean?',
+      bell: 'The courier knew what another ring would cost. That’s why she broke it.',
+      made: 'Anko made it hollow to hide the missing names, before Goro buried it.',
+    }[hint.topic]
+    answer = next || 'I’m out of words for that one. What else is on your mind?'
+  }
+  return { answer, generated: false }
 }
