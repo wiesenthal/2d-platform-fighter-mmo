@@ -132,6 +132,19 @@ test('a lost name or a shared past cannot be invented for the apprentice', async
   assert.doesNotMatch(lost.answer, /Kaelen/)
 })
 
+test('Goro can miss his apprentice and still stand by the decision to protect her', async () => {
+  let line = 'I hid it to protect my apprentice.'
+  const { b, send } = fixture(async () => line)
+  const goro = b.fighters.get(-3)
+  await send('Who hid the clapper?', goro)
+  line = 'No. I regret burying that tool for her. I would never do that again.'
+  const response = await send('Was it worth it?', goro)
+  assert.equal(response.generated, false)
+  assert.match(response.answer, /again/)
+  line = 'I stand by what I did. I miss her every day.'
+  assert.equal((await send('Do you regret it?', goro)).generated, true)
+})
+
 test('local chat passes the conversation as messages and returns only spoken content', async (t) => {
   const messages = [{ role: 'user', content: 'Who are you?' }]
   const model = 'qwen3.5:9b'

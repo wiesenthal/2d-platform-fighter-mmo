@@ -125,7 +125,9 @@ function clue(f, p, text, prior) {
         self === 'Goro'
           ? 'I’d bury it again. I wish I’d spent that last day with my apprentice.'
           : 'Ask Goro. He still sets out an apron for the apprentice he lost.',
-        /\b(again|wish|apprentice|regret|worth|saved|lost|time|yes|no|Goro|would|couldn['’]t)\b/i,
+        self === 'Goro'
+          ? /\b(again|worth|right|same|had to|yes|stand by|wouldn['’]t change|don['’]t regret)\b/i
+          : /\b(apprentice|regret|Goro|apron)\b/i,
       )
     if (
       /\b(?:she|her)\b/.test(q) &&
@@ -389,10 +391,10 @@ export function conversation(f, p, text, prior) {
     sister:
       'Nami and Pip lost their sister. Nami remembers a child who needed to stand on tiptoe. Pip remembers a grown woman.',
     apprentice:
-      'Your apprentice was stubborn. She always tapped the anvil twice for luck. Her initials are still on the tools.',
+      'Your apprentice was stubborn. Before work she tapped the anvil twice for luck. You found her initials under half the tools.',
     regret:
       f.name === 'Goro'
-        ? 'You would bury it again for her, even though she went missing anyway. Tell the traveler if you regret your choice.'
+        ? 'You stand by your decision to protect your apprentice. You would make the same choice again. You miss her.'
         : hint.line,
     mood:
       {
@@ -481,6 +483,11 @@ export function resolveReply(model, prior, hint, role = '') {
     ?.a.split(/(?<=[.!?]) /)
     .some((sentence) => sentence.length > 17 && line.includes(sentence))
   const contradicts =
+    (hint.topic === 'regret' &&
+      prior.name === 'Goro' &&
+      /\b(?:I regret (?:burying|hiding|it|that)|I (?:shouldn['’]t|should not) have (?:buried|hidden)|would(?:n['’]t| not) (?:do|bury|hide) .{0,20}again)\b/i.test(
+        line,
+      )) ||
     (/^(?:apprentice|forgotten|regret|hidden|protect)$/.test(hint.topic) &&
       (/\byou (?:taught|showed|knew|met)\b|\bshe (?:died|is dead)\b/i.test(line) ||
         /(?:\bapprentice,? |\b(?:name (?:was|is)|called her|named) )[“"']?[A-Z][a-z]{1,}\b|\b[A-Z]\. ?[A-Z]\./.test(
@@ -519,7 +526,10 @@ export function resolveReply(model, prior, hint, role = '') {
         prior.name === 'Goro'
           ? 'I hid it. If you want to know why, I’ll tell you.'
           : 'Goro did. He’s at Sunset Shrine.',
-      regret: 'Some nights I change my mind about that. Tonight I’d do the same.',
+      regret:
+        prior.name === 'Goro'
+          ? 'I’d make the same choice. I only wish she were here to argue with me about it.'
+          : 'Goro can tell you what that choice cost him.',
       apprentice: 'I can tell you the sound of her hammer. I still can’t tell you her name.',
       open: 'I lost you there. Which part do you mean?',
       bell: 'The courier knew what another ring would cost. That’s why she broke it.',
