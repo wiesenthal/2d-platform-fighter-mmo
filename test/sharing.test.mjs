@@ -13,10 +13,20 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { expired } from '../share.mjs'
+import { inviteLink } from '../public/invite.js'
 const ok = 'Registered tunnel connection'
 const gone = 'Register tunnel error from server side error="Unauthorized: Tunnel not found"'
 const link = 'https://example-invite.trycloudflare.com'
 const port = 4397
+test('invites use the verified address, share positions only on request and never copy loopback', () => {
+  const host = 'http://127.0.0.1:4397'
+  assert.deepEqual(inviteLink(link, host), { url: link + '/', scope: 'online' })
+  assert.equal(inviteLink(link, host, { x: -142.4, y: -267 }).url, link + '/?meet=-142&y=-267')
+  for (const addr of [host, 'http://localhost:4397', 'http://[::1]:4397'])
+    assert.deepEqual(inviteLink('', addr), { url: '', scope: 'local' })
+  assert.equal(inviteLink('', 'http://192.168.1.5:4397').scope, 'lan')
+  assert.equal(inviteLink('', 'https://world.example').url, 'https://world.example/')
+})
 test('the newest registration overrides old success or rejection in the tunnel log', () => {
   assert(!expired(ok + '\nconnection reset'))
   assert(expired(ok + '\n' + gone + '\nRetrying'))

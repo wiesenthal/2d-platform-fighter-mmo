@@ -347,6 +347,54 @@ svg {
   gap: 8rem;
   align-items: center;
 }
+#invite {
+  height: 50rem;
+  padding: 0 13rem;
+  gap: 7rem;
+  color: #9affdc;
+  font-size: 23rem;
+}
+#invite svg {
+  width: 24rem;
+}
+#invite:before {
+  background: linear-gradient(#a1f5db 0 24%, #4baf9a 24% 76%, #306165 76%);
+}
+#invite:after {
+  background: linear-gradient(#2f5050 0 4rem, #1b343d 4rem 92%, #14232d 92%);
+}
+#panel:has(.inviteCard) {
+  width: min(670rem, 94vw);
+}
+.inviteCard label {
+  display: block;
+  color: #9affdc;
+}
+#inviteUrl {
+  display: block;
+  width: 100%;
+  margin: 9rem 0 15rem;
+  font: max(14px, 17rem)/1.35 ui-monospace, monospace;
+  -webkit-user-select: text;
+}
+#shareHelp {
+  flex: 1 1 200rem;
+}
+.inviteCard a {
+  display: inline-block;
+  color: #9affdc;
+  font-size: max(15px, 19rem);
+  text-underline-offset: 3rem;
+  padding: 5rem 0;
+}
+@media (max-width: 480px) {
+  #invite {
+    padding-inline: 10rem;
+  }
+  #invite svg {
+    display: none;
+  }
+}
 .tool,
 .gold {
   height: 50rem;
@@ -999,6 +1047,16 @@ input:focus {
 @media (max-aspect-ratio: 6/5) {
   :root {
     font-size: clamp(0.65px, 0.127vw, 1.1px);
+  }
+  #game .location {
+    top: 86rem;
+  }
+  .tools {
+    gap: 6rem;
+  }
+  .gold {
+    gap: 4rem;
+    padding-inline: 9rem;
   }
   #sky {
     inset: 6% 0 8%;

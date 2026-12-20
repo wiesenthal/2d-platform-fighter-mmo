@@ -1,5 +1,13 @@
 # 2D Platform Fighter MMO
 
+**Play online** — Open the website link under **About** on [the GitHub repository](https://github.com/wiesenthal/2d-platform-fighter-mmo). The host runs the game. Anyone with the current link can join in a browser while the host is online.
+
+**Invite friends** — Choose **Invite** at the top right or press **P**, then **Copy game link**. To include a marker at your current height and position, press **M** and choose **Copy invite link**. A temporary link can change when sharing restarts. Ask the host for the latest invite if the old link has expired.
+
+**Host a world** — [Run from source](#run-from-source) and use `npm run share` or **Share Online.command** on a Mac. The terminal and Invite panel show the public address once it works. A loopback address such as `127.0.0.1` works only on the host.
+
+![Cloudwalk above Sunset Shrine](docs/cloudwalk.jpg)
+
 A playable platform fighter in one persistent, procedurally generated world. Towns line the road, the Cloudwalk runs above the rooftops and the Crystal Caves run beneath your feet. All three routes extend east and west. You can fight players, villagers and creatures anywhere, including on a ladder, in town or during a conversation.
 
 ## Climb at Sunset Shrine
@@ -43,6 +51,7 @@ Follow side ladders and ropes to reach high chests and crystal deposits. Look fo
 | Bag, crafting, construction and trails | G |
 | Journal and rewards | Q |
 | World map and meeting links | M |
+| Invite friends and copy the game link | P |
 | World chat | Enter |
 | Knockout rankings | R |
 | Settings, controls and fullscreen | Esc or H |
@@ -106,8 +115,8 @@ Trees, ore, and herbs regrow after 26 seconds. Chests refill after two minutes. 
 
 - For a second local player, open the game in a separate browser profile. Concurrent tabs also get separate slots. Use the same browser profile and URL to return to your character.
 - For friends on a trusted private network, run **Host on LAN.command** on the Mac. It prints the address to use on their devices. Keep that window open to share. Press Control-C in that window to stop sharing. If the game was already running locally, that local game remains available.
-- For online play, open **Share Online.command** on the host Mac. It uses the installed cloudflared executable to create a temporary HTTPS link. Anyone with that link can join without a login. Keep the host awake, connected and running the game. Open **Stop Sharing.command** to end the link and keep local play running. A new sharing session gets a different address. If Cloudflare rejects an active tunnel as expired, the game requests a replacement and checks that it reaches this host. Anyone using the old address needs the new one. On the host Mac, open [the local game](http://127.0.0.1:4397/) and press M → Copy invite link for the current address. If no public address is available, open **Share Online.command** again.
-- Press **M → Copy invite link** to share a marker for your current location. The game uses the public address while sharing is active. A localhost link works only on the host computer.
+- For online play, install [cloudflared](https://github.com/cloudflare/cloudflared/releases) on the host and run `npm run share`. On a Mac you can open **Share Online.command**. Keep the host awake, connected and running. Run `npm run unshare` or **Stop Sharing.command** to stop the public link. Local play stays available.
+- If Cloudflare rejects an active tunnel, the game requests a replacement and verifies the new address against this host. Use **Invite → Copy game link** for the latest address. Anyone using the old link needs a new one.
 - **Players** lists everyone online, even far away. **In view** lists visible residents, fighters and creatures. Distant residents labeled Home may be elsewhere when you arrive. **Places & supplies** shows currently available resources, landmarks and buildings.
 - The prototype stores a separate player token for each browser and site address. Guests can see player names, levels and locations. Anyone with the link can fight, build and chat in the same saved world. LAN traffic uses HTTP. This build has no moderation, account recovery or production anti-cheat.
 
@@ -123,7 +132,16 @@ The server stores the world, player stats, NPC relationships, recent dialogue, s
 
 ## Run from source
 
-Use Node.js 24.18.0 or newer. The live server and test suite also ran on Node.js 26.13.1. The archive includes the ws dependency. When working from source without node_modules, run npm ci. Run npm start from this directory. The default address is http://127.0.0.1:4397/.
+Use Node.js 24.18.0 or newer. From a terminal, run
+
+```sh
+git clone https://github.com/wiesenthal/2d-platform-fighter-mmo.git
+cd 2d-platform-fighter-mmo
+npm ci
+npm start
+```
+
+Open [the local game](http://127.0.0.1:4397/). For online play, run `npm run share` in a second terminal in the same folder. [Sharing instructions](#play-with-others).
 
 | Environment variable | Effect |
 | --- | --- |

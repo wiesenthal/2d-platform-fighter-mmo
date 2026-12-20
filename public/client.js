@@ -1,4 +1,5 @@
 import { openMap } from './map.js'
+import { inviteLink, inviteMessage } from './invite.js'
 import { Stage, paintFaces, movePreview } from './stage.js'
 import { gamepadMask, specialFor, cooldown, smashes } from './commands.js'
 import {
@@ -70,6 +71,7 @@ export function mount(prior, updateBuild) {
     ShiftRight: 128,
   }
   const shortcuts = {
+    KeyP: 'invite',
     KeyF: 'fighters',
     KeyR: 'leaders',
     KeyM: 'world',
@@ -111,6 +113,7 @@ export function mount(prior, updateBuild) {
   const button = (label, id, style = 'primary', attrs = '') =>
     '<button class="' + style + '" id="' + id + '" ' + attrs + '>' + label + '</button>'
   const panelTitles = {
+    invite: 'Invite friends',
     settings: 'Settings & controls',
     fighters: 'Choose your fighter   ·   ' + roster.length + ' available',
     world: 'World map',
@@ -546,13 +549,18 @@ export function mount(prior, updateBuild) {
             }
           }
           break
-        case 'world':
+        case 'world': {
+          const previousUrl = publicUrl
           if (modal !== 'talk') model = m.model
           publicUrl = m.publicUrl || ''
           online = m.online
           $('online').textContent = online + ' online'
-          if (modal === 'world') $('inviteInfo').textContent = inviteHint()
+          if (previousUrl !== publicUrl) {
+            if (modal === 'world') updateMapInvite()
+            if (modal === 'invite') renderPanel()
+          }
           break
+        }
         case 'preview':
           if (
             modal === 'fighters' &&
@@ -735,8 +743,28 @@ export function mount(prior, updateBuild) {
   $('audio').onclick = () => toggle('sound')
   setAudio()
   $('hitboxKey').hidden = !settings.hitboxes
-  const inviteHint = () =>
-    publicUrl ? 'Anyone with the link can join.' : 'A localhost link only works here.'
+  const invitation = (position) => inviteLink(publicUrl, location.origin, position)
+  function updateMapInvite() {
+    const { url, scope } = invitation()
+    $('inviteInfo').textContent = inviteMessage[scope]
+    $('copylink').textContent = url ? 'Copy invite link' : 'How to invite'
+  }
+  async function copyInvite(url, trigger) {
+    if (!url) return openPanel('invite')
+    try {
+      await navigator.clipboard.writeText(url)
+      if (trigger.isConnected && url.startsWith(invitation().url)) trigger.textContent = 'Link copied!'
+    } catch {
+      if (!trigger.isConnected) return
+      if (modal === 'world') openPanel('invite')
+      const field = $('inviteUrl')
+      if (!field) return
+      field.value = url
+      field.focus()
+      field.select()
+      $('shareHelp').textContent = 'Copy the selected link to share it.'
+    }
+  }
   function leaveMap() {
     atlas?.close()
     atlas = null
@@ -885,6 +913,32 @@ export function mount(prior, updateBuild) {
     const content = $('content')
     const bind = (id, fn) => ($(id).onclick = fn)
     const feedback = '<div class="feedback note" role="status"></div>'
+    if (modal === 'invite') {
+      const { url, scope } = invitation()
+      content.innerHTML = `
+        <div class="inviteCard">
+          ${url ? `
+            <label for="inviteUrl">${scope === 'lan' ? 'Local network link' : 'Game link'}</label>
+            <input type="text" readonly id="inviteUrl" spellcheck="false">
+            <div class="row">
+              <button class="primary" id="copyGame" aria-live="polite">Copy game link</button>
+              <span class="small" role="status" id="shareHelp">${inviteMessage[scope]}</span>
+            </div>
+            <p class="small">To mark your spot for a friend, open the world map and choose <b>Copy invite link</b>.</p>
+          ` : `
+            <h2>Start sharing this world</h2>
+            <p>Open <b>Share Online.command</b> in the game folder on the host Mac, or run <b>npm run share</b> in a terminal.</p>
+            <p>The public link will appear here when it’s ready. Keep the host awake while you play.</p>
+          `}
+          <a href="https://github.com/wiesenthal/2d-platform-fighter-mmo" target="_blank" rel="noopener noreferrer">View the game on GitHub ↗</a>
+        </div>`
+      if (url) {
+        const field = $('inviteUrl')
+        field.value = url
+        field.onclick = () => field.select()
+        bind('copyGame', (event) => copyInvite(field.value, event.currentTarget))
+      }
+    }
     if (modal === 'fighters') {
       const currentName = $('nickname')?.value ?? p.name
       content.innerHTML = `
@@ -963,7 +1017,7 @@ export function mount(prior, updateBuild) {
           <span id="inviteInfo" class="small"></span>
           <button class="secondary end" id="ranks">Rankings</button>
         </div>` + feedback
-      $('inviteInfo').textContent = inviteHint()
+      updateMapInvite()
       $('clearMark').hidden = marker === null
       bind('clearMark', () => {
         marker = tracked = null
@@ -982,20 +1036,7 @@ export function mount(prior, updateBuild) {
       )
       previousMap = null
       bind('ranks', () => openPanel('leaders'))
-      bind('copylink', async () => {
-        const url = (publicUrl || location.origin) + '/?meet=' + Math.round(me.x) + '&y=' + Math.round(me.y)
-        try {
-          await navigator.clipboard.writeText(url)
-          $('copylink').textContent = 'Copied!'
-        } catch {
-          const field = document.createElement('input')
-          field.value = url
-          field.readOnly = true
-          field.style.width = '100%'
-          $('inviteInfo').replaceChildren(field)
-          field.select()
-        }
-      })
+      bind('copylink', (event) => copyInvite(invitation(me).url, event.currentTarget))
     }
     if (modal === 'quests') {
       const q = quests[p.quest],
@@ -1327,6 +1368,7 @@ export function mount(prior, updateBuild) {
         ['Q', 'Quest log'],
         ['F', 'Fighters'],
         ['M', 'World map'],
+        ['P', 'Invite friends'],
         ['G', 'Bag / craft'],
         ['E', 'Interact'],
         ['R', 'Rankings'],
