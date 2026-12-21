@@ -1,7 +1,6 @@
-import { outcome, groundPatterns } from './disciplines.js'
+import { moveRows } from './disciplines.js'
 import { openMap } from './map.js'
 import { inviteLink, inviteMessage } from './invite.js'
-import { forms } from './strikes.js'
 import { Stage, paintFaces, movePreview } from './stage.js'
 import { directions, gamepadMask, specialFor, cooldown, smashes } from './commands.js'
 import {
@@ -72,6 +71,7 @@ export function mount(prior, updateBuild) {
     ArrowUp: keys.up,
     KeyB: keys.special,
     KeyJ: 16,
+    KeyU: keys.dash | keys.attack,
     KeyK: 32,
     KeyL: 64,
     KeyI: keys.power,
@@ -243,7 +243,8 @@ export function mount(prior, updateBuild) {
       f.low[0]
     $('btn-power').title = f.heavy.join(' · ')
     $('btn-rise').title = 'W + B / ↑ + K / L · ' + f.rise.join(' · ')
-    $('btn-dash').title = 'Shift catches a gold launch line. Otherwise Shift dodges and Down + Shift parries.'
+    $('btn-dash').title =
+      'Shift catches a gold launch line. Otherwise Shift dodges and Down + Shift parries, then guards. Combine Dodge and Attack to grab.'
     if (!first && old) {
       if (old.quest === p.quest && old.progress < q.goal && ready) {
         note('Quest complete! Press Q to claim')
@@ -399,7 +400,7 @@ export function mount(prior, updateBuild) {
     }
     const stance = specialFor(previousMask)
     const repeat = stance === 'special' && me.followTime > 0
-    const drawing = me.attack?.move === 'side' && me.state === 'charge'
+    const drawing = ['special', 'side'].includes(me.attack?.move) && me.state === 'charge'
     $('btn-special').classList.toggle('drawing', drawing)
     const braking =
       !!me.tether && !me.dashCd && Math.hypot(me.x - me.tether[0], me.y - me.tether[1]) >= catchDistance
@@ -419,11 +420,13 @@ export function mount(prior, updateBuild) {
       if (cd[i].textContent !== display) cd[i].textContent = display
     })
     const fill = me.state === 'charge' ? me.charge : 0
-    $('btn-special').style.setProperty('--charge', (me.attack?.move === 'side' ? fill : 0) + '%')
-    $('btn-power').style.setProperty('--charge', (me.attack?.move === 'side' ? 0 : fill) + '%')
+    $('btn-special').style.setProperty('--charge', (drawing ? fill : 0) + '%')
+    $('btn-power').style.setProperty('--charge', (drawing ? 0 : fill) + '%')
     const caption = $('btn-special').querySelector('.caption')
     const label = drawing
-      ? 'Release'
+      ? me.attack.move === 'side'
+        ? 'Release'
+        : 'Hold B'
       : repeat
         ? 'B again'
         : { rise: 'Up B', low: 'Down B', side: 'Side B', special: 'Special' }[stance]
@@ -893,38 +896,6 @@ export function mount(prior, updateBuild) {
   document
     .querySelectorAll('[data-panel]')
     .forEach((btn) => (btn.onclick = () => openPanel(btn.dataset.panel)))
-  function moveRows(f) {
-    const form = forms[f.style.form]
-    const d = f.discipline
-    return {
-      Specials: [
-        ['B', f.move, f.detail, 'special'],
-        ['B B', d.follow, d.help, 'follow'],
-        ['← → B', ...f.side, 'side'],
-        ['↑ B', ...f.rise, 'rise'],
-        ['↓ B', ...f.low, 'low'],
-      ],
-      Ground: [
-        ['J', d.combo, 'Hold for three hits. ' + outcome[d.finish], 'attack'],
-        ['← → J', ...form.tilt, 'tilt'],
-        ['↑ J', 'Up tilt', 'Scoop an enemy above you.', 'upTilt'],
-        ['↓ J', 'Down tilt', 'Sweep low and pop up a rival.', 'sweep'],
-        ['→ → J', d.dash.name, d.dash.hint, 'dashAttack'],
-      ],
-      Air: [
-        ['J', ...f.air, 'aerial'],
-        ['Fwd J', ...form.fair, 'forwardAir'],
-        ['Back J', 'Back air', 'Strike behind you as you drift.', 'backAir'],
-        ['↑ J', 'Up air', 'Juggle a rival overhead.', 'upAir'],
-        ['↓ J', ...form.dive, 'dive'],
-      ],
-      Smash: [
-        ['← → I', ...f.heavy, 'power'],
-        ['↑ I', d.up, 'Launch a rival straight upward.', 'upPower'],
-        ['↓ I', d.low, groundPatterns[d.ground], 'downPower'],
-      ],
-    }
-  }
   function moveLabel(kind, move, combo, face) {
     const row = Object.values(moveRows(roster[kind]))
       .flat()
@@ -957,10 +928,8 @@ export function mount(prior, updateBuild) {
     const tabs = moveRows(f)
     const moves = tabs[moveTab]
     const tip = {
-      Specials: f.kit.side.hold
-        ? 'Hold a direction and B. Release B to swing. Tap a move to preview.'
-        : 'Press B again within 1.2s. Switch portraits to compare moves.',
-      Ground: 'Aim first, then press J. A quick flick with J triggers a smash.',
+      Specials: 'Tap any move to preview. Change fighter to compare the same input.',
+      Ground: 'Aim then press J to tilt. Grab with U or Dodge + Attack, then aim to throw.',
       Air: 'Jump with Space. Drift backward to attack behind you.',
       Smash: 'Flick a direction + J together or use I. Hold to charge, release to fire.',
     }
@@ -1070,6 +1039,7 @@ export function mount(prior, updateBuild) {
           </div>
         </div>
         <div class="rosterFoot">
+          <a class="compare" href="/compare.html" target="_blank" rel="noopener">Compare all 8 ↗</a>
           <span><kbd>← ↑ ↓ →</kbd> Select &nbsp; <kbd>Enter</kbd> Equip &nbsp; <kbd>Esc</kbd> Close</span>
           <span>Lv. ${p.level} &nbsp;·&nbsp; ${p.kos} KOs &nbsp;·&nbsp; ${p.falls} falls &nbsp;·&nbsp; ${p.bosses} bosses &nbsp;·&nbsp; ${p.damage}% dealt</span>
         </div>`
@@ -1502,7 +1472,8 @@ export function mount(prior, updateBuild) {
         ['J', 'Jab combo (hold)'],
         ['Dir J', 'Tilt / aerial'],
         ['I', 'Directional smash'],
-        ['S Shift', 'Parry'],
+        ['S Shift', 'Parry · hold for guard'],
+        ['U', 'Grab, then aim to throw'],
         ['B', roster[p.fighter].move],
         ['W B', roster[p.fighter].rise[0]],
         ['A/D B', roster[p.fighter].side[0]],
@@ -1527,7 +1498,7 @@ export function mount(prior, updateBuild) {
           )
           .join('') +
         '</div>' +
-        '<p class="small">Hard hits stretch a 36 m line. Steer back or land to survive. When the line turns gold, press Shift or tap Catch to pull back. F opens your full move list. Try any move by clicking its name. Aim with WASD or the arrows. Press B twice without aiming for a unique follow-up. K also works. Hold a direction, then J to tilt. Flick a direction and J together to charge a smash. On a gamepad use the left stick to aim, A to jump, X to attack, B for specials, Y to recover, a bumper to dodge, and the right stick or trigger to smash.</p>' +
+        '<p class="small">Hard hits stretch a 36 m line. Steer back or land to survive. When the line turns gold, press Shift or tap Catch to pull back. F opens your full move list. Try any move by clicking its name. Aim with WASD or the arrows. Press B twice without aiming for a unique follow-up. K also works. Hold a direction, then J to tilt. Flick a direction and J together to charge a smash. On a gamepad use the left stick to aim, A to jump, X to attack, B for specials, Y to recover, a bumper to dodge, left trigger to grab and right stick or right trigger to smash.</p>' +
         [
           ['sound', 'Sound effects'],
           ['music', 'Music'],

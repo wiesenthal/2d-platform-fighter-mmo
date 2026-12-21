@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#180f22" />
+    <title>Compare fighters · 2D Platform Fighter MMO</title>
+    <link rel="icon" href="/mark.svg" />
+    <style>
+      @font-face {
+        font-family: Jersey;
+        src: url(/fonts/jersey-10.woff2);
+      }
+      @font-face {
+        font-family: Silk;
+        src: url(/fonts/silkscreen.woff2);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #ffda71;
+        --ink: #180f22;
+        --line: #604055;
+        --paper: #fff2d5;
+      }
+      body {
+        margin: 0;
+        background: #180f22;
+        color: var(--paper);
+        font:
+          22px/1 Jersey,
+          monospace;
+      }
+      main {
+        max-width: 1700px;
+        margin: auto;
+        padding: clamp(14px, 2vw, 36px);
+      }
+      header,
+      nav,
+      article header,
+      .time,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+        font-weight: 400;
+      }
+      h1 {
+        font-size: clamp(34px, 4vw, 59px);
+        line-height: 0.98;
+      }
+      small {
+        font:
+          13px Silk,
+          monospace;
+        letter-spacing: 1px;
+        color: var(--gold);
+      }
+      a,
+      button,
+      select {
+        background: #39233f;
+        color: #ffefdb;
+        font: inherit;
+        border: 2px solid var(--line);
+        border-radius: 5px;
+        padding: 6px 13px;
+        cursor: pointer;
+        min-height: 39px;
+        text-decoration: none;
+      }
+      button:hover,
+      select:hover {
+        background: #543551;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #7cfeee;
+        outline-offset: 3px;
+      }
+      a,
+      #play {
+        color: var(--ink);
+        background: var(--gold);
+        border-color: var(--gold);
+        box-shadow: 0 3px #ad5e40;
+        text-align: center;
+      }
+      a {
+        padding: 9px 22px;
+        font-size: 25px;
+        white-space: nowrap;
+      }
+      #play {
+        min-width: 81px;
+      }
+      nav {
+        margin: 22px 0 18px;
+        border-block: 2px solid #482b45;
+        padding: 12px 0;
+      }
+      select#move {
+        color: var(--gold);
+        font-size: 23px;
+        width: 238px;
+        max-width: 100%;
+      }
+      .time {
+        flex: 1;
+        min-width: 164px;
+      }
+      input,
+      select {
+        accent-color: var(--gold);
+      }
+      input {
+        cursor: pointer;
+      }
+      input[type='range'] {
+        width: 100%;
+        min-width: 40px;
+      }
+      output {
+        white-space: nowrap;
+        min-width: 82px;
+        text-align: center;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+      }
+      input[type='checkbox'] {
+        width: 19px;
+        height: 19px;
+      }
+      #fighters {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: clamp(10px, 1.1vw, 22px);
+      }
+      article {
+        background: linear-gradient(132deg, color-mix(in srgb, var(--tint) 9%, #21142b), #271830 70%);
+        border: 2px solid #58384e;
+        border-top: 4px solid var(--tint);
+        border-radius: 3px;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      article header {
+        padding: 10px 14px 0;
+        gap: 4px;
+      }
+      h2 {
+        font-size: clamp(23px, 2vw, 34px);
+        color: var(--tint);
+      }
+      .damage {
+        font-size: 26px;
+        color: var(--gold);
+      }
+      canvas {
+        width: 100%;
+        display: block;
+        aspect-ratio: 460/265;
+        image-rendering: pixelated;
+        background: radial-gradient(
+          ellipse at 50% 94%,
+          color-mix(in srgb, var(--tint) 13%, transparent),
+          transparent 68%
+        );
+      }
+      .info {
+        background: #24152c;
+        border-top: 2px solid #493049;
+        padding: 9px 14px 13px;
+        flex: 1;
+      }
+      strong {
+        font-size: clamp(22px, 1.8vw, 29px);
+        font-weight: 400;
+      }
+      p,
+      footer {
+        font-size: clamp(18px, 1.4vw, 22px);
+        color: #dabed0;
+      }
+      p {
+        line-height: 1.05;
+        margin-top: 4px;
+      }
+      footer {
+        padding-top: 17px;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      #status {
+        color: var(--gold);
+      }
+      @media (max-width: 1020px) {
+        #fighters {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        nav {
+          flex-wrap: wrap;
+        }
+        .time {
+          order: 5;
+          flex: 1 1 100%;
+        }
+        h2 {
+          font-size: 27px;
+        }
+        select#move {
+          flex: 1;
+          width: auto;
+        }
+      }
+      @media (max-width: 610px) {
+        main {
+          padding: 12px;
+        }
+        header {
+          gap: 4px;
+        }
+        small {
+          font-size: 9px;
+          letter-spacing: 0;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        a {
+          padding: 8px;
+          font-size: 19px;
+          min-height: 0;
+        }
+        nav {
+          margin: 12px 0;
+          gap: 8px;
+          padding: 8px 0;
+          font-size: 18px;
+        }
+        select#move {
+          flex-basis: 100%;
+          font-size: 20px;
+        }
+        #play,
+        select {
+          min-height: 34px;
+          padding: 4px 9px;
+        }
+        #play {
+          min-width: 70px;
+        }
+        label {
+          margin-left: auto;
+        }
+        article header {
+          padding: 7px 7px 0;
+        }
+        h2,
+        .damage {
+          font-size: 20px;
+        }
+        .info {
+          padding: 6px 8px 9px;
+        }
+        strong {
+          font-size: 19px;
+        }
+        p {
+          font-size: 16px;
+        }
+        footer {
+          font-size: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <small>2D Platform Fighter MMO</small>
+          <h1>Compare fighters</h1>
+        </div>
+        <a href="/">Play game ↗</a>
+      </header>
+      <nav aria-label="Playback">
+        <select id="move" aria-label="Input"></select>
+        <button id="play">Pause</button>
+        <div class="time">
+          <input type="range" id="frame" min="0" max="1" value="0" aria-label="Frame" /><output
+            for="frame"
+          ></output>
+        </div>
+        <select id="speed" aria-label="Speed">
+          <option value="0.25">0.25×</option>
+          <option selected value="0.4">0.4×</option>
+          <option value="1">1×</option>
+        </select>
+        <label><input type="checkbox" id="boxes" /> Hitboxes</label>
+      </nav>
+      <div id="status" role="status">Loading moves…</div>
+      <section id="fighters" aria-label="All eight fighters"></section>
+      <footer>
+        <span>Damage on the rival is shown in gold. Each move runs in the game’s practice simulator.</span
+        ><span>Space to pause · Arrow keys to step</span>
+      </footer>
+    </main>
+    <script type="module" src="/compare.js"></script>
+  </body>
+</html>

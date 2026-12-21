@@ -61,13 +61,24 @@ test('side inputs can toss behind, spring into the air, grapple or blink', () =>
     if (kind === 7) assert(a.x > 270 && t.damage === 13)
   }
 })
-test('every down special creates its own hazard and hits in live combat', () => {
-  for (const [kind, shape] of ['well', 'pulse', 'wave', 'trap', 'trap', 'spout', 'trap', 'trap'].entries()) {
-    const { b, t, press } = fight(kind, 100)
+test('down specials connect as guards, landing waves, melee or a delayed mine', () => {
+  for (const [kind, shape] of [
+    'well',
+    'pulse',
+    'wave',
+    'orbit',
+    'chop',
+    'skid',
+    'trap',
+    'rebound',
+  ].entries()) {
+    const { a, b, t, press } = fight(kind, 100)
     let seen = false
     for (let tick = 0; tick < 80; tick++) {
       press(tick < 8 ? k.down | k.special : 0)
-      seen ||= b.shots.some((s) => s.art?.pattern === shape)
+      if (roster[kind].kit.low.melee)
+        seen ||= a.attack?.move === 'low' && a.attack.fired && roster[kind].kit.low.pattern === shape
+      else seen ||= b.shots.some((s) => s.art?.pattern === shape)
     }
     assert(seen, roster[kind].name)
     assert(t.damage > 0, roster[kind].name)

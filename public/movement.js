@@ -50,6 +50,7 @@ export const timers = [
   'followTime',
   'launchTime',
   'parry',
+  'guardTime',
   'climbCd',
   'climbPause',
 ]
@@ -61,7 +62,13 @@ export function travelOnCast(f, attack) {
   if (move === 'follow') return secondStep(f, attack)
   const art = roster[f.kind].kit?.[move]
   if (!art) return
-  if (art.retreat) {
+  const ready = move === 'special' && attack.charge >= 0.99
+  if (ready && art.pattern === 'snake') {
+    f.vx = -470 * face
+    f.vy = -346
+    f.ground = -1
+  }
+  if (art.retreat && !attack.reacted) {
     f.ground = -1
     f.vx = -face * art.retreat
     f.vy = -390
@@ -70,7 +77,8 @@ export function travelOnCast(f, attack) {
   if (art.pattern === 'rush') {
     attack.duration = art.life
     f.lock = art.life + 0.075
-    f.vx = face * art.speed
+    f.vx = face * (ready ? 1900 : art.speed)
+    if (ready) f.inv = 0.132
     f.vy = -(art.hop || 0)
     if (art.hop) f.ground = -1
   }
@@ -131,19 +139,21 @@ export function stateOf(f) {
           ? 'ready'
           : f.parry
             ? 'parry'
-            : f.attack?.charging
-              ? 'charge'
-              : f.attack
-                ? f.attack.fired
-                  ? f.attack.move
-                  : 'ready'
-                : f.ground < 0
-                  ? 'air'
-                  : Math.abs(f.vx) > 68
-                    ? 'run'
-                    : f.mask & keys.down
-                      ? 'ready'
-                      : 'idle'
+            : f.guardTime
+              ? 'guard'
+              : f.attack?.charging
+                ? 'charge'
+                : f.attack
+                  ? f.attack.fired
+                    ? f.attack.move
+                    : 'ready'
+                  : f.ground < 0
+                    ? 'air'
+                    : Math.abs(f.vx) > 68
+                      ? 'run'
+                      : f.mask & keys.down
+                        ? 'ready'
+                        : 'idle'
 }
 
 // Shared 60 Hz input and motion rules. Only Battle resolves contacts, damage and world changes.
@@ -248,10 +258,19 @@ export class Movement {
       this.emit('dash', f.id, r(f.x), r(f.y))
       return true
     }
+    if (move === 'grab') {
+      if (!ground) return false
+      delay = (3 + beats[0]) / 60
+      duration = 0.371
+      f.lock = delay + duration + 0.085
+      f.vx = 0
+      f.guardTime = f.parry = 0
+    }
     if (move === 'parry') {
       if (f.dashCd) return false
       f.dashCd = dashTime
       f.parry = 0.205
+      f.guardTime = ground ? 0.77 : 0
       f.lock = 0.32
       f.vx *= 0.2
       f.inv = 0
@@ -362,13 +381,33 @@ export class Movement {
       f[timer] = cooldown(kind, move)
       f.lock = heavy ? 0.395 : 0.26
       delay = heavy ? 0.135 : 0.058
-      if (move === 'side' && kind.kit.side.melee) {
-        const side = kind.kit.side
-        delay = side.windup
-        duration = side.life
-        f.lock = delay + duration + side.recovery
-        if (side.hold) heldBy = keys.special
-        if (side.pattern === 'crush') f.vx = 0
+      const art = kind.kit[move]
+      if (art.guard) {
+        delay = art.windup
+        f.lock = delay + 0.225
+        f.vx = 0
+        this.emit('guard', f.id, r(f.x), r(f.y - 47))
+      }
+      if (art.plunge) {
+        delay = 0.135
+        duration = 1.36
+        f.lock = 1.55
+        if (f.ground >= 0) {
+          f.vy = -495
+          f.ground = -1
+        } else f.vy = -133
+      }
+      if (art.melee) {
+        delay = art.windup
+        duration = art.life
+        f.lock = delay + duration + art.recovery
+        if (art.hold) heldBy = keys.special
+        if (art.pattern === 'crush' || art.pattern === 'chop') f.vx = 0
+        if (art.pattern === 'rebound') {
+          f.vx = -f.face * 745
+          f.ground = -1
+          f.vy = -232
+        }
       }
     }
     if (move === 'attack') {
@@ -400,6 +439,7 @@ export class Movement {
       if (f.specialCd) return false
       f.specialCd = f.bot ? kind.cooldown : cooldown(kind, 'special')
       f.lock = heavy ? 0.335 : 0.3
+      heldBy = keys.special
       delay = kind.discipline.beats[0] * 0.016 + 0.031
       duration = 0.132
     }
@@ -409,6 +449,13 @@ export class Movement {
       f.vy = -kind.style.vy
       f.vx = f.face * kind.style.vx
       if (kind.style.path === 'spring') f.jumps = Math.max(1, f.jumps)
+      if (kind.style.path === 'vault') {
+        // Pick an overhead platform from the same deterministic terrain on both peers.
+        const target = this.floor(f.x + f.face * 103, f.y - 275).find(
+          (p) => p[2] < f.y - 135 && p[2] > f.y - 465,
+        )
+        if (target) f.vy = -Math.sqrt(3870 * (f.y - target[2] + 58))
+      }
       f.ground = -1
       f.jumps = Math.min(1, f.jumps)
       duration = Math.max(0.27, Math.round(((kind.style.turn + 6) * 1000) / 60) / 1000)
@@ -421,8 +468,7 @@ export class Movement {
     f.attack = {
       move,
       charge: 0,
-      charging:
-        smashes.has(move) || !!(move === 'side' && kind.kit.side.hold && !f.bot && f.mask & keys.special),
+      charging: smashes.has(move) || !!(kind.kit[move]?.hold && !f.bot && f.mask & keys.special),
       heldBy,
       combo: f.combo,
       age: 0,
@@ -440,30 +486,84 @@ export class Movement {
     const atk = f.attack
     if (!atk) return
     if (atk.charging) {
-      const draw = atk.move === 'side' && roster[f.kind].kit.side
-      atk.charge = Math.min(1, atk.charge + dt / (draw?.hold || 0.87))
-      if (draw) f.lock = atk.delay + atk.duration + draw.recovery
-      if (atk.charge < 1 && f.mask & (atk.heldBy ?? keys.power)) return
+      const draw = roster[f.kind].kit[atk.move]
+      const neutral = atk.move === 'special'
+      if (!neutral || f.mask & keys.special) atk.charge = Math.min(1, atk.charge + dt / (draw?.hold || 0.87))
+      if (draw?.hold) f.lock = atk.delay + atk.duration + (draw.recovery ?? 0.154)
+      if (neutral && atk.charge > 0.55 && draw.pattern === 'orbit') f.inv = dt * 2
+      if (atk.charge < 1 && f.mask & (atk.heldBy ?? keys.power)) {
+        if (neutral) {
+          if (draw.sustain && !atk.primed && atk.age + dt >= atk.delay - 1e-7) {
+            atk.primed = true
+            this.emit('swing', f.id, atk.move, r(f.x), r(f.y), atk.face, 0)
+            this.cast(f, { ...atk, charge: 0, primed: false })
+          }
+          atk.age = Math.min(Math.max(0, atk.delay - dt), atk.age + dt)
+        }
+        return
+      }
+      if (neutral) {
+        f.lock = atk.primed ? 0.054 : atk.duration + 0.082
+        if (atk.charge < 0.11) atk.charge = 0
+      }
       atk.charging = false
-      if (!draw) f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
+      if (!draw?.hold) f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
       f.vx = atk.move === 'power' ? atk.face * (360 + atk.charge * 460) : 0
     }
     atk.age += dt
+    if (
+      atk.move === 'rise' &&
+      roster[f.kind].style.path === 'float' &&
+      !f.bot &&
+      f.mask & (keys.rise | keys.special) &&
+      atk.age > 0.21 &&
+      atk.age < 0.84
+    ) {
+      atk.duration = Math.max(atk.duration, atk.age + 0.126)
+      f.lock = Math.max(f.lock, 0.213)
+      f.vy = -489
+      atk.charge = 1 - atk.age / 0.84
+    }
     const animation = actionFrame(f, atk)
     if (animation.part === 0) return
     const { move, face } = atk
     const special = move === 'special'
-    const strike = move === 'side' && roster[f.kind].kit.side.melee
-    const projectile = move === 'follow' || special || move === 'low' || (move === 'side' && !strike)
+    const art = roster[f.kind].kit[move]
+    const strike = art?.melee
+    const projectile = move === 'follow' || special || ((move === 'low' || move === 'side') && !strike)
+    if (art?.plunge) {
+      if (!atk.fired) {
+        f.vy = 1320
+        atk.fired = true
+        this.emit('swing', f.id, move, r(f.x), r(f.y), face, 0)
+      }
+      if (f.ground >= 0) {
+        this.cast(f, atk)
+        f.lock = 0.235
+        f.attack = null
+      } else if (atk.age > 1.38) f.attack = null
+      else this.melee(f, atk, animation)
+      return
+    }
     if (!atk.fired) {
       atk.fired = true
       if (special && !f.bot) {
         f.followTime = 1.2
       }
-      this.emit('swing', f.id, move, r(f.x), r(f.y), face, smashes.has(move) ? atk.charge : f.combo)
-      if (projectile) this.cast(f, atk)
+      if (!atk.primed)
+        this.emit('swing', f.id, move, r(f.x), r(f.y), face, smashes.has(move) ? atk.charge : f.combo)
+      if (projectile && (!atk.primed || atk.charge >= 0.99)) this.cast(f, atk)
       if (strike) {
-        const pattern = roster[f.kind].kit.side.pattern
+        const pattern = art.pattern
+        if (pattern === 'rebound') {
+          f.vx = face * 1380
+          f.vy = -135
+          f.ground = -1
+        }
+        if (pattern === 'skid') {
+          f.vx = face * 1040
+          if (f.ground < 0) f.vy = 970
+        }
         if (pattern === 'cleave') f.vx = face * (456 + 880 * atk.charge)
         if (pattern === 'throw') f.vx = face * 240
         if (pattern === 'vaultKick') {
@@ -501,6 +601,12 @@ export class Movement {
     f.pressed = 0
     if (tap & buttons) {
       f.queue = (tap & buttons) | (ai ? mask & directions : (f.queuedInput ?? mask & directions))
+      if (!ai && mask & keys.dash && mask & keys.attack && f.ground >= 0) {
+        f.queue |= keys.attack | keys.dash
+        if (f.dash || f.guardTime) {
+          f.lock = f.dash = f.inv = f.parry = f.guardTime = 0
+        }
+      }
       f.queuedFlick = !ai && f.flickTime > 0 && !!(f.queue & f.flickDir)
       f.queuedDash = !ai && f.sprintTime > 0 && !!horizontal(f.queue)
       f.queuedInput = 0
@@ -509,6 +615,14 @@ export class Movement {
     }
     f.buffer -= dt
     if (f.buffer <= 0) f.queue = 0
+    const grabInput = !!(f.queue & keys.attack && f.queue & keys.dash)
+    if (f.guardTime) {
+      if (!(mask & keys.dash) || !(mask & keys.down) || f.stun || f.ground < 0) f.guardTime = 0
+      else if (!f.parry) {
+        f.lock = Math.max(f.lock, dt * 2)
+        f.vx *= 0.7
+      }
+    }
     const dir = horizontal(mask | tap)
     f.downTime = mask & keys.down ? (f.downTime || 0) + dt : 0
     f.upTime = mask & keys.up ? (f.upTime || 0) + dt : 0
@@ -569,7 +683,7 @@ export class Movement {
     )
       f.lock = 0
     if (!f.stun && !f.lock) {
-      if (dir && (f.ground >= 0 || ai)) f.face = dir
+      if (dir && !grabInput && (f.ground >= 0 || ai)) f.face = dir
       const canDrop = f.ground > 0 && f.ground !== 3
       if (!ai && canDrop && f.queue & keys.jump && f.queue & keys.down) {
         f.ground = -1
@@ -595,19 +709,27 @@ export class Movement {
         f.drop = 0.18
         f.vy = 150
       }
-      const action = f.queue || (mask & keys.attack ? keys.attack | (mask & directions) : 0)
+      const action =
+        f.queue || (mask & keys.attack && !(mask & keys.dash) ? keys.attack | (mask & directions) : 0)
       const rush = !!f.queue && f.queuedDash
       const move = command(action, f.ground < 0, f.face, !!f.queue && f.queuedFlick && !rush, rush)
       if (move) {
         if (f.launchTime && move === 'rise' && !f.riseCd) f.launchTime = 0
         const aim = horizontal(action)
-        if (aim && !aerials.has(move)) f.face = aim
+        if (aim && move !== 'grab' && !aerials.has(move)) f.face = aim
         this.start(f, move, action & keys.power ? keys.power : keys.attack)
       }
       f.queue = 0
     }
     if (f.stun) f.vx *= 0.993
-    else if (f.attack?.move === 'side' && spec.kit.side.melee) {
+    else if (f.attack?.move === 'grab') f.vx = 0
+    else if (f.attack?.move === 'low' && spec.kit.low.pattern !== 'trap') {
+      const art = spec.kit.low
+      if (art.pattern === 'skid' && f.attack.fired) f.vx *= 0.969
+      else if (art.pattern === 'rebound') f.vx *= 0.956
+      else if (art.guard && f.attack.fired) f.vx = approach(f.vx, 0, 35)
+      else f.vx = approach(f.vx, 0, 88)
+    } else if (f.attack?.move === 'side' && spec.kit.side.melee) {
       const { age, delay, fired } = f.attack
       const style = spec.kit.side.pattern
       if (style === 'crush') {
@@ -756,6 +878,7 @@ const carry = [
   'launchY',
   'launchTime',
   'followTime',
+  'guardTime',
 ]
 export function ownerState(f, seq = 0, applied = 0) {
   const a = f.attack
@@ -767,7 +890,20 @@ export function ownerState(f, seq = 0, applied = 0) {
     f.y,
     f.vx,
     f.vy,
-    a ? [a.face, a.fired, a.heldBy, a.charge, !!a.hit?.size, a.age, a.delay, a.duration] : null,
+    a
+      ? [
+          a.face,
+          a.fired,
+          a.heldBy,
+          a.charge,
+          !!a.hit?.size,
+          a.age,
+          a.delay,
+          a.duration,
+          !!a.reacted,
+          !!a.primed,
+        ]
+      : null,
     ...carry.map((k) => f[k] ?? 0),
   ]
 }
@@ -787,9 +923,11 @@ export function readOwner(frame, packed) {
   }
   for (let i = 0; i < carry.length; i++) f[carry[i]] = packed[8 + i]
   if (a && frame.attack) {
-    const [face, fired, heldBy, charge, hit, age, delay, duration] = a
+    const [face, fired, heldBy, charge, hit, age, delay, duration, reacted, primed] = a
     f.attack = {
       ...frame.attack,
+      reacted,
+      primed,
       face,
       fired,
       heldBy,

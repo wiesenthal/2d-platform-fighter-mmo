@@ -51,13 +51,14 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Dash attack | Double-tap left or right, then J while running |
 | Neutral, forward, back, up or down air | Press J in the air alone or with a direction. Forward and back use your facing when you jump. |
 | Side, up or down smash | Flick the direction and press J together, or aim and press I. Hold to charge and release to fire. |
-| Neutral special | B or K with no direction |
+| Neutral special | Tap B or K with no direction. Hold for the second technique in the move list. |
+| Grab and throw | U, or Dodge + Attack together on the ground. Aim during the grab to throw forward, back, up or down. |
 | Fighter follow-up | Let go and press B or K again within 1.2 seconds. Leave the direction neutral. |
 | Side special | A or D + B |
 | Down special | S + B |
 | Up special and midair recovery | W + B, ↑ + B or L |
 | Show strike and body hitboxes | V |
-| Parry | S + Shift just before a hit |
+| Parry and guard | S + Shift just before a hit. Hold to guard for a moment on the ground. A grab or a strongly charged smash can break through. |
 | Dash or catch a gold launch line | Shift |
 | Talk, trade, loot, gather and interact | E or the visible action button |
 | Fighters and player name | F |
@@ -69,9 +70,11 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Knockout rankings | R |
 | Settings, controls and fullscreen | Esc or H |
 
-On a touch screen, use the arrows and action buttons. Landscape provides the largest view. On a standard gamepad, aim with the left stick or D-pad. A jumps, X attacks and B uses your directional special. Up + B or Y recovers. Use a bumper to dodge and the right stick or right trigger to smash. Menus open over live gameplay. A hit closes the menu.
+On a touch screen, use the arrows and action buttons. Landscape provides the largest view. On a standard gamepad, aim with the left stick or D-pad. A jumps, X attacks and B uses your directional special. Up + B or Y recovers. Use a bumper to dodge, left trigger to grab and the right stick or right trigger to smash. Menus open over live gameplay. A hit closes the menu.
 
 ## Fighters
+
+[Compare all eight fighters](https://2d-platform-fighter-mmo.vercel.app/compare.html) on the same timeline. Select an input, pause or scrub to a frame and copy the address to share it. The hitbox switch shows which shapes can connect.
 
 Press F to see all eight fighters and their moves. Click or tap a portrait, or move the selection with the arrow keys. Press Enter, double-click the portrait or use the gold button to equip. The check mark shows your current fighter. Your player name, position, progress and items carry over. Switching removes your active projectiles and preserves cooldowns.
 
@@ -81,20 +84,22 @@ Select Specials, Ground, Air or Smash in the fighter menu and click any move to 
 
 Hold J with no direction for a three-hit chain. The finisher can carry, pull, throw, stun or launch the opponent, depending on your fighter. Double-tap a direction and press J for a running attack.
 
+Tap B for the quick neutral special. Hold B until the meter fills for the other technique. For Archera, start with B, then aim up or down while drawing the bow. If you press the direction first you get a directional special instead.
+
 Press B twice for a follow-up. King Lizard erupts pillars at his seed. Archera splits a bolt into five thorns. Captain Man reverses his sprint into a kick. The Special button lights up while the second input is available.
 
 All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. After a jab, sweep or aerial strike connects, you can interrupt the recovery with a jump, dash, L or a special. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
 
-| Fighter | Hold J | Double-tap side + J | B | B B | Side + B | Down + B | Neutral air | Up + B | Side smash |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| King Lizard | Sunset Coil | Gilded Slide | Amber Seed | Break the Seed | Sun Wheel | Sinking Sand | Dust Devil | Sand Throne | Sunken Gate |
-| Mike | Forged in Three | Drawbridge | Bell Stroke | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
-| Turtle Lord | Reef Breaker | Undertow | Riptide Grip | Pearl Drop | Reef Toss | Rising Tide | Island Drop | Spouting Reef | Breaker |
-| Sexa | Silk Reels | Quickstep | Silk Steps | Encore | Air Partner | Chrysalis | Moon Dance | Night Waltz | Unravel |
-| Archera | Grove Keeper | Switchback | Heartwood | Branch Point | Grapevine | Tripwire | Fletching | Canopy Line | Longthorn |
-| Troll | Crag Splitter | Rockslide | Millstone | Loose Boulder | Basalt Break | Open Quarry | Avalanche | Uproot | Mountain Fall |
-| Robutt | Electrodes | Reverse Gear | Scout Pair | Scrap Burst | Polarity | Spark Fence | Centrifuge | Altitude Lock | Magnetic Field |
-| Captain Man | Relay Rush | Overtake | Redline | Hairpin | Slipstream | Starting Blocks | Slip Kick | Tailwind | Photo Finish |
+| Fighter | Hold J | Double-tap side + J | B | Hold B | B B | Side + B | Down + B | Neutral air | Up + B | Side smash |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| King Lizard | Sunset Coil | Gilded Slide | Amber Seed | Sand Siphon | Break the Seed | Sun Wheel | Sinking Sand | Dust Devil | Sand Throne | Sunken Gate |
+| Mike | Forged in Three | Drawbridge | Bell Stroke | Kiln Line | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
+| Turtle Lord | Reef Breaker | Undertow | Riptide Grip | Brine Breath | Pearl Drop | Reef Toss | Reef Crash | Island Drop | Spouting Reef | Breaker |
+| Sexa | Silk Reels | Quickstep | Silk Steps | Needle Rain | Encore | Air Partner | Silk Slip | Moon Dance | Night Waltz | Unravel |
+| Archera | Grove Keeper | Switchback | Heartwood | Canopy Shot | Branch Point | Grapevine | Taproot | Fletching | Canopy Line | Longthorn |
+| Troll | Crag Splitter | Rockslide | Millstone | Fault Line | Loose Boulder | Basalt Break | Ravine | Avalanche | Uproot | Mountain Fall |
+| Robutt | Electrodes | Reverse Gear | Scout Pair | Arc Weld | Scrap Burst | Polarity | Spark Fence | Centrifuge | Altitude Lock | Magnetic Field |
+| Captain Man | Relay Rush | Overtake | Redline | Breakaway | Hairpin | Slipstream | Starting Blocks | Slip Kick | Tailwind | Photo Finish |
 
 Try Up + B with Mike, Sexa and Captain Man. Mike swings out and back, Sexa weaves up through a narrow space and Captain Man glides across a large gap. Hold a direction for a moment, then press J for a tilt. Archera hits hardest with the tip. Troll hits twice if the rival stays close. Sexa throws them behind her.
 
@@ -108,12 +113,16 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 | Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 407 | 1.07 | 180 | Hold Side + B to charge a longer cleave, then release B. Turn a ground wave into an upward strike when the opponent jumps. |
 | Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Pull in a rival with B. Side + B grabs one opponent and throws them behind you. The heaviest fighter in the roster. |
 | Sexa | [Bayonetta](https://www.ssbwiki.com/Bayonetta_%28SSBU%29) | 482 | 0.86 | 121 | Chain small hits in the air. Rebound off the opponent and weave sideways on recovery. |
-| Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 382 | 1.02 | 175 | Keep opponents at spear-tip distance. Split a bolt in flight, leave a trap, or grapple forward. |
+| Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 382 | 1.02 | 175 | Keep opponents at spear-tip distance. Split a bolt in flight, aim a charged arrow, or grapple forward. |
 | Troll | [Ganondorf](https://www.ssbwiki.com/Ganondorf_%28SSBU%29) | 318 | 1.26 | 154 | Wait for a miss. Force a hard choice between the circling stone and an armored overhead blow. |
 | Robutt | [R.O.B.](https://www.ssbwiki.com/R.O.B._%28SSBU%29) | 393 | 1.13 | 127 | Steer in the air and control the ground with two homing drones. Time their detonation at a choke point. |
 | Captain Man | [Captain Falcon](https://www.ssbwiki.com/Captain_Falcon_%28SSBU%29) | 558 | 0.99 | 119 | Close the gap at a sprint and reverse into a kick when the opponent chases. The fastest runner. |
 
 With Side + B, each fighter has a different way to control space. King Lizard can curve a returning disc. Mike holds B to extend his cut. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera chases with a hook. Troll roots in place and can crush an airborne target. Robutt pulls rivals into a field. Captain Man cuts through a gap in a flash.
+
+Try Down + B against an incoming strike. King Lizard can absorb a hit from the front to expand his whirlpool. Mike retaliates immediately with a stronger ring. Sexa moves through her attacker and slows them. Turtle Lord dives and only makes waves on landing. Archera commits to a long overhead strike, Troll slides low, Robutt plants a mine and Captain Man springs back before kicking forward.
+
+To practice throws, get close and press U. Aim after making contact. A back throw sends your opponent past your shoulder. Try it with Troll or Turtle Lord. For a follow-up in the air, throw upward with Sexa or Captain Man. King Lizard's down throw keeps the rival close, and Robutt's slows them. A hit on either fighter breaks the grip.
 
 ## The Silent Bell
 

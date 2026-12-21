@@ -2,7 +2,12 @@
 // Build in the weapon's local coordinates, then aim that shape for this input.
 export function traceWeapon(sample, spec, y, reach, charge, size) {
   const { move, t, dx, dy } = sample
-  if (move === 'special' || move === 'low' || (move === 'side' && !spec.kit.side.melee) || move === 'follow')
+  if (
+    move === 'special' ||
+    (move === 'low' && !spec.kit.low.melee && !spec.kit.low.plunge) ||
+    (move === 'side' && !spec.kit.side.melee) ||
+    move === 'follow'
+  )
     return false
   const { weapon, flight, ground, beats } = spec.discipline
   const form = spec.style.form
@@ -35,12 +40,10 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
           line(0.48 + i * 0.17, 10 - i * 8, 0.67 + i * 0.17, -15 - (i * 7 + 10) * wave, 7)
         break
       case 'fork':
-        line(-0.11, 0, 0.5, 0, 8)
-        line(0.24, -21, 0.24, 21, 6)
-        for (const i of pair) {
-          line(0.39, 0, 0.55, i * 12, 10)
-          line(0.55, i * 12, 1.09, i * (8 + 12 * wave), 9)
-        }
+        line(-0.06, 0, 0.3, 0, 7)
+        line(0.24, -24, 0.24, 24, 6)
+        line(0.27, 0, 0.92, 0, 18)
+        line(0.93, 0, 1.1, 0, 10)
         break
       case 'shell':
         for (const i of pair) {
@@ -73,7 +76,7 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
         }
         break
       case 'stone':
-        if (move === 'side') line(0.06, 4, 0.71, 0, 17)
+        line(0.06, 4, 0.71, 0, 17)
         dot(0.36, 12, 15)
         line(0.58, -8, 0.72, -16 * wave, 24)
         line(0.83, 6, 0.94, 17 * wave, 16)
@@ -88,6 +91,23 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
   }
   const stretch = 0.77 + 0.23 * wave
   switch (move) {
+    case 'low':
+      switch (spec.kit.low.pattern) {
+        case 'wave':
+          swing(0.75, 0.85, 1, -30)
+          swing(0.75, 0.85, -1, -30)
+          break
+        case 'chop':
+          swing(-1.15 + 1.39 * Math.min(1, t * 1.5), 1.41, 1, y, dx)
+          break
+        case 'skid':
+          swing(0.04 - 0.24 * t, 1.09, 1, -26, dx)
+          break
+        case 'rebound':
+          swing(0.16 - 1.09 * t, 1.21, 1, -27, dx)
+          break
+      }
+      break
     case 'side':
       switch (spec.kit.side.pattern) {
         case 'cleave':
@@ -142,18 +162,89 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
       swing(twice ? (t < 0.5 ? 0.24 : -0.23) : 0.19 - 0.39 * t, (form === 'lance' ? 1.47 : 1.05) * stretch)
       break
     }
-    case 'power':
-      swing(-0.37 + 0.74 * t, stretch * (1.25 + charge * 0.44))
+    case 'power': {
+      const span = 1.25 + charge * 0.44
+      switch (weapon) {
+        case 'fork':
+          swing(-1.32 + 1.61 * t, span * stretch)
+          break
+        case 'frill':
+          swing(0.16 - 0.46 * wave, span * (0.57 + 0.56 * wave))
+          break
+        case 'shell':
+          for (const s of [-1, 1]) swing(s * (0.58 - 0.49 * wave), span * stretch)
+          break
+        case 'silk':
+          swing(0.25 - 0.81 * t, span * (0.46 + wave * 0.74))
+          break
+        case 'arrow':
+          swing(-0.12 + 0.17 * t, span * stretch, 1, y, dx + 26 * wave)
+          break
+        case 'stone':
+          swing(-0.93 + 1.31 * t * t, span * stretch)
+          break
+        case 'magnet':
+          swing(0.51 * Math.cos(Math.PI * t), span * stretch)
+          break
+        case 'thruster':
+          swing(0.22 - 0.63 * t, span * stretch, 1, y + 14 - 23 * wave)
+          break
+      }
       break
+    }
     case 'upTilt':
-      swing(-0.04 - 2.81 * t, stretch * 1.04)
+    case 'upAir':
+    case 'upPower': {
+      const span = move === 'upPower' ? 1.19 + 0.41 * charge : move === 'upAir' ? 1.12 : 1
+      const mid = move === 'upAir' ? -0.21 : move === 'upPower' ? -0.12 : 0
+      switch (weapon) {
+        case 'fork':
+          swing(-0.01 - 3.11 * t + mid, span * stretch)
+          break
+        case 'frill':
+          swing(-0.03 - 2.68 * t * t + mid, span * stretch)
+          break
+        case 'shell':
+          for (const s of [-1, 1]) swing(-0.32 - t * 1.44 + mid, span * stretch, s)
+          break
+        case 'silk':
+          swing(-2.97 + 2.94 * t, span * stretch)
+          break
+        case 'arrow':
+          swing(-0.28 - 1.42 * Math.min(1, t * 3) + mid, span * (0.67 + wave * 0.6))
+          break
+        case 'stone':
+          swing(-0.12 - 1.83 * t + mid, span * (0.78 + 0.28 * t))
+          break
+        case 'magnet':
+          swing(-0.21 - 2.76 * t + mid, span * stretch, 1, y + 7 - 19 * wave)
+          break
+        case 'thruster':
+          swing(-0.11 - 2.13 * t + mid, span * stretch, 1, y + 7 - 16 * t, reach * 0.24 * wave)
+          break
+      }
       break
-    case 'upPower':
-      swing(-0.23 - (2.18 + beats[0] * 0.14) * t, (1.15 + 0.4 * charge) * stretch)
+    }
+    case 'sweep': {
+      const extend =
+        weapon === 'silk'
+          ? 1.45 - 0.85 * t
+          : weapon === 'frill'
+            ? 0.45 + 0.96 * t
+            : weapon === 'stone'
+              ? 1.14 - 0.45 * t
+              : weapon === 'arrow'
+                ? 1.3 * stretch
+                : 1.12 * stretch
+      swing(
+        weapon === 'fork' ? 0.13 - 0.52 * t : weapon === 'thruster' ? 0.1 - 0.43 * wave : 0.07 - 0.19 * t,
+        extend,
+        1,
+        -17,
+      )
+      if (weapon === 'shell') swing(-0.06, 0.83 * stretch, -1, -19)
       break
-    case 'sweep':
-      swing(0.07 - 0.19 * t, stretch * 1.12, 1, -17)
-      break
+    }
     case 'dashAttack': {
       const dash = spec.discipline.dash
       const angle = dash.exitY === 0 ? (dash.exitX < 0 ? -0.85 : 0.56) : Math.sign(dash.exitY) * 1.16
@@ -161,16 +252,68 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
       break
     }
     case 'backAir':
-      swing(0.36 - 0.92 * t, stretch * 1.17, -1)
+      switch (weapon) {
+        case 'frill':
+          swing(-0.58 + 1.42 * t, 1.14 * stretch, -1)
+          break
+        case 'fork':
+          swing(0.62 - 1.78 * t, 1.27 * stretch, -1)
+          break
+        case 'arrow':
+          swing(-0.01, 1.42 * stretch, -1)
+          break
+        case 'silk':
+          swing(-0.33 + 0.83 * t, 1.46 - 0.72 * t, -1)
+          break
+        case 'shell':
+          swing(0.06, 1.16 * stretch, -1, y - 23 * wave)
+          break
+        case 'stone':
+          swing(-0.13 + 0.26 * t, 0.88 + 0.36 * wave, -1)
+          break
+        case 'magnet':
+          swing(0.56 - 1.13 * t, stretch * 1.25, -1)
+          break
+        case 'thruster':
+          swing(0.36 - 0.92 * t, stretch * 1.17, -1)
+          break
+      }
       break
     case 'forwardAir':
-      swing(-0.39 + t * 0.89, stretch * (form === 'jet' ? 1.54 : 1.14))
-      break
-    case 'upAir':
-      swing(-2.95 + 2.74 * t, 1.14 * stretch)
+      switch (weapon) {
+        case 'fork':
+          swing(-1.28 + 1.97 * t, 1.14 * stretch)
+          break
+        case 'arrow':
+          swing(-0.02, 1.36 * stretch)
+          break
+        case 'magnet':
+          swing(0.73 * t - 0.47, 1.38 - 0.7 * t)
+          break
+        case 'silk':
+          swing(0.27 - 0.92 * wave, 1.47 - 0.94 * t)
+          break
+        case 'stone':
+          swing(0.48 - 1.32 * t, stretch * 1.04)
+          break
+        case 'frill':
+          swing(0.39 - 0.98 * t, stretch * 1.28)
+          break
+        case 'shell':
+          swing(-0.71 + 1.74 * t * t, stretch * 1.11)
+          break
+        case 'thruster':
+          swing(0.19 - 0.43 * t, stretch * 1.27, 1, y + 17 - 22 * wave)
+          break
+      }
       break
     case 'dive':
-      swing(1.32 + 0.38 * t, 0.98 * stretch, 1, y * 0.71)
+      if (weapon === 'shell' || weapon === 'magnet')
+        for (const s of [-1, 1]) swing(0.88 + wave * 0.53, 1.01 * stretch, s, y * 0.55)
+      else if (weapon === 'fork' || weapon === 'arrow') swing(1.57, 1.28 * stretch, 1, y * 0.65)
+      else if (weapon === 'silk') swing(0.56 + 1.94 * t, stretch, 1, y * 0.74)
+      else if (weapon === 'stone') swing(0.84 + 1.2 * t, 1.16 * stretch, 1, y * 0.77)
+      else swing(1.32 + 0.38 * t, 0.98 * stretch, 1, y * 0.71)
       break
     case 'downPower': {
       const span = 1.07 + charge * 0.32

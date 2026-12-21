@@ -4,6 +4,8 @@ import { readFileSync, readdirSync, mkdirSync, writeFileSync, cpSync, rmSync } f
 import { basename, extname } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
+import { moves, preview } from '../preview.mjs'
+import { roster } from '../public/fighters.js'
 const build = Date.now()
 const files = {}
 const read = (path) => readFileSync(path, 'utf8')
@@ -39,6 +41,7 @@ for (const name of readdirSync('public')) {
       .replace("name + '.' + ext + '?v='", "name + '.webp?v='")
       .replace('spriteVersions[name] >= spriteVersions[source]', '!!spriteVersions[name]')
       .replace('spriteVersions.arrival >= spriteVersions[name]', '!!spriteVersions.arrival')
+  if (name === 'compare.html') code = code.replace('/compare.js"', '/compare.js?build=' + build + '"')
   if (name === 'index.html')
     code = code
       .replace('<head>', '<head>\n<meta name="world" content="/api/world">')
@@ -49,6 +52,10 @@ for (const name of readdirSync('public')) {
       return '/art/' + key + '.webp?v=' + revisions[key]
     })
   writeFileSync('dist/' + name, code)
+}
+for (const move of moves) {
+  const rows = roster.map((_, i) => preview(i, move, true))
+  writeFileSync('dist/moves-' + move + '.json', JSON.stringify(rows))
 }
 writeFileSync('dist/version.json', JSON.stringify({ build }))
 writeFileSync('world-host.gz', gzipSync(JSON.stringify({ build, files })))

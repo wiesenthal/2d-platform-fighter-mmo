@@ -1,3 +1,4 @@
+import { forms } from './strikes.js'
 export const outcome = {
   reset: 'Refresh your dodge.',
   sky: 'Throw them high.',
@@ -21,4 +22,39 @@ export const groundPatterns = {
   garden: 'Grow spikes from the floor.',
   late: 'A second wave reaches farther.',
   reverse: 'Sweep behind you before turning forward.',
+}
+
+export function moveRows(f) {
+  const form = forms[f.style.form]
+  const d = f.discipline
+  return {
+    Specials: [
+      ['B', f.move, f.detail, 'special'],
+      ['Hold B', ...f.kit.special.held, 'held'],
+      ['B B', d.follow, d.help, 'follow'],
+      ['← → B', ...f.side, 'side'],
+      ['↑ B', ...f.rise, 'rise'],
+      ['↓ B', ...f.low, 'low'],
+    ],
+    Ground: [
+      ['J', d.combo, 'Hold for three hits. ' + outcome[d.finish], 'attack'],
+      ['U', 'Grab', 'Aim during the grab to throw. On touch press Dodge and Attack together.', 'grab'],
+      ['← → J', ...form.tilt, 'tilt'],
+      ['↑ J', ...d.upper, 'upTilt'],
+      ['↓ J', ...d.sweep, 'sweep'],
+      ['→ → J', d.dash.name, d.dash.hint, 'dashAttack'],
+    ],
+    Air: [
+      ['J', ...f.air, 'aerial'],
+      ['Fwd J', ...form.fair, 'forwardAir'],
+      ['Back J', ...d.back, 'backAir'],
+      ['↑ J', ...d.juggle, 'upAir'],
+      ['↓ J', ...form.dive, 'dive'],
+    ],
+    Smash: [
+      ['← → I', ...f.heavy, 'power'],
+      ['↑ I', d.up, 'Launch a rival straight upward.', 'upPower'],
+      ['↓ I', d.low, groundPatterns[d.ground], 'downPower'],
+    ],
+  }
 }

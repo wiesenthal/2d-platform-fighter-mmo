@@ -1,4 +1,4 @@
-import { preview } from './preview.mjs'
+import { preview, moves } from './preview.mjs'
 import { mkdirSync, statSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -62,6 +62,11 @@ export function install(runtime, restartModel = false) {
     if (process.env.PUBLIC_ORIGIN) return bad(res, 404)
     const raw = req.url.split('?')[0]
     const path = raw === '/' ? '/index.html' : raw
+    const comparison = path.match(/^\/moves-(\w+)\.json$/)
+    if (comparison && moves.has(comparison[1])) {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+      return res.end(JSON.stringify(roster.map((_, i) => preview(i, comparison[1], true))))
+    }
     if (!/^\/(?:art\/|fonts\/)?[\w-]+\.[\w]+$/.test(path) || !types[extname(path)]) return bad(res, 404)
     try {
       let source = join(root, path)
@@ -87,7 +92,7 @@ export function install(runtime, restartModel = false) {
             .replace(/\/art\/([\w-]+)\.(?:png|webp)/g, (path, name) => path + '?v=' + versions[name]),
         )
       }
-      if (path === '/index.html')
+      if (path === '/index.html' || path === '/compare.html')
         body = Buffer.from(body.toString().replace(/(\/[\w-]+\.js)"/g, '$1?build=' + build + '"'))
       if (path.endsWith('.js')) {
         const rev = req.url.match(/[?&]build=([0-9]+)/)?.[1] || build

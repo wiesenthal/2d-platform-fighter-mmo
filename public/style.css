@@ -1690,7 +1690,7 @@ canvas.portrait {
   .rosterFoot {
     justify-content: center;
   }
-  .rosterFoot > span:first-child {
+  .rosterFoot > span:first-of-type {
     display: none;
   }
 }
@@ -2400,6 +2400,12 @@ canvas.portrait {
 }
 
 /* Eight playable fighters, with the same navigation on touch and keyboard. */
+.rosterFoot .compare {
+  color: var(--gold);
+  text-decoration: underline;
+  white-space: nowrap;
+  margin-right: 12rem;
+}
 .roster .tiles {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -2444,7 +2450,7 @@ canvas.portrait {
 }
 @media (max-aspect-ratio: 1/1) {
   .roster .tiles {
-    height: clamp(160px, 31dvh, 345px);
+    height: clamp(145px, 27dvh, 320px);
     gap: 5rem;
   }
   .roster .tile span {

@@ -42,8 +42,8 @@ export function castArt(battle, f, attack, art) {
         s.radius = 19
         break
       case 'blink':
-        s.x = (x + f.x) / 2
-        s.radius = Math.abs(f.x - x) / 2
+        s.radius = art.beam ? art.beam / 2 : Math.abs(f.x - x) / 2
+        s.x = art.beam ? x + face * s.radius : (x + f.x) / 2
         break
       case 'wave':
         s.face = i ? 1 : -1
@@ -63,7 +63,7 @@ export function castArt(battle, f, attack, art) {
         s.delay = 0.083 * i
         break
       case 'snake':
-        s.delay = i * 0.119
+        s.delay = i * (art.count === 5 ? 0.055 : 0.119)
         break
       case 'pulse':
         s.x = x
@@ -77,7 +77,7 @@ export function castArt(battle, f, attack, art) {
         break
       case 'well':
         s.x = x + face * (art.offset ?? 120)
-        s.radius = 158
+        s.radius = art.radius ?? 158
         break
       case 'trap':
         s.x = x + face * ((art.offset ?? 66) + i * (art.spacing ?? 0))
@@ -198,14 +198,17 @@ export function advanceArt(battle, f, s) {
   if (!moveArt(battle, f, s)) return false
   const strokes = shotGeometry(s)
   let burst = false
+  const pulling = pattern === 'well' && s.life > 0.11
+  // Reject distant fighters before building a body pose. Allow for the broadest boss and its lean.
+  let reach = pulling ? s.radius + 85 : 0
+  for (const [x, , end, , width] of strokes)
+    reach = Math.max(reach, Math.abs(x) + width + 154, Math.abs(end) + width + 154)
   for (const b of battle.fighters.values()) {
-    if (!battle.enemy(f, b) || b.inv || s.hit.has(b.id)) continue
-    const extra = b.boss ? 38 : 0
-    const dx = b.x - s.x,
-      dy = b.y - 47 - extra - s.y
-    const d = Math.hypot(dx, dy)
-    if (pattern === 'well' && s.life > 0.11) {
-      if (d < 205 + extra && !b.boss && !b.stun && !b.parry) {
+    const dx = b.x - s.x
+    if (Math.abs(dx) > reach || b.inv || s.hit.has(b.id) || !battle.enemy(f, b)) continue
+    if (pulling) {
+      const dy = b.y - 47 - s.y
+      if (dx * dx + dy * dy < (s.radius + 47) ** 2 && !b.boss && !b.stun && !b.parry) {
         b.vx = limit(b.vx - dx * 1.7, -572, 572)
         b.slow = Math.max(b.slow, 0.19)
       }

@@ -63,9 +63,156 @@ export function sideJoints(k, step) {
   const t = (step - marks[j - 1]) / (marks[j] - marks[j - 1])
   return cues[j - 1].map((v, i) => Math.round(v + (cues[j][i] - v) * t))
 }
-export function fighterSprite(k, pose, step = 0) {
-  const code = k + '/' + pose + '/' + step
-  if (sheets.has(code)) return sheets.get(code)
+
+// Cues are joint positions in the pixel rig. Active limbs reach toward the
+// very segment that made contact, including reversals and late swings.
+// prettier-ignore
+const castCues=[
+  [[-13,-13,-31,69,26,24,27,4,-21,4],[14,-10,56,44,23,36,29,4,-26,4]],
+  [[-8,-2,-6,100,-3,85,29,4,-19,4],[16,-17,47,27,30,31,37,4,-26,4]],
+  [[-4,-14,34,31,-16,40,21,4,-18,4],[14,-7,42,48,-27,34,26,4,-28,4]],
+  [[-10,1,23,87,-32,68,21,23,-12,4],[9,-6,60,65,21,36,35,7,-22,4]],
+  [[-7,-6,45,59,-13,59,31,4,-25,4],[5,0,56,62,-42,57,30,4,-23,4]],
+  [[-14,-19,-41,35,-38,53,33,4,-21,4],[12,-7,29,94,51,89,26,4,-39,4]],
+  [[0,-12,12,49,-11,49,16,4,-18,4],[-7,0,41,71,39,22,22,11,-10,16]],
+  [[22,-24,-19,24,29,29,21,4,-49,4],[30,-12,64,58,-35,38,42,12,-42,6]]
+]
+const clampJoint = (x, min, max) => Math.round(Math.max(min, Math.min(max, x)))
+const blendJoints = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+export function actionJoints(k, s) {
+  if (s.move === 'side') return sideJoints(k, s.sideStep)
+  const step = s.step,
+    t = s.t
+  const high = ['upAir', 'upPower', 'upTilt', 'rise'].includes(s.move)
+  const inAir = ['aerial', 'upAir', 'forwardAir', 'backAir', 'dive', 'rise'].includes(s.move)
+  const low = ['downPower', 'sweep', 'low'].includes(s.move)
+  const twist = s.move === 'backAir'
+  const casting = s.move === 'special' || s.move === 'follow'
+  const rest = inAir ? poses.air : poses.idle
+  const prepare = casting
+    ? castCues[k][0]
+    : s.move === 'low' && k === 4
+      ? castCues[1][0]
+      : low
+        ? poses.guard
+        : high
+          ? poses.low
+          : twist
+            ? poses.kick
+            : poses.wind
+  if (step < 4) return blendJoints(rest, prepare, step / 3)
+  const pulse = Math.sin(Math.PI * t),
+    turn = Math.cos(Math.PI * t)
+  let p
+  if (s.move === 'grab') {
+    const reach = [9, -9, 62, 48, 53, 41, 24, 4, -21, 4]
+    p =
+      t < 0.25
+        ? blendJoints(poses.guard, reach, 0.78 + t * 0.88)
+        : blendJoints(reach, poses.upper, Math.min(1, (t - 0.25) * 1.46))
+  } else if (casting) {
+    const [draw, release] = castCues[k]
+    if (s.move === 'follow')
+      p = blendJoints(
+        release,
+        [
+          poses.low,
+          poses.upper,
+          poses.plunge,
+          poses.air,
+          poses.reverse,
+          poses.strike,
+          poses.wind,
+          poses.kick,
+        ][k],
+        Math.min(1, t * 1.7),
+      )
+    else p = blendJoints(draw, release, Math.min(1, 0.7 + t * 1.8) - 0.14 * t)
+  } else if (s.move === 'low' && !s.strokes.length) {
+    const holds = [
+      poses.guard,
+      poses.upper,
+      poses.plunge,
+      poses.reverse,
+      poses.upper,
+      poses.low,
+      poses.low,
+      poses.kick,
+    ]
+    p = blendJoints(holds[k], castCues[k][1], pulse * 0.61)
+  } else {
+    const track = twist
+      ? poses.reverse
+      : low
+        ? poses.low
+        : high
+          ? poses.upper
+          : s.move === 'dive'
+            ? poses.plunge
+            : s.move === 'jab2'
+              ? poses.kick
+              : poses.strike
+    p = blendJoints(prepare, track, 0.63 + 0.37 * pulse)
+    const stroke = s.strokes.find(([x, y, u, v]) => Math.abs(x - u) + Math.abs(y - v) > 7)
+    const kick = (k === 7 || k === 3) && !['jab1', 'jab2', 'upTilt'].includes(s.move)
+    if (stroke) {
+      const [x, y, u, v] = stroke
+      const a = Math.atan2(v - y, u - x)
+      const X = Math.cos(a),
+        Y = -Math.sin(a)
+      const hand = k === 1 ? 34 : k === 5 ? 43 : 48
+      const sign = twist ? -1 : 1
+      p[0] = clampJoint(X * 12 + (s.move === 'dashAttack' ? 10 : 0) + (kick ? -14 : 0), -21, 23)
+      p[1] = Math.round((low ? -17 : -6) + 4 * pulse)
+      if (kick) {
+        p[2] = Math.round(-20 * X)
+        p[3] = 67
+        p[4] = -31
+        p[5] = Math.round(29 + 12 * turn)
+        p[6] = clampJoint(X * 65, -68, 68)
+        p[7] = clampJoint(37 + Y * 49, 5, 92)
+      } else {
+        p[2] = clampJoint(X * hand + p[0] + 5 * sign, -68, 71)
+        p[3] = clampJoint((low ? 32 : 55) + Y * hand, 7, 103)
+        if (k === 1 || k === 5 || k === 4) {
+          p[4] = Math.round(p[2] - X * 17)
+          p[5] = clampJoint(p[3] - Y * 17, 7, 99)
+        } else {
+          p[4] = Math.round(-X * 31)
+          p[5] = clampJoint(42 - Y * 25, 11, 85)
+        }
+        p[6] = Math.round(21 + pulse * (s.move === 'power' ? 20 : 9))
+      }
+    }
+    p[8] = Math.round(-17 - (s.move === 'dashAttack' ? 28 : 11) * pulse)
+    if (inAir) {
+      if (!kick) p[7] = Math.round((s.move === 'dive' ? 7 : 19) + 11 * turn)
+      p[9] = Math.round(14 - 8 * turn)
+      if (s.move === 'rise') {
+        p[8] = Math.round(-19 - 11 * turn)
+        if (k === 2) {
+          p[6] = Math.round(38 * turn)
+          p[8] = -p[6]
+          p[7] = p[9] = 19
+        }
+        if (k === 6) {
+          p[6] = 16
+          p[8] = -16
+          p[3] = p[5] = 23
+          p[2] = 40
+          p[4] = -40
+        }
+      }
+    }
+  }
+  if (step > 12) return blendJoints(p, rest, (step - 12) / 4)
+  return p
+}
+const sequences = new Map()
+export function fighterSprite(k, pose, step = 0, action = null) {
+  const bank = action ? sequences : sheets
+  const code = k + '/' + (action ? action.move : pose) + '/' + step
+  if (bank.has(code)) return bank.get(code)
   const image = document.createElement('canvas')
   image.width = 184
   image.height = 116
@@ -162,8 +309,11 @@ export function fighterSprite(k, pose, step = 0) {
   const runner = pose === 'run'
   const wave = Math.sin((step * Math.PI) / 4),
     lift = Math.cos((step * Math.PI) / 4)
-  let [x, y, fx, fy, bx, by, toe, ty, heel, hy] =
-    pose === 'side' ? sideJoints(k, step) : poses[pose] || poses.idle
+  let [x, y, fx, fy, bx, by, toe, ty, heel, hy] = action
+    ? actionJoints(k, action)
+    : pose === 'side'
+      ? sideJoints(k, step)
+      : poses[pose] || poses.idle
   if (runner) {
     toe = 29 * wave
     heel = -toe
@@ -236,7 +386,7 @@ export function fighterSprite(k, pose, step = 0) {
       plate(u, v, r + 1, r, front ? coat : midnight, ink, front ? trim : honey)
       box(u + 2, v - 4, 4, 6, front ? lit : shade)
     }
-    if (front && k === 1 && !(pose === 'side' && step >= 4 && step <= 12)) {
+    if (front && k === 1 && !action?.strokes.length && !(pose === 'side' && step >= 4 && step <= 12)) {
       const ready = pose === 'idle' || pose === 'guard' || runner
       c.save()
       c.translate(u, v)
@@ -253,16 +403,15 @@ export function fighterSprite(k, pose, step = 0) {
       )
       shaft(-16, 0, 12, 0, 3, honey, dark, gold)
       plate(9, 0, 4, 14, gold, honey, pearl)
-      const blade = ready ? 45 : 24
-      for (const s of [-1, 1]) {
-        poly('!#c6dffd', 12, s, blade, s * 2, blade + 7, s * 8, 16, s * 10)
-        poly('#5f739e', 14, s * 2, blade, s * 3, blade + 1, s * 6, 17, s * 7)
-        box(18, 4 * s - 1, 10, 2, gold)
-      }
+      const blade = ready ? 59 : 38
+      poly('!#c6dffd', 12, -9, blade - 8, -9, blade + 6, 0, blade - 8, 9, 12, 9)
+      poly('#64759b', 12, 0, blade + 5, 0, blade - 8, 7, 12, 7)
+      poly('#fff7dd', 13, -8, blade - 8, -8, blade + 4, -1, blade - 9, -5, 13, -5)
+      box(14, -1, 20, 2, gold)
       gem(10, 0, 5, '#e23f33', gold)
       c.restore()
     }
-    if (front && k === 4) {
+    if (front && k === 4 && !action?.strokes.length) {
       c.save()
       c.translate(u, v)
       c.rotate(pose === 'upper' ? 1.1 : -0.16)
@@ -543,6 +692,8 @@ export function fighterSprite(k, pose, step = 0) {
     box(-17, -2, 8, 3, ice)
   }
   c.restore()
-  sheets.set(code, image)
+  // A bounded bank prevents a long session with a rotating crowd from keeping every pose.
+  if (action && bank.size >= 280) bank.delete(bank.keys().next().value)
+  bank.set(code, image)
   return image
 }

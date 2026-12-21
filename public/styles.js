@@ -3,6 +3,7 @@ export function fly(f, style) {
   const { path, turn, vx } = style
   const age = Math.round(f.attack.age * 60)
   const speed = f.attack.face * vx
+  const dir = Number(!!(f.mask & keys.right)) - Number(!!(f.mask & keys.left))
   const phase = age / turn
   switch (path) {
     case 'uppercut':
@@ -11,7 +12,7 @@ export function fly(f, style) {
     case 'float':
       f.vx = speed * (age < turn ? 0.4 : 1.45)
       if (age === turn) f.vy = -225
-      if (age >= turn) f.vx += (Number(!!(f.mask & keys.right)) - Number(!!(f.mask & keys.left))) * 705
+      if (age >= turn) f.vx += dir * 705
       if (age > turn && age < turn + 8) f.vy = Math.min(-110, f.vy)
       break
     case 'glide':
@@ -21,18 +22,24 @@ export function fly(f, style) {
       break
     case 'spring':
       f.vx = age < turn ? speed : Math.abs(vx) * f.attack.face * 0.61
+      if (age >= turn) f.vx += dir * 413
       if (age === turn) f.vy = -838
       break
     case 'swing':
       f.vx = speed * Math.cos((phase * Math.PI) / 2)
+      if (age >= turn && f.mask & keys.down) {
+        f.vx *= 0.28
+        f.vy = 1050
+      }
       break
     case 'piston':
-      f.vx = speed * (age < turn ? 1 : 0.09)
+      f.vx = speed * (age < turn ? 1 : 0.09) + dir * 335
       if (age === turn - 3) f.vy = -60
       if (age === turn) f.vy = -1034
       break
     case 'vault':
       f.vx = speed * (age < turn ? 0.13 : 1)
+      if (dir === -f.attack.face && age >= turn) f.vx = dir * 360
       if (age === turn) f.vy *= 0.69
       break
     case 'zigzag':

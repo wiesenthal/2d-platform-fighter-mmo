@@ -1158,6 +1158,17 @@ export class Stage {
       }
       if (f.trail) this.burst(x, y - 44, color, 1, 85)
     }
+    if (state === 'guard') {
+      c.save()
+      c.beginPath()
+      c.ellipse(x, y - 54, 61, 74, 0, 0, TAU)
+      c.fillStyle = '#66cfee44'
+      c.fill()
+      c.strokeStyle = '#a6ecff'
+      c.lineWidth = 4
+      c.stroke()
+      c.restore()
+    }
     if (state === 'parry' || state === 'charge') {
       const col = state === 'charge' ? colorOf(kind) : '#77fff4',
         q = (f.charge || 0) / 100
@@ -1899,6 +1910,11 @@ function drawSignature(c, sample, color) {
         rect(c, -r * 0.57, -r * 0.61, 0.52 * r, 0.25 * r, shine)
         if (w > 15) rect(c, -r * 0.61, -r * 0.34, 0.2 * r, 0.19 * r, shine)
       }
+    } else if (weapon === 'fork' && i % 4 === 2) {
+      path(c, [-r, 0, 0, -r, len, -r, len + r * 1.87, 0, len, r, 0, r], '#dbe9ff')
+      path(c, [-r, 0, len + r * 1.87, 0, len, r, 0, r], '#7b84ab')
+      path(c, [0, -r, len, -r, len + r * 1.5, 0, len, -r * 0.68, 0, -r * 0.6], shine)
+      path(c, [0, -r * 0.18, len * 0.82, 0, 0, r * 0.18], brass)
     } else if (weapon === 'arrow' && i % 5 !== 0) {
       const feather = i % 5 === 2 || i % 5 === 4
       path(c, [-r, 0, len * 0.18, -r, len * 0.79, -r, len + r, 0, len * 0.35, r], feather ? color : shine)
@@ -2143,6 +2159,8 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   else if (f.warn > 0) c.filter = 'brightness(1.44) saturate(1.7)'
   let sprite = tex
   if (sample?.sideStep != null && k >= heroArt) sprite = fighterSprite(k - heroArt, 'side', sample.sideStep)
+  else if (sample?.step != null && k >= heroArt)
+    sprite = fighterSprite(k - heroArt, pose, sample.step, sample)
   else if (stride && k >= heroArt) sprite = fighterSprite(k - heroArt, 'run', Math.floor(cycle * 1.33) % 8)
   else if (stride && Math.sin(cycle) < -0.28) sprite = frames.step?.[k] || frames.wind?.[k] || tex
   if (sprite === tex || k >= heroArt) c.drawImage(sprite, dx, dy, dw, round(h))
@@ -2335,5 +2353,94 @@ export function movePreview(canvas, kind, move, settings, sequence, toggleRival)
     status.remove()
     box.classList.remove('demo')
     delete canvas.dataset.preview
+  }
+}
+
+// One clock for the eight previews. Match the scale across each row of
+// fighters and pan only when the lead fighter would leave the card.
+export function comparisonPlayer(ctx, clip, move, kind) {
+  const stage = Object.create(Stage.prototype)
+  Object.assign(stage, { fighters: new Map(), options: {}, stamp: 0, effects: [] })
+  const color = roster[kind].color
+  const scale =
+    {
+      rise: 0.62,
+      held: 0.76,
+      side: 0.82,
+      follow: 0.64,
+      power: 0.75,
+      upPower: 0.65,
+      upAir: 0.73,
+      upTilt: 0.8,
+      dive: 0.78,
+      low: 0.86,
+      downPower: 0.84,
+    }[move] ?? 0.93
+  const initial = clip[0][0][4]
+  const start =
+    move === 'side'
+      ? [109, 104, 269, 126, 77, 117, 89, 85][kind]
+      : move === 'backAir'
+        ? 278
+        : move === 'held'
+          ? 99
+          : move === 'rise'
+            ? 183
+            : move === 'low' && kind === 7
+              ? 230
+              : move === 'follow'
+                ? 72
+                : move === 'power'
+                  ? 115
+                  : 151
+  ctx.imageSmoothingEnabled = false
+  return (index, debug) => {
+    const i = Math.min(index, clip.length - 1)
+    const [hero, shots, target] = clip[i],
+      time = 1000 + (i * 1000) / 60
+    const f = stage.receive({ frames: [hero, target], shots, events: [] }, 1)
+    const rival = stage.fighters.get(2)
+    const left = start + Math.min(0, 325 - start - f.x * scale) + Math.max(0, 85 - start - f.x * scale)
+    const ground =
+      (move === 'dive'
+        ? 148
+        : move === 'downPower'
+          ? 196
+          : move === 'power'
+            ? 208
+            : move === 'low' || move === 'forwardAir'
+              ? 216
+              : 234) + Math.max(0, (initial - f.y) * scale - 105)
+    ctx.clearRect(0, 0, 460, 265)
+    ctx.save()
+    ctx.translate(Math.round(left), Math.round(ground))
+    ctx.scale(scale, scale)
+    ctx.translate(0, -initial)
+    rect(ctx, -2200, initial + 4, 4400, 2, '#efc89788')
+    for (let x = -14; x < 36; x++) rect(ctx, x * 72, initial + 6, 2, 6, '#e3ae9580')
+    rect(ctx, -8, initial + 3, 16, 5, color)
+    for (let n = Math.max(0, i - 15); n < i; n += 2) {
+      const [a, q] = clip[n]
+      rect(ctx, a[3], a[4] - 46, 5, 5, color + '98')
+      if (q[0] && kind === 0 && move === 'side') rect(ctx, q[0][2], q[0][3], 4, 4, color)
+    }
+    for (const actor of [rival, f]) {
+      ctx.save()
+      actor.drawX = actor.x
+      actor.drawY = actor.y
+      actor.since = 1000
+      ctx.translate(actor.x, actor.y)
+      if (actor === rival) ctx.globalAlpha = 0.65
+      ctx.fillStyle = '#150d20b3'
+      ctx.beginPath()
+      ctx.ellipse(0, 4, 41, 6, 0, 0, TAU)
+      ctx.fill()
+      spriteAction(ctx, actor, time, debug)
+      ctx.restore()
+    }
+    stage.options.hitboxes = debug
+    for (const shot of shots) stage.shot(ctx, shot, time)
+    ctx.restore()
+    return target[7]
   }
 }

@@ -138,7 +138,7 @@ test('tap twice during startup, hold, expired follow and directional B are disti
     const { b, step } = solo(0)
     step(keys.special, 25)
     step(0, key ? 1 : 73)
-    step(key | keys.special, 10)
+    step(key | keys.special, 16)
     assert.deepEqual(
       b.events.filter((e) => e[0] === 'swing').map((e) => e[2]),
       ['special', expected],
@@ -149,7 +149,8 @@ test('tap twice during startup, hold, expired follow and directional B are disti
 test('a relay reversal respects facing and prediction from a mid-sprint snapshot', () => {
   for (const face of [-1, 1]) {
     const { b, f, step } = solo(7, face)
-    step(keys.special, 12)
+    step(keys.special)
+    step(0, 11)
     assert(f.vx * face > 1000)
     step(0, 2)
     const sim = new Prediction(b.map)
@@ -174,7 +175,8 @@ test('a second neutral input consumes live shots and transforms their pattern', 
     [6, 'seek', 'pulse', 2],
   ]) {
     const { b, step } = solo(kind)
-    step(keys.special, 14)
+    step(keys.special)
+    step(0, 13)
     step(0)
     const start = [...b.shots]
     assert(start.length && start.every((s) => s.neutral && s.art.pattern === first))

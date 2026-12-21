@@ -2,8 +2,10 @@ import { Battle, newProfile } from './battle.mjs'
 import { roster, keys } from './public/world.js'
 import { smashes, aerials } from './public/commands.js'
 
-const moves = new Set([
+export const moves = new Set([
+  'grab',
   'special',
+  'held',
   'follow',
   'side',
   'low',
@@ -45,6 +47,8 @@ export function preview(kind, move, rival = false) {
     }
     const position =
       {
+        grab: 78,
+        power: [173, 221, 143, 171, 227, 177, 161, 171][kind],
         backAir: -85,
         upAir: 24,
         dive: 17,
@@ -55,6 +59,7 @@ export function preview(kind, move, rival = false) {
             roster[kind].kit.side.pattern
           ] ?? 132,
         low: 100,
+        held: [242, 238, 168, 195, 365, 148, 361, 211][kind],
         special: 157,
         attack: 91,
       }[move] ?? 85
@@ -67,29 +72,39 @@ export function preview(kind, move, rival = false) {
     }
   }
   const drawing = move === 'side' && roster[kind].kit.side.hold
-  if (drawing) f.mask = keys.special
+  if (drawing || move === 'held') f.mask = keys.special
   if (smashes.has(move)) f.mask = keys.power
   if (move === 'attack') f.mask = keys.attack
-  match.start(f, move === 'follow' ? 'special' : move)
+  match.start(f, move === 'follow' || move === 'held' ? 'special' : move)
   const sequence = []
   const length =
-    move === 'side'
-      ? 64
-      : move === 'follow'
-        ? 60
-        : move === 'attack'
-          ? 80
-          : smashes.has(move)
-            ? 46
-            : move === 'low'
-              ? 67
-              : move === 'special'
-                ? 55
-                : move === 'rise'
-                  ? 40
-                  : 32
+    move === 'grab'
+      ? 56
+      : move === 'held'
+        ? 92
+        : move === 'rise'
+          ? 64
+          : move === 'side'
+            ? 64
+            : move === 'follow'
+              ? 60
+              : move === 'attack'
+                ? 80
+                : smashes.has(move)
+                  ? 46
+                  : move === 'low'
+                    ? 67
+                    : move === 'special'
+                      ? 55
+                      : move === 'rise'
+                        ? 40
+                        : 32
   for (let i = 0; i < length; i++) {
+    if (move === 'grab' && i === 11)
+      f.mask = [keys.down, keys.up, keys.left, keys.up, keys.right, keys.left, keys.down, keys.up][kind]
     if (drawing && i === 21) f.mask = 0
+    if (move === 'rise' && roster[kind].style.path === 'float') f.mask = keys.rise
+    if (move === 'held' && i === Math.ceil(roster[kind].kit.special.hold * 60) + 1) f.mask = 0
     if ((i === 17 && smashes.has(move)) || (move === 'attack' && f.combo === 3)) f.mask = 0
     if (move === 'follow') {
       if (i === 19) match.input(f, keys.special)

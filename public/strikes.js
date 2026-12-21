@@ -15,7 +15,7 @@ export const forms = {
     ['wind', 'strike', 'low', 'guard'],
   ),
   maul: form(
-    ['Reef toss', 'Swing up slowly to throw a rival overhead.'],
+    ['Tide flip', 'Swing up slowly to throw a rival overhead.'],
     ['Pile driver', 'Hammer airborne rivals straight down.'],
     ['Crater drop', 'Drop shell-first onto the target.'],
     125,

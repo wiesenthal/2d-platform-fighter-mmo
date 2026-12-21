@@ -20,6 +20,7 @@ export const cooldown = (kind, name) =>
 export function command(mask, airborne, face, flick = false, running = false) {
   const x = horizontal(mask),
     y = vertical(mask)
+  if (!airborne && mask & k.dash && mask & k.attack) return 'grab'
   if (mask & k.dash) return y > 0 ? 'parry' : 'dash'
   if (mask & k.rise) return 'rise'
   if (mask & k.special) return specialFor(mask)
@@ -41,7 +42,8 @@ export function gamepadMask(pad) {
     (button(1) ? k.special : 0) |
     (button(3) ? k.rise : 0) |
     (button(4) || button(5) ? k.dash : 0) |
-    (button(7) ? k.power : 0)
+    (button(7) ? k.power : 0) |
+    (button(6) ? k.dash | k.attack : 0)
   if (Math.max(Math.abs(rx), Math.abs(ry)) > 0.67) {
     const direction = Math.abs(ry) > Math.abs(rx) ? (ry < 0 ? k.up : k.down) : rx < 0 ? k.left : k.right
     return mask | direction | k.power

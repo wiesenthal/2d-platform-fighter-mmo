@@ -7,6 +7,7 @@ import { strikingPose } from './strikes.js'
 // the body pose and the live attack strokes in world units, relative to feet.
 // Each row is anticipation, contact, follow-through, recovery.
 const tracks = {
+  grab: ['guard', 'strike', 'upper', 'guard'],
   jab1: ['guard', 'strike', 'kick', 'guard'],
   jab2: ['wind', 'kick', 'strike', 'run'],
   jab3: ['low', 'strike', 'upper', 'wind'],
@@ -68,7 +69,7 @@ export function poseInfo(f, pose, dx = 0, dy = 0) {
 
 // All angles, reach and contact widths are sampled here for both simulation
 // and drawing. A stroke is a round-ended segment (ax,ay,bx,by,radius).
-export function actionFrame(f, a = f.attack) {
+export function actionFrame(f, a = f.attack, poseOnly = false) {
   if (!a) return null
   const move = attackName(a.move, a.combo ?? f.combo)
   const d = roster[f.kind].discipline
@@ -217,6 +218,16 @@ export function actionFrame(f, a = f.attack) {
   }
   const sample = poseInfo(f, pose, dx, dy)
   Object.assign(sample, { live, t, move, part })
+  sample.step = wind
+    ? a.charging
+      ? 3
+      : Math.round((3 * age) / Math.max(first, 1))
+    : part === 3
+      ? Math.round(12 + recoil * 4)
+      : Math.round(4 + 8 * t)
+  if (artIndex(f) >= heroArt) {
+    sample.h = h * (move === 'sweep' ? 0.86 : move === 'low' && style === 'skid' ? 0.78 : 1)
+  }
   if (move === 'side') {
     sample.sideStep = wind
       ? a.charging
@@ -229,7 +240,12 @@ export function actionFrame(f, a = f.attack) {
     if (live && style === 'throw') sample.sideStep = 4 + Math.round(8 * clamp((age - first) / art.liftFrames))
     if (artIndex(f) >= heroArt) sample.h = h
   }
-  if (!live) return sample
+  if (!live || poseOnly) return sample
+  if (move === 'grab') {
+    sample.live = t <= 0.24
+    if (sample.live) sample.strokes.push([17, -h * 0.49, Math.min(116, spec.reach * 0.7), -h * 0.43, 17])
+    return sample
+  }
   const size = f.boss ? 1.43 : 1
   const reach = spec.reach * size,
     scale = Math.min(1.25, h / 108)
@@ -252,6 +268,7 @@ export function actionFrame(f, a = f.attack) {
   }
   const y = -h * 0.48
   const { form } = spec.style
+  if (move === 'rise' && spec.style.path === 'piston') sample.beat = t < 0.51 ? 1 : 2
   if (traceWeapon(sample, spec, y, reach, charge, size)) return sample
   switch (move) {
     case 'rise': {
@@ -281,8 +298,11 @@ export function actionFrame(f, a = f.attack) {
           arc(4, y + 9, reach * 1.17, 0.28, -3.24, w, 0.45)
           break
         case 'piston':
-          if (early) stroke(8, y, span, y - 13, w)
-          else stroke(15, y, 19, y - 1.49 * span, w * 1.39)
+          for (const side of [-1, 1]) {
+            const phase = 5 * Math.PI * t
+            stroke(0, y, side * span * Math.cos(phase), y + side * 47 * Math.sin(phase), w * 1.38)
+          }
+          stroke(0, y, -2, y - 1.2 * span, w * 0.84)
           break
         case 'vault':
           stroke(18, -9, early ? 29 : span * 1.26, y - (early ? span * 1.4 : 17), w * 0.93)
@@ -301,13 +321,13 @@ export function actionFrame(f, a = f.attack) {
 }
 export function neutralPose(f) {
   if (f.stun || f.state === 'hurt') return 'reel'
-  if (f.parry || f.state === 'parry') return 'guard'
+  if (f.parry || f.state === 'parry' || f.guardTime || f.state === 'guard') return 'guard'
   if (f.state === 'ready' || (f.ground >= 0 && f.mask & 4)) return 'wind'
   if (f.dash || f.state === 'dash') return 'run'
   if (f.ground < 0 || f.state === 'air') return 'air'
   return Math.abs(f.vx) > 68 ? 'run' : 'idle'
 }
-export function body(f, sample = actionFrame(f)) {
+export function body(f, sample = actionFrame(f, f.attack, true)) {
   const { h, dx, dy, pose } = sample || poseInfo(f, neutralPose(f))
   const k = artIndex(f)
   const x = dx + (pose === 'reel' ? -h * 0.09 : pose === 'run' ? h * 0.08 : 0)
@@ -367,7 +387,7 @@ export function shotTrace(type, radius, life, delay, kind, vx = 0, vy = 0) {
     case 'mine':
       return disk(82)
     case 'well':
-      return life > 110 ? [] : disk(158)
+      return life > 110 ? [] : disk(radius || 158)
     case 'vortex':
       return life > 100 ? [] : disk(157)
     case 'pulse':
