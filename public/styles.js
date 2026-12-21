@@ -1,3 +1,4 @@
+import { disciplines, airEntry } from './disciplines.js'
 // Movement and the renderer sample the same recovery at 60 Hz. Speed is
 // measured in world units/second. The turn frame is relative to takeoff.
 const kit = (form, path, vx, vy, turn, name, hint) => ({ form, path, vx, vy, turn, name, hint })
@@ -177,7 +178,8 @@ const styles = {
 }
 export function withStyle(spec) {
   const style = styles[spec.name]
-  return { ...spec, style, rise: [style.name, style.hint] }
+  const discipline = disciplines[spec.name]
+  return { ...spec, style, discipline, air: airEntry(discipline), rise: [style.name, style.hint] }
 }
 
 export function fly(f, style) {

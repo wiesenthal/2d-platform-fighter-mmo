@@ -4,6 +4,7 @@ import { smashes, aerials } from './public/commands.js'
 
 const moves = new Set([
   'special',
+  'follow',
   'side',
   'low',
   'rise',
@@ -17,9 +18,9 @@ const moves = new Set([
 ])
 const cache = new Map()
 // Record the same simulation without joining the shared road.
-export function preview(kind, move) {
+export function preview(kind, move, rival = false) {
   if (!Number.isInteger(kind) || !roster[kind] || !moves.has(move)) return
-  const key = kind + '.' + move
+  const key = kind + '.' + move + (rival ? '.spar' : '')
   if (cache.has(key)) return cache.get(key)
   const match = new Battle(298174)
   match.populate = () => {}
@@ -31,27 +32,56 @@ export function preview(kind, move) {
     f.y -= move === 'dive' ? 545 : 220
     f.vy = -103
   }
+  if (rival) {
+    const followRange = { thunder: 102, hex: 101, palm: 145, stone: 166, fang: 157, drum: 183 }
+    const position =
+      {
+        backAir: -85,
+        upAir: 24,
+        dive: 17,
+        rise: 42,
+        follow: followRange[roster[kind].discipline.weapon] ?? 268,
+        side: 132,
+        low: 100,
+        special: 157,
+        attack: 91,
+      }[move] ?? 85
+    const target = match.add(2, { ...newProfile('Rival'), fighter: 0, position }, () => {})
+    target.face = position < 0 ? 1 : -1
+    if (aerials.has(move)) {
+      target.ground = -1
+      target.y = f.y + (move === 'dive' ? 202 : move === 'upAir' ? -99 : 0)
+      target.vy = f.vy
+    }
+  }
   if (smashes.has(move)) f.mask = keys.power
   if (move === 'attack') f.mask = keys.attack
-  match.start(f, move)
+  match.start(f, move === 'follow' ? 'special' : move)
+  if (move === 'follow' && roster[kind].discipline.weapon === 'fox') match.input(f, keys.right)
   const sequence = []
   const length =
-    move === 'attack'
-      ? 80
-      : smashes.has(move)
-        ? 46
-        : move === 'low'
-          ? 67
-          : move === 'special'
-            ? 55
-            : move === 'rise'
-              ? 40
-              : 32
+    move === 'follow'
+      ? 60
+      : move === 'attack'
+        ? 80
+        : smashes.has(move)
+          ? 46
+          : move === 'low'
+            ? 67
+            : move === 'special'
+              ? 55
+              : move === 'rise'
+                ? 40
+                : 32
   for (let i = 0; i < length; i++) {
     if ((i === 17 && smashes.has(move)) || (move === 'attack' && f.combo === 3)) f.mask = 0
+    if (move === 'follow') {
+      if (i === 19) match.input(f, keys.special)
+      if (i === 20) match.input(f, 0)
+    }
     match.tick()
     const { frames, shots } = match.snapshot()
-    sequence.push([frames[0], shots])
+    sequence.push(rival ? [frames[0], shots, frames[1]] : [frames[0], shots])
     if (move === 'attack' && f.combo === 3 && !f.attack && !f.lock) break
   }
   if (cache.size >= 64) cache.delete(cache.keys().next().value)

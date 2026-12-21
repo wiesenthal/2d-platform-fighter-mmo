@@ -1,3 +1,4 @@
+import { outcome, groundPatterns } from './disciplines.js'
 import { openMap } from './map.js'
 import { inviteLink, inviteMessage } from './invite.js'
 import { forms } from './strikes.js'
@@ -94,6 +95,8 @@ export function mount(prior, updateBuild) {
     selected = 0,
     moveTab = prior?.moveTab || 'Specials',
     moveDemo = null,
+    demoRequest = null,
+    sparring = true,
     rankings = null
   let previousMask = prior?.previousMask ?? 0
   const icon = (i) => '<i class="icon i' + i + '" aria-hidden="true"></i>'
@@ -225,6 +228,8 @@ export function mount(prior, updateBuild) {
     $('btn-special').title =
       'B / K · ' +
       f.move +
+      '   |   B B · ' +
+      f.discipline.follow +
       '   |   ← → B · ' +
       f.side[0] +
       '   |   ↑ B · ' +
@@ -384,9 +389,11 @@ export function mount(prior, updateBuild) {
       $('damage').style.color = me.damage >= 90 ? '#ff6d57' : me.damage >= 50 ? '#ffbd58' : ''
     }
     const stance = specialFor(previousMask)
+    const repeat = stance === 'special' && me.followTime > 0
+    $('btn-special').classList.toggle('repeat', repeat)
     ;[
       [me.dashCd, dashTime],
-      [me[stance + 'Cd'] || 0, cooldown(roster[me.kind], stance)],
+      [repeat ? 0 : me[stance + 'Cd'] || 0, cooldown(roster[me.kind], stance)],
       [me.riseCd, riseTime],
     ].forEach(([time, total], i) => {
       if (!time && !cd[i].textContent) return
@@ -397,7 +404,9 @@ export function mount(prior, updateBuild) {
     const fill = me.state === 'charge' ? me.charge : 0
     $('btn-power').style.setProperty('--charge', fill + '%')
     const caption = $('btn-special').querySelector('.caption')
-    const label = { rise: 'Up B', low: 'Down B', side: 'Side B', special: 'Special' }[stance]
+    const label = repeat
+      ? 'B again'
+      : { rise: 'Up B', low: 'Down B', side: 'Side B', special: 'Special' }[stance]
     const attack = $('btn-attack').querySelector('.caption')
     const dir = +!!(previousMask & keys.right) - +!!(previousMask & keys.left)
     const air = me.ground < 0
@@ -624,6 +633,7 @@ export function mount(prior, updateBuild) {
           if (
             modal === 'fighters' &&
             selected === m.kind &&
+            !!m.sequence[0]?.[2] === sparring &&
             $('fighterInfo')?.querySelector('.watching')?.dataset.move === m.move
           ) {
             moveDemo?.()
@@ -633,6 +643,10 @@ export function mount(prior, updateBuild) {
               m.move,
               settings,
               m.sequence,
+              () => {
+                sparring = !sparring
+                $('fighterInfo')?.querySelector('.watching')?.click()
+              },
             )
           }
           break
@@ -856,19 +870,21 @@ export function mount(prior, updateBuild) {
     .forEach((btn) => (btn.onclick = () => openPanel(btn.dataset.panel)))
   function moveRows(f) {
     const form = forms[f.style.form]
+    const d = f.discipline
     return {
       Specials: [
         ['B', f.move, f.detail, 'special'],
+        ['B B', d.follow, d.help, 'follow'],
         ['← → B', ...f.side, 'side'],
         ['↑ B', ...f.rise, 'rise'],
         ['↓ B', ...f.low, 'low'],
       ],
       Ground: [
-        ['J', 'Jab combo', 'Hold J to chain three strikes.', 'attack'],
+        ['J', d.combo, 'Hold for three hits. ' + outcome[d.finish], 'attack'],
         ['← → J', ...form.tilt, 'tilt'],
         ['↑ J', 'Up tilt', 'Scoop an enemy above you.', 'upTilt'],
         ['↓ J', 'Down tilt', 'Sweep low and pop up a rival.', 'sweep'],
-        ['Tap ×2 J', 'Dash attack', 'Double-tap a side, then strike.', 'dashAttack'],
+        ['→ → J', d.dash.name, d.dash.hint, 'dashAttack'],
       ],
       Air: [
         ['J', ...f.air, 'aerial'],
@@ -879,8 +895,8 @@ export function mount(prior, updateBuild) {
       ],
       Smash: [
         ['← → I', ...f.heavy, 'power'],
-        ['↑ I', 'Up smash', 'Launch a rival straight upward.', 'upPower'],
-        ['↓ I', 'Down smash', 'Strike in front, then behind.', 'downPower'],
+        ['↑ I', d.up, 'Launch a rival straight upward.', 'upPower'],
+        ['↓ I', d.low, groundPatterns[d.ground], 'downPower'],
       ],
     }
   }
@@ -889,7 +905,7 @@ export function mount(prior, updateBuild) {
       .flat()
       .find((row) => row[3] === move)
     if (!row) return ''
-    const name = move === 'attack' ? 'Jab ' + combo : row[1]
+    const name = move === 'attack' ? row[1] + ' ' + combo : row[1]
     return row[0].replace('← →', face < 0 ? '←' : '→') + '   ·   ' + name
   }
   function chooseFighter(i, keyboard = false) {
@@ -908,13 +924,15 @@ export function mount(prior, updateBuild) {
     if (keyboard) card.focus({ preventScroll: true })
     card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     const info = $('fighterInfo')
+    const comparing = info.querySelector('.watching')?.dataset.move
+    clearTimeout(demoRequest)
     info.style.setProperty('--accent', f.color)
     const stat = (label, value) =>
       '<span>' + label + '<i style="--rating:' + Math.round(100 * value) + '%"></i></span>'
     const tabs = moveRows(f)
     const moves = tabs[moveTab]
     const tip = {
-      Specials: 'Aim with WASD or arrows. B and K both cast. Up + B recovers.',
+      Specials: 'Press B again within 1.2s. Switch portraits to compare moves.',
       Ground: 'Aim first, then press J. A quick flick with J triggers a smash.',
       Air: 'Jump with Space. Drift backward to attack behind you.',
       Smash: 'Flick a direction + J together or use I. Hold to charge, release to fire.',
@@ -953,11 +971,15 @@ export function mount(prior, updateBuild) {
       b.onclick = () => {
         moveDemo?.()
         info.querySelectorAll('[data-move]').forEach((r) => r.classList.toggle('watching', r === b))
-        send({ t: 'preview', kind: i, move: b.dataset.move })
+        clearTimeout(demoRequest)
+        demoRequest = setTimeout(() => {
+          if (b.isConnected) send({ t: 'preview', kind: i, move: b.dataset.move, rival: sparring })
+        }, 65)
       }
     }
     $('equip').textContent = i === profile.fighter ? 'Play as ' + f.name : 'Equip ' + f.name
     paintFaces(info)
+    if (comparing) info.querySelector('[data-move="' + comparing + '"]')?.click()
   }
   function renderPanel() {
     const p = profile
@@ -1476,7 +1498,7 @@ export function mount(prior, updateBuild) {
           )
           .join('') +
         '</div>' +
-        '<p class="small">F opens your full move list. Try any move by clicking its name. Aim with WASD or the arrows. B and K both cast specials. Hold a direction, then J to tilt. Flick a direction and J together to charge a smash. On a gamepad use the left stick to aim, A to jump, X to attack, B for specials, Y to recover, a bumper to dodge, and the right stick or trigger to smash.</p>' +
+        '<p class="small">F opens your full move list. Try any move by clicking its name. Aim with WASD or the arrows. Press B twice without aiming for a unique follow-up. K also works. Hold a direction, then J to tilt. Flick a direction and J together to charge a smash. On a gamepad use the left stick to aim, A to jump, X to attack, B for specials, Y to recover, a bumper to dodge, and the right stick or trigger to smash.</p>' +
         [
           ['sound', 'Sound effects'],
           ['music', 'Music'],

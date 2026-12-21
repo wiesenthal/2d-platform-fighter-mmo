@@ -22,6 +22,7 @@ export function castArt(battle, f, attack, art) {
       owner: f.id,
       kind: f.kind,
       type: 'art',
+      neutral: attack.move === 'special',
       art,
       face,
       x: x + face * 37,
@@ -124,8 +125,10 @@ function moveArt(battle, f, s) {
       s.radius = 46
       return true
     case 'pulse':
-      s.x = f.x
-      s.y = f.y - 46
+      if (!s.art.fixed) {
+        s.x = f.x
+        s.y = f.y - 46
+      }
       s.radius = (s.art.radius ?? (s.count === 1 ? 175 : s.i ? 212 : 126)) * Math.min(1, 0.21 + age / life)
       return true
     case 'orbit': {
@@ -209,6 +212,7 @@ export function advanceArt(battle, f, s) {
     if (b.parry) {
       battle.parry(f, b, pattern === 'rush')
       if (!reflectable.has(pattern)) return false
+      s.neutral = false
       s.owner = b.id
       s.kind = b.kind
       s.face *= -1
@@ -247,6 +251,16 @@ export function impact(effect, f, b, face, force, damage) {
   }
   if (b.boss) return
   switch (effect) {
+    case 'cross':
+      b.vx = -face * (730 + force * 0.55)
+      b.vy = -398
+      b.stun = 0.36
+      break
+    case 'shock':
+      b.vx = face * 49
+      b.vy = -125
+      b.stun = 0.46
+      break
     case 'hold':
       b.vx = face * 64
       b.vy = -170
@@ -274,7 +288,7 @@ export function impact(effect, f, b, face, force, damage) {
       b.vx = limit((f.x + face * 68 - b.x) / 0.28, -1840, 1840)
       b.vy = -212
       b.stun = 0.325
-      f.lock = Math.min(0.108, f.lock)
+      if (f.attack?.move !== 'attack' || f.combo !== 3) f.lock = Math.min(0.108, f.lock)
       break
     case 'chase':
       f.vx = face * 1430

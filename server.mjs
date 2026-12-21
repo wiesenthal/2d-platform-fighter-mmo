@@ -41,6 +41,8 @@ async function deploy(files) {
       f === 'public/motion.js' ||
       f === 'public/styles.js' ||
       f === 'public/strikes.js' ||
+      f === 'public/disciplines.js' ||
+      f === 'public/weapons.js' ||
       f === 'public/movement.js',
   )
   if (client) {

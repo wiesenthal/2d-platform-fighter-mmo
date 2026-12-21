@@ -834,6 +834,7 @@ export class Stage {
       lowCd = 0,
       animation,
       ground,
+      followTime = 0,
     ] of packet.frames) {
       const prev = this.fighters.get(key)
       const moved = prev && prev.state !== 'dead' && Math.hypot(x - prev.x, y - prev.y) < 280
@@ -864,6 +865,7 @@ export class Stage {
         sideCd,
         lowCd,
         ground,
+        followTime,
         attack: animation
           ? {
               move: animation[0],
@@ -1779,6 +1781,205 @@ function drawWeapon(c, sample, color) {
   }
 }
 
+const sparks = new Set([
+  'fox',
+  'quill',
+  'katana',
+  'reaper',
+  'rapier',
+  'thunder',
+  'kite',
+  'ice',
+  'fang',
+  'shark',
+  'paw',
+  'thruster',
+  'mane',
+])
+const metal = new Set([
+  'hammer',
+  'anchor',
+  'piston',
+  'bell',
+  'stone',
+  'staff',
+  'tusk',
+  'horn',
+  'coal',
+  'flag',
+  'arrow',
+])
+function drawSignature(c, sample, color) {
+  const { weapon, strokes, t } = sample
+  const ink = '#221329',
+    shine = '#fffadd',
+    brass = '#ffbf54'
+  const solid = metal.has(weapon)
+  const edge = sparks.has(weapon)
+  // Ink the union before filling it. Crossed blades and open fans keep a
+  // single silhouette. The faint outer band marks the exact contact radius.
+  if (solid || weapon === 'coin' || weapon === 'bloom' || weapon === 'gum') {
+    for (const mark of strokes) capsule(c, mark, ink, 0.97)
+  }
+  let tip = strokes[0],
+    longest = 0
+  for (let i = 0; i < strokes.length; i++) {
+    const seg = strokes[i]
+    const [x, y, u, v, w] = seg
+    const d = u * u + v * v
+    if (d > longest) {
+      tip = seg
+      longest = d
+    }
+    const len = Math.hypot(u - x, v - y)
+    c.save()
+    c.translate(x, y)
+    c.rotate(Math.atan2(v - y, u - x))
+    const r = w * 0.79
+    const band = (size, tint) => capsule(c, [0, 0, len, 0, r * size], tint)
+    if (!len) {
+      band(1, weapon === 'bloom' ? brass : color)
+      if (weapon === 'coin' || weapon === 'sun' || weapon === 'anchor') {
+        band(0.8, weapon === 'anchor' ? ink : '#a13d26')
+        band(0.63, weapon === 'anchor' ? ink : color)
+        if (weapon === 'coin') {
+          rect(c, -r * 0.42, -r * 0.3, r * 0.84, r * 0.6, '#9d3728')
+          rect(c, -r * 0.28, -r * 0.24, r * 0.58, r * 0.4, shine)
+        }
+      }
+      if (weapon === 'stone') {
+        path(c, [-r * 0.89, 0, -r * 0.36, -r * 0.91, r * 0.41, -r * 0.78, 0, 0], shine)
+      } else {
+        rect(c, -r * 0.57, -r * 0.61, 0.52 * r, 0.25 * r, shine)
+        if (w > 15) rect(c, -r * 0.61, -r * 0.34, 0.2 * r, 0.19 * r, shine)
+      }
+    } else if (weapon === 'flag' && i % 4 === 1) {
+      path(c, [-5, 0, len * 0.24, -w, len + w, 0, len * 0.24, w], ink)
+      path(c, [0, 0, len * 0.27, -r, len + r, 0, len * 0.27, r], shine)
+      path(c, [0, 0, len + r, 0, len * 0.27, r], color)
+      rect(c, 0, -r * 0.57, 5, r * 1.14, brass)
+    } else if (weapon === 'flag' && i % 4 >= 2) {
+      path(c, [0, -r, len * 0.61, -r, len + r, 0, len * 0.71, r, 0, r], '#e53450')
+      path(c, [0, -r, len * 0.52, -r, len, 0, len * 0.4, -r * 0.4, 0, -r * 0.43], '#ffb453')
+    } else if (weapon === 'arrow' && i % 5 !== 0) {
+      const feather = i % 5 === 2 || i % 5 === 4
+      path(c, [-r, 0, len * 0.18, -r, len * 0.79, -r, len + r, 0, len * 0.35, r], feather ? color : shine)
+      path(c, [0, 0, len, 0, len * 0.4, r], feather ? '#5386ce' : color)
+    } else if (edge) {
+      const a = weapon === 'thunder' ? 0 : 0.27
+      path(
+        c,
+        [
+          -r * 0.5,
+          0,
+          len * a,
+          -r,
+          len * 0.81,
+          -r * 0.75,
+          len + r * 1.12,
+          0,
+          len * 0.47,
+          r * 0.9,
+          0,
+          r * 0.46,
+        ],
+        color,
+      )
+      path(c, [0, -r * 0.21, len * 0.49, -r * 0.7, len + r * 0.85, 0, len * 0.33, r * 0.28], shine)
+      if (weapon === 'fox' || weapon === 'thruster' || weapon === 'mane') {
+        path(
+          c,
+          [
+            len * 0.16,
+            r * 0.15,
+            len * 0.37,
+            r * 0.95,
+            len * 0.52,
+            r * 0.21,
+            len * 0.63,
+            r * 0.7,
+            len,
+            r * 0.02,
+          ],
+          brass,
+        )
+      }
+    } else if (solid) {
+      const thick = r > 10
+      const wood = (weapon === 'staff' || weapon === 'hammer' || weapon === 'flag') && !thick
+      path(
+        c,
+        [
+          -r * 0.8,
+          0,
+          -r * 0.34,
+          -r,
+          len + r * 0.31,
+          -r,
+          len + r * 0.87,
+          -r * 0.29,
+          len + r * 0.74,
+          r * 0.71,
+          len,
+          r,
+          -r * 0.53,
+          r * 0.83,
+        ],
+        wood ? '#b85926' : color,
+      )
+      path(
+        c,
+        [
+          -r * 0.5,
+          -r * 0.18,
+          -r * 0.28,
+          -r * 0.8,
+          len + r * 0.36,
+          -r * 0.8,
+          len + r * 0.6,
+          -r * 0.52,
+          len * 0.27,
+          -r * 0.25,
+        ],
+        wood ? brass : shine,
+      )
+      path(
+        c,
+        [-r * 0.46, r * 0.34, len + r * 0.61, 0, len + r * 0.42, r * 0.63, len, r, -r * 0.48, r * 0.64],
+        '#30133675',
+      )
+      if (thick) {
+        rect(c, 2, -r - 1, 3, r * 2, ink)
+        rect(c, len - 6, -r - 1, 4, 2 * r, brass)
+        rect(c, len * 0.5 - 2, -2, 5, 5, shine)
+      } else if (wood) {
+        for (let j = 7; j < len - 4; j += 21) rect(c, j, -r, 4, r * 2, brass)
+      }
+    } else if (weapon === 'fan') {
+      band(0.82, color)
+      rect(c, 0, -2, len, 4, ink)
+      rect(c, len - 9, -r, 6, 2 * r, shine)
+    } else if (weapon === 'bloom') {
+      band(1, len > 38 ? color : '#ff84ad')
+      band(0.47, len > 38 ? shine : '#ffcf9a')
+    } else {
+      band(0.96, color)
+      band(weapon === 'wave' ? 0.53 : 0.37, shine)
+      if (weapon === 'wave' || weapon === 'gum' || weapon === 'tongue') {
+        rect(c, len * 0.57, -r * 0.7, r * 0.59, 3, shine)
+        rect(c, len * 0.23, r * 0.46, 4, 4, shine)
+      }
+      if (weapon === 'lamp') rect(c, len * 0.5 - 2, -r, 4, 2 * r, brass)
+    }
+    c.restore()
+  }
+  const [, , x, y, r] = tip
+  const gleam = 3 + Math.sin(Math.PI * t) * 5
+  light(c, x, y, r + 13, color)
+  rect(c, x - gleam, y - 1, 2 * gleam, 2, shine)
+  rect(c, x - 1, y - gleam, 2, 2 * gleam, shine)
+}
+
 function drawStrokes(c, sample, kind) {
   const { strokes, move, t } = sample
   if (!strokes.length) return
@@ -1792,8 +1993,9 @@ function drawStrokes(c, sample, kind) {
   for (let j = strokes.length - 1; j >= 0; j--) {
     capsule(c, strokes[j], color + (j ? '38' : '55'))
   }
-  if (sample.shape) {
-    drawWeapon(c, sample, color)
+  if (sample.weapon || sample.shape) {
+    if (sample.weapon) drawSignature(c, sample, color)
+    else drawWeapon(c, sample, color)
     c.restore()
     return
   }
@@ -1931,7 +2133,50 @@ function spriteAction(c, f, time, debug) {
   c.restore()
 }
 
-export function movePreview(canvas, kind, move, settings, sequence) {
+function previewCamera(stage, sequence) {
+  const views = sequence.map(([row, shots]) => {
+    const f = stage.receive({ frames: [row], events: [], shots }, 1)
+    const sample = actionFrame(f)
+    const h = stature(f)
+    let l = f.x - h * 0.72,
+      r = f.x + h * 0.72,
+      top = f.y - h * 1.19,
+      bottom = f.y + 6
+    function include(x, y, face, strokes) {
+      for (const [a, b, c, d, w] of strokes) {
+        l = Math.min(l, x + a * face - w, x + c * face - w)
+        r = Math.max(r, x + a * face + w, x + c * face + w)
+        top = Math.min(top, y + b - w, y + d - w)
+        bottom = Math.max(bottom, y + b + w, y + d + w)
+      }
+    }
+    if (sample) include(f.x, f.y, f.face, sample.strokes)
+    for (const [, k, x, y, face, type, life, delay, radius, , vy, vx] of shots) {
+      include(x, y, face, shotTrace(type, radius, life, delay, k, vx, vy))
+    }
+    return { l, r, top, bottom, x: f.x, y: f.y - h * 0.48 }
+  })
+  stage.fighters.clear()
+  const min = (key) => Math.min(...views.map((v) => v[key]))
+  const max = (key) => Math.max(...views.map((v) => v[key]))
+  const l = min('l'),
+    r = max('r'),
+    top = min('top'),
+    bottom = max('bottom')
+  const span = Math.max(...views.map((v) => v.bottom - v.top))
+  const scale = Math.min(1.44, 760 / (r - l), Math.max(0.72, 214 / (bottom - top)), 216 / span)
+  const half = 110 / scale
+  return views.map((v) => ({
+    scale,
+    centerX: (l + r) * 0.5,
+    centerY:
+      bottom - top <= 2 * half
+        ? (top + bottom) * 0.5
+        : limit(limit(v.y, top + half, bottom - half), v.bottom - half, v.top + half),
+  }))
+}
+
+export function movePreview(canvas, kind, move, settings, sequence, toggleRival) {
   const stage = Object.create(Stage.prototype)
   stage.options = settings
   stage.fighters = new Map()
@@ -1945,30 +2190,9 @@ export function movePreview(canvas, kind, move, settings, sequence) {
     last = -1,
     paused = false,
     debug = null
-  const ranged = ['side', 'low', 'special'].includes(move)
-  const forward = [
-    'side',
-    'special',
-    'forwardAir',
-    'dashAttack',
-    'power',
-    'attack',
-    'tilt',
-    'sweep',
-  ].includes(move)
-  const up = ['upTilt', 'rise', 'upPower', 'upAir'].includes(move)
-  const scale = up
-    ? Math.min(
-        1.2,
-        221 / (stature({ kind }) * 0.48 + roster[kind].reach * (move === 'upPower' ? 1.28 : 0.98) + 24),
-      )
-    : ranged
-      ? 1.08
-      : move === 'dive'
-        ? 1.1
-        : 1.46
-  const x = move === 'backAir' ? 478 : ranged ? 212 : forward ? 310 : 410
-  const y = move === 'dive' ? 150 : up ? 264 : 232
+  // Fit the real simulation into the window with one scale for bodies,
+  // projectiles and displacement. Follow only when the action outgrows it.
+  const camera = previewCamera(stage, sequence)
   canvas.dataset.preview = move
   canvas.art = frames.idle[kind]
   box.classList.add('demo')
@@ -1983,7 +2207,11 @@ export function movePreview(canvas, kind, move, settings, sequence) {
   status.innerHTML =
     '<span>' +
     roster[kind].name +
-    '</span><span class="timing"></span><button type="button" class="debugDemo">V · Hitboxes</button>'
+    '</span><span class="timing"></span><button type="button" class="sparDemo">Rival</button><button type="button" class="debugDemo">V · Hitboxes</button>'
+  const rivalButton = status.querySelector('.sparDemo')
+  rivalButton.setAttribute('aria-pressed', String(!!sequence[0][2]))
+  rivalButton.title = 'Show or hide a practice opponent'
+  rivalButton.onclick = toggleRival
   box.append(status, strip)
   const slider = strip.querySelector('.scrub')
   const frameNum = strip.querySelector('.frameNum')
@@ -2009,8 +2237,9 @@ export function movePreview(canvas, kind, move, settings, sequence) {
     const i = paused ? Number(slider.value) : Math.min(sequence.length - 1, tick)
     if (last !== i || debug !== settings.hitboxes) {
       debug = settings.hitboxes
-      const [entry, shots] = sequence[i]
-      const f = stage.receive({ frames: [entry], events: [], shots }, 1)
+      const [entry, shots, target] = sequence[i]
+      const f = stage.receive({ frames: target ? [entry, target] : [entry], events: [], shots }, 1)
+      const rival = stage.fighters.get(2)
       f.drawX = f.x
       f.drawY = f.y
       const action = actionFrame(f)
@@ -2028,6 +2257,10 @@ export function movePreview(canvas, kind, move, settings, sequence) {
             : action || shots.length
               ? 'Recovery'
               : 'Ready'
+      if (rival) {
+        rivalButton.textContent = 'Rival ' + rival.damage + '%'
+        if (rival.state === 'hurt') timing.textContent = 'Hit'
+      }
       timing.classList.toggle('activeHit', live)
       show.setAttribute('aria-pressed', String(debug))
       slider.value = String(i)
@@ -2035,13 +2268,30 @@ export function movePreview(canvas, kind, move, settings, sequence) {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.save()
       ctx.imageSmoothingEnabled = false
-      const moveX = (entry[3] - sequence[0][0][3]) * 0.19
-      const moveY =
-        (entry[4] - sequence[0][0][4]) * (move === 'rise' ? 0.105 : move === 'dive' ? 0.063 : 0.18)
-      ctx.translate(x + moveX, y + moveY)
+      const { scale, centerX, centerY } = camera[i]
+      ctx.translate(410, 148)
       ctx.scale(scale, scale)
+      ctx.translate(-centerX, -centerY)
+      const [origin] = sequence[0]
+      // The starting mark stays in world space, even during a teleport.
+      const foot = origin[4]
+      rect(ctx, origin[3] - 24, foot + 5, 48, 3, '#ffdf9077')
+      for (let col = -13; col <= 13; col++) rect(ctx, origin[3] + col * 64, foot + 6, 2, 6, '#ffdf9060')
+      for (let j = Math.max(0, i - 16); j < i; j += 2) {
+        const [prior] = sequence[j]
+        rect(ctx, prior[3] - 2, prior[4] - 42, 5, 5, roster[kind].color + '8c')
+      }
+      if (rival) {
+        ctx.save()
+        ctx.translate(rival.x, rival.y)
+        ctx.globalAlpha = 0.68
+        if (i > 0 && target[7] !== sequence[i - 1][2][7]) rival.flash = time + 1
+        spriteAction(ctx, rival, time, debug)
+        ctx.restore()
+      }
+      ctx.translate(f.x, f.y)
       ctx.beginPath()
-      ctx.ellipse(0, (240 - y - moveY) / scale, 54, 5, 0, 0, TAU)
+      ctx.ellipse(0, 3, 43, 4, 0, 0, TAU)
       ctx.fillStyle = '#180d2880'
       ctx.fill()
       spriteAction(ctx, f, time, debug)

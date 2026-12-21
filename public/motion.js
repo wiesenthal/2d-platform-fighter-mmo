@@ -1,6 +1,7 @@
 import { roster } from './world.js'
 import { smashes } from './commands.js'
-import { strikingPose, traceStrike } from './strikes.js'
+import { traceWeapon } from './weapons.js'
+import { strikingPose } from './strikes.js'
 
 // Animation tracks are sampled at the simulation's 60 Hz. They produce both
 // the body pose and the live attack strokes in world units, relative to feet.
@@ -21,6 +22,7 @@ const tracks = {
   backAir: ['kick', 'reverse', 'air', 'guard'],
   upAir: ['guard', 'upper', 'air', 'kick'],
   dive: ['air', 'plunge', 'low', 'wind'],
+  follow: ['wind', 'upper', 'strike', 'guard'],
   special: ['wind', 'strike', 'guard', 'wind'],
   side: ['low', 'run', 'strike', 'wind'],
   low: ['upper', 'low', 'guard', 'run'],
@@ -66,6 +68,7 @@ export function poseInfo(f, pose, dx = 0, dy = 0) {
 export function actionFrame(f, a = f.attack) {
   if (!a) return null
   const move = attackName(a.move, a.combo ?? f.combo)
+  const d = roster[f.kind].discipline
   const keys = tracks[move]
   if (!keys) return null
   const age = Math.round(a.age * 60),
@@ -147,9 +150,62 @@ export function actionFrame(f, a = f.attack) {
         break
     }
   }
-  if (move === 'aerial' && part === 1 && spec.kit?.aerial === 'spike') pose = 'plunge'
   if (move === 'dashAttack' && part === 1 && spec.mass > 1.1) pose = 'guard'
   pose = strikingPose(spec.style.form, move, part, pose)
+  if (move.startsWith('jab')) {
+    const beat = Number(move[3]) - 1
+    const poseIndex = part === 0 ? beat : part === 3 ? 0 : Math.min(3, beat + part)
+    pose = d.poses[poseIndex]
+  }
+  if (move === 'dashAttack' && live) {
+    const dash = d.dash
+    pose =
+      age < dash.turn
+        ? dash.vy
+          ? 'kick'
+          : d.poses[1]
+        : dash.exitX < 0
+          ? 'reverse'
+          : dash.exitY < 0
+            ? 'upper'
+            : dash.exitY > 0
+              ? 'plunge'
+              : d.poses[3]
+  }
+  if (move === 'follow') pose = d.poses[part === 1 ? 3 : part === 2 ? 2 : 0]
+  if (move === 'aerial' && live) {
+    const firstPose = {
+      drop: 'upper',
+      float: 'air',
+      wheel: 'kick',
+      bound: 'low',
+      pole: 'low',
+      swoop: 'kick',
+      reverse: 'strike',
+      rocket: 'strike',
+      pierce: 'kick',
+      orbit: 'wind',
+      brake: 'guard',
+    }
+    const lastPose = {
+      drop: 'plunge',
+      float: 'upper',
+      wheel: 'reverse',
+      bound: 'kick',
+      pole: 'upper',
+      swoop: 'plunge',
+      reverse: 'reverse',
+      rocket: 'run',
+      pierce: 'strike',
+      orbit: 'reverse',
+      brake: 'reel',
+    }
+    pose = t < 0.45 ? firstPose[d.flight] : lastPose[d.flight]
+  }
+  if (move === 'downPower' && live) {
+    const rear = d.ground === 'reverse' ? t < 0.5 : d.ground === 'cross' && t >= 0.5
+    pose = rear ? 'reverse' : d.ground === 'garden' && t > 0.35 ? 'upper' : t < 0.54 ? 'low' : d.poses[3]
+  }
   const sample = poseInfo(f, pose, dx, dy)
   Object.assign(sample, { live, t, move, part })
   if (!live) return sample
@@ -157,8 +213,7 @@ export function actionFrame(f, a = f.attack) {
   const reach = spec.reach * size,
     scale = Math.min(1.25, h / 108)
   const output = sample.strokes
-  const swing = Math.sin(Math.PI * t),
-    push = 0.74 + 0.26 * swing
+  const swing = Math.sin(Math.PI * t)
   const stroke = (ax, ay, bx, by, width) => output.push([ax, ay, bx, by, width * size])
   function arc(x, y, length, from, to, width, spread) {
     const angle = mix(from, to, t)
@@ -176,73 +231,8 @@ export function actionFrame(f, a = f.attack) {
   }
   const y = -h * 0.48
   const { form } = spec.style
-  if (traceStrike(sample, form, y, reach, charge, stroke, arc)) {
-    if (form !== 'blade') sample.shape = form
-    if (move === 'tilt' && (form === 'fist' || form === 'orbit')) {
-      sample.beat = t < 0.5 ? 1 : 2
-      if (!output.length) sample.live = false
-    }
-    return sample
-  }
+  if (traceWeapon(sample, spec, y, reach, charge, size)) return sample
   switch (move) {
-    case 'jab1':
-      stroke(14, y, reach * push * 0.86, y - 3 + 6 * t, 13)
-      break
-    case 'jab2':
-      arc(13, y + 7, reach * 0.87, 0.36, -0.36, 14, 0.23)
-      break
-    case 'jab3':
-      arc(8, y + 11, reach * 1.05, 0.57, -0.85, 20, 0.37)
-      break
-    case 'tilt':
-      stroke(22, y + 11, reach * (0.82 + 0.3 * swing), y - 7 - 18 * t, 19)
-      break
-    case 'upTilt':
-      arc(5, y, reach * 0.93, 0.12, -2.36, 18, 0.39)
-      break
-    case 'sweep':
-      stroke(10, -15, reach * (0.86 + 0.28 * swing), -16 - 13 * swing, 16)
-      break
-    case 'dashAttack':
-      arc(14, y + 10, reach * 0.98, -0.75, 0.42, 24, 0.31)
-      break
-    case 'power':
-      arc(10, y, reach * (1.04 + 0.36 * charge), -0.99, 0.55, 21 + charge * 7, 0.44)
-      break
-    case 'upPower':
-      arc(0, y, reach * (1.12 + 0.4 * charge), -0.17, -Math.PI + 0.17, 22 + charge * 9, 0.48)
-      break
-    case 'downPower': {
-      const side = t < 0.5 ? 1 : -1,
-        u = (t * 2) % 1
-      stroke(
-        side * 9,
-        -25,
-        side * (0.9 + 0.27 * Math.sin(Math.PI * u) + charge * 0.32) * reach,
-        -24 - 14 * Math.sin(u * Math.PI),
-        22 + charge * 6,
-      )
-      break
-    }
-    case 'aerial': {
-      const r = reach * 0.91
-      arc(0, y, r, -0.18, Math.PI * 2 - 0.18, 17, 0.64)
-      if (f.kind === 0 || spec.kit?.aerial === 'spin')
-        arc(0, y, r, Math.PI - 0.18, 3 * Math.PI - 0.18, 16, 0.64)
-      break
-    }
-    case 'forwardAir':
-      arc(12, y - 8, reach * 1.09, -1.13, 0.97, 19, 0.47)
-      break
-    case 'backAir':
-      stroke(-10, y, -reach * (0.84 + 0.37 * swing), y - 9 + 29 * t, 22)
-      break
-    case 'upAir':
-      arc(0, y, reach * 1.12, -2.91, -0.21, 20, 0.5)
-      break
-    case 'dive':
-      stroke(3, y, 12 + 13 * t, -4 + reach * 0.56 * push, 25)
-      break
     case 'rise': {
       const { path, turn } = spec.style
       if (!['spiral', 'swing'].includes(path)) sample.shape = form

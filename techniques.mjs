@@ -1,3 +1,4 @@
+import { castFollow } from './follow.mjs'
 import { travelOnCast } from './public/movement.js'
 import { contact, shotGeometry } from './public/motion.js'
 import { castArt, advanceArt } from './arts.mjs'
@@ -6,6 +7,7 @@ import { limit, step, roster } from './public/world.js'
 const round = Math.round
 export function cast(battle, f, a) {
   const { face, move } = a
+  if (move === 'follow') return castFollow(battle, f, a)
   const art = roster[f.kind].kit?.[move]
   if (art) return castArt(battle, f, a, art)
   const x = f.x,
@@ -17,6 +19,7 @@ export function cast(battle, f, a) {
       sid: ++battle.serial,
       owner: f.id,
       kind: f.kind,
+      neutral: move === 'special',
       x: at,
       y: height,
       vx,
@@ -99,6 +102,7 @@ export function advanceShot(battle, s) {
     const face = Math.sign(s.vx) || Math.sign(b.x - s.x) || s.face || 1
     if (b.parry && type === 'special') {
       battle.parry(f, b, false)
+      s.neutral = false
       s.owner = b.id
       s.kind = b.kind
       s.vx *= -1

@@ -36,6 +36,7 @@ export const timers = [
   'jumpGrace',
   'wind',
   'calm',
+  'followTime',
   'parry',
   'climbCd',
   'climbPause',
@@ -45,6 +46,7 @@ const r = Math.round
 // The thrower moves on the same tick as the cast, even for a retreat or a blink.
 export function travelOnCast(f, attack) {
   const { face, move } = attack
+  if (move === 'follow') return secondStep(f, attack)
   const art = roster[f.kind].kit?.[move]
   if (!art) {
     if (move === 'side' && f.kind === 2) {
@@ -76,6 +78,76 @@ export function travelOnCast(f, attack) {
     f.inv = 0.115
     f.vx = 0
     f.ground = -1
+  }
+}
+
+// Shared with local prediction. Projectile destinations are authoritative on the server.
+function secondStep(f, a) {
+  const forward = a.face
+  const launch = (vx, vy) => {
+    f.vx = forward * vx
+    f.vy = vy
+    if (vy) f.ground = -1
+  }
+  switch (roster[f.kind].discipline.weapon) {
+    case 'fox':
+    case 'katana':
+      f.x = f.originX
+      f.y = f.originY
+      f.ground = -1
+      f.inv = 0.115
+      launch(0, roster[f.kind].discipline.weapon === 'fox' ? 0 : -706)
+      break
+    case 'bell':
+      launch(0, 0)
+      break
+    case 'flag':
+      launch(102, -814)
+      break
+    case 'paw':
+      launch(-679, -494)
+      break
+    case 'mane':
+      launch(685, 893)
+      break
+    case 'tusk':
+      launch(-1420, 0)
+      f.face = -forward
+      f.inv = 0.15
+      break
+    case 'thunder':
+      launch(0, -689)
+      break
+    case 'rapier':
+      launch(1118, 0)
+      break
+    case 'piston':
+      launch(-814, -207)
+      break
+    case 'palm':
+    case 'horn':
+      launch(0, 0)
+      f.inv = 0.19
+      break
+    case 'tongue':
+      launch(-943, -684)
+      break
+    case 'thruster':
+      launch(1642, -293)
+      break
+    case 'kite':
+      launch(224, -728)
+      break
+    case 'shark':
+      launch(614, -839)
+      break
+    case 'gum':
+      launch(-338, -626)
+      f.jumps = Math.max(1, f.jumps)
+      break
+    case 'drum':
+      launch(-545, -386)
+      break
   }
 }
 
@@ -193,6 +265,8 @@ export class Movement {
   start(f, move, heldBy = keys.power) {
     const kind = roster[f.kind]
     const heavy = f.kind === 1
+    const { beats, flight, ground: pattern } = kind.discipline
+    if (move === 'special' && !f.bot && f.followTime > 0) move = 'follow'
     const kit = kind.kit
     const ground = f.ground >= 0
     let delay = 0.05,
@@ -222,8 +296,14 @@ export class Movement {
       delay = 0.08
       duration = 0.155
     }
-    if (move === 'downPower') duration = 0.233
-    if (move === 'upPower') duration = 0.2
+    if (move === 'downPower') {
+      duration = pattern === 'late' ? 0.32 : pattern === 'inward' ? 0.28 : 0.233
+      delay = (2 + beats[0]) * 0.016
+    }
+    if (move === 'upPower') {
+      duration = 0.12 + 0.02 * beats[1]
+      delay = 0.016 * beats[2]
+    }
     if (move === 'tilt') {
       f.lock = 0.274 * kind.mass
       delay = 0.05
@@ -232,7 +312,7 @@ export class Movement {
     }
     if (move === 'upTilt') {
       f.lock = 0.308 * kind.mass
-      delay = 0.067
+      delay = 0.016 * (1 + beats[0])
       duration = 0.158
       f.vx *= 0.3
     }
@@ -240,28 +320,74 @@ export class Movement {
       f.lock = 0.412
       delay = 0.052
       duration = 0.207
-      f.vx = f.face * 934
+      const rush = kind.discipline.dash
+      f.vx = f.face * rush.vx
+      f.vy = rush.vy
+      if (f.vy < 0) f.ground = -1
       f.sprintTime = 0
     }
     if (move === 'upAir' || move === 'backAir' || move === 'forwardAir') {
       const forward = move === 'forwardAir'
       f.lock = (forward ? 0.34 : 0.275) * kind.mass
       duration = forward ? 0.177 : 0.145
-      delay = move === 'backAir' ? 0.049 : 0.072
+      delay = 0.016 * (move === 'backAir' ? beats[0] : beats[1] + 1)
       if (forward) f.vx += f.face * 160
       if (move === 'upAir') f.vy = Math.min(f.vy, 45)
     }
     if (move === 'aerial') {
-      f.lock = kit ? kind.mass * 0.285 : [0.26, 0.39, 0.29, 0.24][f.kind]
-      duration = 0.17
-      delay = heavy ? 0.11 : 0.04
-      if (f.kind === 2 || kit?.aerial === 'drift') f.vy = Math.min(f.vy, 0)
-      if (f.kind === 3 || kit?.aerial === 'lunge') f.vx = f.face * 680
+      delay = 0.016 * beats[0]
+      duration = flight === 'orbit' ? 0.355 : flight === 'wheel' ? 0.26 : 0.135 + beats[1] * 0.019
+      f.lock = delay + duration + 0.05
+      switch (flight) {
+        case 'float':
+          f.vy = -35
+          break
+        case 'swoop':
+          f.vx = f.face * 784
+          f.vy = 92
+          break
+        case 'drop':
+          f.vx *= 0.2
+          f.vy = -140
+          break
+        case 'pole':
+          f.vy = -102
+          f.vx = f.face * 271
+          break
+        case 'bound':
+          f.vx = f.face * 320
+          f.vy = -373
+          break
+        case 'pierce':
+          f.vx = f.face * 1164
+          f.vy = -70
+          break
+        case 'orbit':
+          f.vy = Math.min(f.vy, -258)
+          break
+        case 'brake':
+          f.vx = -367 * f.face
+          f.vy = -90
+          break
+        case 'rocket':
+          f.vx = f.face * 1366
+          f.vy = -233
+          break
+        case 'reverse':
+          f.vx = -338 * f.face
+          f.vy = -186
+          break
+        case 'wheel':
+          f.vx += f.face * 185
+          break
+      }
     }
     if (move === 'sweep') {
       f.lock = 0.34
       duration = 0.145
-      f.vx = f.face * 698
+      f.vx =
+        f.face *
+        { inward: 212, garden: 381, split: 634, fault: 745, reverse: 919, cross: 1050, late: 510 }[pattern]
     }
     if (move === 'low' || move === 'side') {
       const timer = cooldownKey[move]
@@ -280,14 +406,27 @@ export class Movement {
     if (move === 'attack') {
       f.combo = f.comboCd ? (f.combo % 3) + 1 : 1
       f.comboCd = 0.65
-      delay = heavy ? 0.09 : 0.05
-      f.lock = f.combo === 3 ? 0.43 : kit ? kind.mass * 0.262 : heavy ? 0.345 : f.kind === 3 ? 0.212 : 0.255
-      if (!f.bot && ground) f.vx = f.face * [0, 230, 477, 592][f.combo]
+      const beat = beats[f.combo - 1]
+      delay = Math.floor((1000 * beat) / 60) / 1000
+      duration = (f.combo === 3 ? 9 : 5 + beat * 0.5) / 60
+      f.lock = f.combo === 3 ? 0.32 + 0.024 * beat : (8 + beat * 1.26) / 60
+      if (!f.bot && ground) {
+        const step = [0, 265, 474, 616][f.combo]
+        f.vx = f.face * step * (1.35 - kind.reach / 355)
+      }
     }
     if (move === 'dive') {
       f.vy = 1180
       f.lock = 0.33
       duration = 0.295
+    }
+    if (move === 'follow') {
+      if (!f.followTime || f.bot) return false
+      f.followTime = 0
+      f.specialCd = Math.max(f.specialCd, cooldown(kind, 'special'))
+      f.lock = 0.31
+      duration = 0.19
+      delay = 0.032
     }
     if (move === 'special') {
       if (f.specialCd) return false
@@ -347,9 +486,15 @@ export class Movement {
     if (animation.part === 0) return
     const { move, face } = atk
     const special = move === 'special'
-    const projectile = (special && f.kind !== 1) || move === 'low' || (move === 'side' && f.kind > 1)
+    const projectile =
+      move === 'follow' || (special && f.kind !== 1) || move === 'low' || (move === 'side' && f.kind > 1)
     if (!atk.fired) {
       atk.fired = true
+      if (special && !f.bot) {
+        f.followTime = 1.2
+        f.originX = f.x
+        f.originY = f.y
+      }
       this.emit('swing', f.id, move, r(f.x), r(f.y), face, smashes.has(move) ? atk.charge : f.combo)
       if (projectile) this.cast(f, atk)
     }
@@ -381,7 +526,8 @@ export class Movement {
       f.queuedFlick = !ai && f.flickTime > 0 && !!(f.queue & f.flickDir)
       f.queuedDash = !ai && f.sprintTime > 0 && !!horizontal(f.queue)
       f.queuedInput = 0
-      f.buffer = 0.145
+      const repeat = !ai && f.queue === keys.special && f.attack?.move === 'special'
+      f.buffer = repeat ? Math.max(0.145, f.lock + 0.13) : 0.145
     }
     f.buffer -= dt
     if (f.buffer <= 0) f.queue = 0
@@ -405,6 +551,16 @@ export class Movement {
         f.attack = null
       }
     }
+    if (
+      !ai &&
+      !f.stun &&
+      f.queue === keys.special &&
+      f.followTime &&
+      f.attack?.move === 'special' &&
+      f.attack.fired &&
+      f.attack.age >= f.attack.delay + 0.08
+    )
+      f.lock = 0
     if (!f.stun && !f.lock) {
       if (dir && (f.ground >= 0 || ai)) f.face = dir
       const canDrop = f.ground > 0 && f.ground !== 3
@@ -457,6 +613,24 @@ export class Movement {
       const control =
         f.attack?.charging && f.ground >= 0 ? 0 : f.lock && f.ground >= 0 ? 0.5 : mask & keys.soft ? 0.55 : 1
       f.vx = approach(f.vx, speed * dir * control, (f.ground >= 0 ? 4000 : 2120) * dt)
+    }
+    if (!f.stun && f.attack?.move === 'dashAttack') {
+      const rush = spec.discipline.dash
+      if (Math.round(f.attack.age * 60) === rush.turn) {
+        f.vx = f.attack.face * rush.exitX
+        if (rush.exitY) {
+          f.vy = rush.exitY
+          f.ground = -1
+        }
+      }
+    }
+    if (!f.stun && f.attack?.move === 'aerial' && !f.attack.hit.size) {
+      const { flight } = spec.discipline
+      const elapsed = Math.round((f.attack.age - f.attack.delay) * 60)
+      if (flight === 'float' && elapsed < 9) f.vy = -1900 * dt
+      if (flight === 'drop' && elapsed === 2) f.vy = 1075
+      if (flight === 'swoop' && elapsed === 3) f.vy = 580
+      if (flight === 'pole' && elapsed === 4) f.vy = -510
     }
     f.x += f.vx * dt
     if (f.ground >= 0 && (f.x < f.path[0] || f.x > f.path[1])) {
@@ -549,6 +723,9 @@ const carry = [
   'climbCd',
   'climbPause',
   'launchY',
+  'followTime',
+  'originX',
+  'originY',
 ]
 export function ownerState(f, seq = 0, applied = 0) {
   const a = f.attack

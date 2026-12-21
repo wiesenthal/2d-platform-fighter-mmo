@@ -355,7 +355,7 @@ export class Battle extends Movement {
     if (b.parry) return this.parry(f, b, !ranged)
     const special = ['special', 'side', 'mine', 'vortex', 'quake', 'return', 'rain', 'mist'].includes(move)
     const finisher = (move === 'attack' && f.combo === 3) || smashes.has(move)
-    const { power: pow, kit } = roster[f.kind]
+    const { power: pow, kit, discipline } = roster[f.kind]
     const base =
       {
         special: art?.damage ?? [19, 24, 18, 8][f.kind] ?? kit?.special.damage,
@@ -441,10 +441,14 @@ export class Battle extends Movement {
       (move === 'power'
         ? kit?.heavy
         : move === 'aerial'
-          ? ({ drift: 'slow', lunge: 'carry' }[kit?.aerial] ?? kit?.aerial)
-          : move === 'rise'
-            ? { ice: 'slow', hook: 'sky' }[kit?.rise.type]
-            : null)
+          ? discipline.airHit
+          : move === 'attack' && finisher
+            ? discipline.finish
+            : move === 'dashAttack'
+              ? discipline.dash.hit
+              : move === 'rise'
+                ? { ice: 'slow', hook: 'sky' }[kit?.rise.type]
+                : null)
     if (effect) impact(effect, f, b, face, force, damage)
     if (!b.boss) {
       if (move === 'upAir' || move === 'upTilt' || move === 'upPower') {
@@ -458,6 +462,10 @@ export class Battle extends Movement {
       if (move === 'downPower') {
         b.vx *= 1.3
         b.vy = -145 - force * 0.25
+        const hit = { inward: 'pull', fault: 'lift', garden: 'slow', reverse: 'cross', late: 'push' }[
+          discipline.ground
+        ]
+        if (hit) impact(hit, f, b, face, force, damage)
       }
       if (move === 'sweep' || move === 'quake' || move === 'vortex' || move === 'mine') {
         b.vx *= 0.39
@@ -613,6 +621,15 @@ export class Battle extends Movement {
     const players = this.players
     for (const f of this.fighters.values()) this.update(f, players)
     this.shots = this.shots.filter((s) => advanceShot(this, s))
+    for (const f of players) {
+      // A recall ends with its last projectile. Never consume a second B on an empty field.
+      if (
+        f.followTime &&
+        ['quill', 'coin', 'fang'].includes(roster[f.kind].discipline.weapon) &&
+        !this.shots.some((s) => s.owner === f.id && s.neutral)
+      )
+        f.followTime = 0
+    }
   }
 
   snapshot() {
@@ -654,6 +671,7 @@ export class Battle extends Movement {
             ]
           : null,
         f.ground,
+        ms(f.followTime || 0),
       ]
     })
     return {

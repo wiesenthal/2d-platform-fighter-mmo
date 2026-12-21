@@ -365,7 +365,7 @@ export function install(runtime, restartModel = false) {
       case 'preview': {
         if (now - (s.previewAt || 0) < 50) return
         s.previewAt = now
-        const sequence = preview(m.kind, m.move)
+        const sequence = preview(m.kind, m.move, m.rival === true)
         if (sequence) send(s.sock, { t: 'preview', kind: m.kind, move: m.move, sequence })
         break
       }
@@ -481,7 +481,7 @@ export function install(runtime, restartModel = false) {
         if (s.f.kind !== m.kind) {
           s.f.kind = s.p.fighter = m.kind
           s.f.attack = null
-          s.f.combo = s.f.queue = s.f.pressed = 0
+          s.f.followTime = s.f.combo = s.f.queue = s.f.pressed = 0
           road.shots = road.shots.filter((shot) => shot.owner !== s.id)
           road.emit('swap', s.id, Math.round(s.f.x), Math.round(s.f.y))
         }
