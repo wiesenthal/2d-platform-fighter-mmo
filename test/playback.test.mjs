@@ -152,5 +152,47 @@ test('repeated 265 ms bursts keep the local runner responsive, even at cold star
     x = current
   }
   // Prediction is still bounded when the link drops entirely.
-  assert.equal(local.sample(frame, 140 * ms).x, local.sample(frame, 300 * ms).x)
+  assert.equal(local.sample(frame, 310 * ms).x, local.sample(frame, 510 * ms).x)
+})
+
+test('an ordered 2.8 second burst never rewinds or freezes a runner on known terrain', () => {
+  const { road, f, local, receive } = fixture()
+  f.path = [-1e6, 1e6, 580, 0]
+  road.input(f, keys.right)
+  let frame = receive(0),
+    x = 0
+  for (let i = 1; i <= 221; i++) {
+    // 84 frames backlogged at 30 Hz, then six packets per render.
+    let packets = i >= 170 ? 6 : 0
+    while (packets-- && road.age + 2 <= i) {
+      road.tick()
+      road.tick()
+      frame = receive(i * ms)
+    }
+    const current = local.sample(frame, i * ms).x
+    if (i > 10) assert(current > x && current - x < 9, 'step ' + (current - x) + ' at ' + i)
+    x = current
+  }
+  assert(Math.abs(local.offsetX) < 1)
+  assert.equal(local.sample(frame, 500 * ms).x, local.sample(frame, 1000 * ms).x)
+})
+test('during a long network gap, cached movement reacts to new input and server KO wins', () => {
+  const { road, f, local, receive } = fixture()
+  road.input(f, keys.right)
+  let frame = receive(0)
+  const prev = local.sample(frame, 70.5 * ms)
+  local.queue(keys.left | keys.jump, 71 * ms)
+  const jump = local.sample(frame, 105 * ms)
+  assert(jump.vx < 0 && jump.y < prev.y)
+  road.knockout(f)
+  road.tick()
+  frame = receive(106 * ms)
+  assert(frame.dead)
+  assert.equal(local.sample(frame, 107 * ms), frame)
+})
+test('a server pause that does not drain like a batch resets the clock', () => {
+  const clock = new Playback()
+  for (let i = 0; i < 100; i++)
+    clock.push({ tick: 2 * i, shots: [] }, new Map(), 2 * i * ms + (i < 4 ? 0 : 800))
+  assert(Math.abs(clock.now(198 * ms + 800) - 198) < 1)
 })

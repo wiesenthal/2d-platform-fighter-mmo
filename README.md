@@ -181,7 +181,7 @@ The browser draws on each animation frame. It caches up to eight nearby scenery 
 
 Movement, jumps, dashes and attacks begin locally using the same 60 Hz rules as the server. Each server update confirms which inputs it has processed. The browser replays only the remaining inputs and smooths small position corrections. Other fighters and projectiles use the server timeline. The server decides hits, damage, knockouts, rewards and persistent world changes.
 
-During network stalls, the browser predicts up to 30 simulation steps for your fighter and extrapolates other fighters for up to six steps. A longer interruption can still cause a pause or a correction. When playing on the host Mac, the [local address](http://127.0.0.1:4397/) skips the public tunnel. Each site address has its own saved browser identity.
+During network stalls, the browser can continue your own movement for up to 3.5 seconds on known terrain. During hitstun this drops to half a second. Opponents and their shots move for at most another six ticks. Late packets can still delay hits or cause a correction. When playing on the host Mac, the [local address](http://127.0.0.1:4397/) skips the public tunnel. Each site address has its own saved browser identity.
 
 ## Live updates
 

@@ -936,7 +936,8 @@ export class Stage {
         this.prediction.accept(current.get(id), packet, this.playback, this.buildings, now)
     }
     this.stamp = now
-    if (!document.hidden) for (const e of packet.events) this.effect(e)
+    this.late = packet.tick != null && this.playback && this.playback.now(now) - packet.tick > 15
+    if (!document.hidden && !this.late) for (const e of packet.events) this.effect(e)
     return current.get(id)
   }
   add(type, x, y, life, options = {}) {

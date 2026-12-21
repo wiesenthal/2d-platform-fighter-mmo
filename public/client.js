@@ -476,7 +476,7 @@ export function mount(prior, updateBuild) {
           )
         }
       }
-      if (who === id || other === id || type === 'ko')
+      if (!stage.late && (who === id || other === id || type === 'ko'))
         sound(type === 'swing' ? (smashes.has(other) ? 'power' : other === 'attack' ? 'swing' : other) : type)
       if (type === 'ko') {
         const winner = stage.fighters.get(other)

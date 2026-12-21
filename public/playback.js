@@ -2,6 +2,12 @@ import { Movement, stateOf, travelOnCast, readOwner } from './movement.js'
 import { limit, step } from './world.js'
 
 const ms = step * 1000
+// Delayed TCP bursts can deliver several seconds of old snapshots in order.
+// Keep the established clock during a burst, resync after a real disconnect.
+const resetAfter = 4000
+const travelTicks = 210
+const combatTicks = 30
+const copyActor = (f) => ({ ...f, attack: f.attack && { ...f.attack } })
 const mix = (a, b, t) => a + (b - a) * t
 const lerpPos = (a, b, t) => (Math.abs(a - b) > 155 ? b : mix(a, b, t))
 
@@ -30,8 +36,14 @@ export class Playback {
   push(packet, frames, at) {
     const tick = packet.tick
     const sample = at - tick * ms
-    if (this.zero == null || at - this.lastTime > 500 || this.latest >= tick) {
+    if (
+      this.zero == null ||
+      at - this.lastTime > resetAfter ||
+      this.now(at) - tick > resetAfter / ms ||
+      this.latest >= tick
+    ) {
       this.zero = sample
+      this.delayedSince = null
       this.buffer.length = 0
       this.view = -Infinity
       this.delay = 2.3
@@ -39,7 +51,21 @@ export class Playback {
       const gap = sample - this.zero
       // On a batched first delivery, the newest tick gives a much tighter
       // bound on clock offset than the first one. Keep small jitter filtered.
-      this.zero = Math.min(sample + 3, this.zero + limit(gap * (gap < 0 ? 0.4 : 0.015), -1.5, 0.25))
+      if (gap < 200) {
+        this.delayedSince = null
+        this.zero = Math.min(sample + 3, this.zero + limit(gap * (gap < 0 ? 0.4 : 0.015), -1.5, 0.25))
+      } else if (
+        this.delayedSince == null ||
+        at - this.lastTime > 175 ||
+        Math.abs(gap - this.delayFloor) > 100
+      ) {
+        this.delayedSince = at
+        this.delayFloor = gap
+      } else if (at - this.delayedSince >= 1250) {
+        // A server pause leaves a persistent offset instead of a draining queue.
+        this.zero += this.delayFloor
+        this.delayedSince = null
+      }
       const desired = 2.25 + limit(gap / ms, 0, 2)
       this.delay += limit(desired - this.delay, -0.03, 0.1)
     }
@@ -118,11 +144,16 @@ export class Prediction extends Movement {
   }
   emit() {}
   melee() {}
-  knockout() {}
+  knockout(f) {
+    // Stop a speculative fall at the bottom. Only a real frame can respawn us.
+    f.waiting = true
+    f.vx = f.vy = 0
+  }
   cast(f, atk) {
     travelOnCast(f, atk)
   }
   queue(mask, at) {
+    this.checkpoint = null
     const seq = ++this.seq
     this.pending.push({ seq, mask, at })
     if (this.pending.length > 96) this.pending.shift()
@@ -138,9 +169,26 @@ export class Prediction extends Movement {
       !this.base ||
       frame.dead ||
       frame.kind !== this.base.kind ||
-      at - this.received > 440 ||
+      at - this.received > resetAfter ||
       this.tick >= packet.tick
+    // Do not rewind a moving player once for every overdue snapshot. Wait
+    // for the tail of the batch unless a hit, respawn or swap intervenes.
+    const late = clock.now(at) - packet.tick > 15
+    if (
+      !reset &&
+      late &&
+      at - this.received < 3000 &&
+      !frame.attack &&
+      !frame.tether &&
+      frame.state !== 'hurt' &&
+      !this.base.stun &&
+      !this.base.launchTime &&
+      !this.base.freeze &&
+      !this.base.attack
+    )
+      return
     const before = !reset && this.simulate(at)
+    this.checkpoint = null
     this.seq = Math.max(this.seq, seq)
     while (this.pending.length && this.pending[0].seq <= seq) {
       const command = this.pending.shift()
@@ -173,17 +221,20 @@ export class Prediction extends Movement {
   simulate(at) {
     if (!this.base) return
     const base = this.base
-    const f = { ...base, attack: base.attack && { ...base.attack } }
     const first = this.pending[0]
     // If the server hasn't acknowledged the first input, keep its local start
     // time intact. This also covers the very first jump on a slow link.
     const shift = first ? Math.max(0, this.tick - Math.floor(this.timeline(first.at))) : 0
-    // Bound speculative movement even if the socket stalls. Allow a 300 ms
-    // batch plus the input lead of up to 12 ticks before freezing in place.
-    const target = limit(this.timeline(at) + shift, this.tick, this.tick + 30)
+    // Travel over known terrain stays responsive through long packet gaps.
+    // Limit prediction after a hit, when another player can change the outcome.
+    const horizon = base.stun || base.freeze || base.launchTime ? combatTicks : travelTicks
+    const target = limit(this.timeline(at) + shift, this.tick, this.tick + horizon)
     const last = Math.ceil(target)
-    let j = 0
-    for (let i = this.tick + 1; i <= last; i++) {
+    const whole = Math.floor(target)
+    const cached = this.checkpoint?.tick <= whole ? this.checkpoint : null
+    const f = copyActor(cached?.actor ?? base)
+    let j = cached?.command ?? 0
+    for (let i = (cached?.tick ?? this.tick) + 1; i <= last && !f.waiting; i++) {
       this.time = (i - 1) * step
       while (j < this.pending.length && this.timeline(this.pending[j].at) + shift < i) {
         this.input(f, this.pending[j++].mask)
@@ -192,6 +243,10 @@ export class Prediction extends Movement {
         py = f.y
       this.time = i * step
       this.update(f)
+      // Reuse complete ticks between animation frames. Fractional drawing
+      // coordinates never feed back into the next physics step.
+      if (i === whole && whole - this.tick >= 8)
+        this.checkpoint = { tick: i, command: j, actor: copyActor(f) }
       if (i === last && i > target) {
         f.x = lerpPos(px, f.x, 1 + target - i)
         f.y = lerpPos(py, f.y, 1 + target - i)
