@@ -3,7 +3,7 @@ import { openMap } from './map.js'
 import { inviteLink, inviteMessage } from './invite.js'
 import { forms } from './strikes.js'
 import { Stage, paintFaces, movePreview } from './stage.js'
-import { gamepadMask, specialFor, cooldown, smashes } from './commands.js'
+import { directions, gamepadMask, specialFor, cooldown, smashes } from './commands.js'
 import {
   Landscape,
   keys,
@@ -12,6 +12,7 @@ import {
   trails,
   xpGoal,
   dashTime,
+  catchDistance,
   riseTime,
   bossGoal,
   recipes,
@@ -28,6 +29,10 @@ export function mount(prior, updateBuild) {
   const listen = (target, event, fn) => target.addEventListener(event, fn, { signal: scope.signal })
   const $ = (id) => document.getElementById(id)
   const stage = prior?.stage ?? new Stage($('field'), settings)
+  listen(document, 'visibilitychange', () => {
+    if (document.hidden) stage.effects.length = 0
+    else stage.resetPlayback()
+  })
   if (prior) {
     Object.setPrototypeOf(stage, Stage.prototype)
     if (!Array.isArray(stage.effects)) stage.effects = []
@@ -47,7 +52,7 @@ export function mount(prior, updateBuild) {
     ['special', 'B', 'Special', 1, 'B or K plus a direction. Up recovers.'],
     ['rise', '↑ B', 'Recover', 2, 'Up + B or L launches you upward.'],
     ['power', 'I', 'Smash', 0, 'Hold, then release to launch.'],
-    ['dash', 'Shift', 'Dash', 3, 'Slip through an attack.'],
+    ['dash', 'Shift', 'Dash', 3, 'Dodge, or catch a gold launch line in midair.'],
     ['jump', 'Space', 'Jump', 4, 'Press twice to double jump.'],
   ]
   const menus = [
@@ -238,7 +243,7 @@ export function mount(prior, updateBuild) {
       f.low[0]
     $('btn-power').title = f.heavy.join(' · ')
     $('btn-rise').title = 'W + B / ↑ + K / L · ' + f.rise.join(' · ')
-    $('btn-dash').title = 'Dodge with Shift or parry with Down + Shift.'
+    $('btn-dash').title = 'Shift catches a gold launch line. Otherwise Shift dodges and Down + Shift parries.'
     if (!first && old) {
       if (old.quest === p.quest && old.progress < q.goal && ready) {
         note('Quest complete! Press Q to claim')
@@ -381,8 +386,12 @@ export function mount(prior, updateBuild) {
     if (node) use(node)
   })
   function drawFrame(frame) {
+    const respawning = me?.state === 'dead'
     me = stage.receive(frame, id)
     if (!me || !profile) return
+    // The host clears movement on KO and ignores input during the countdown.
+    // Resume held directions without firing a stale attack on respawn.
+    if (respawning && me.state !== 'dead' && previousMask & directions) transmit(previousMask & directions)
     const damage = me.damage + '%'
     if ($('damage').textContent !== damage) {
       $('damage').textContent = damage
@@ -390,6 +399,12 @@ export function mount(prior, updateBuild) {
     }
     const stance = specialFor(previousMask)
     const repeat = stance === 'special' && me.followTime > 0
+    const braking =
+      !!me.tether && !me.dashCd && Math.hypot(me.x - me.tether[0], me.y - me.tether[1]) >= catchDistance
+    $('btn-dash').classList.toggle('repeat', braking)
+    const dashLabel = $('btn-dash').querySelector('.caption')
+    const dashText = braking ? 'Catch' : 'Dash'
+    if (dashLabel.textContent !== dashText) dashLabel.textContent = dashText
     $('btn-special').classList.toggle('repeat', repeat)
     ;[
       [me.dashCd, dashTime],
@@ -397,7 +412,7 @@ export function mount(prior, updateBuild) {
       [me.riseCd, riseTime],
     ].forEach(([time, total], i) => {
       if (!time && !cd[i].textContent) return
-      cd[i].style.setProperty('--cool', time / total / 10 + '%')
+      cd[i].style.setProperty('--cool', Math.min(100, time / total / 10) + '%')
       const display = time ? (time / 1000).toFixed(1) : ''
       if (cd[i].textContent !== display) cd[i].textContent = display
     })
@@ -477,7 +492,9 @@ export function mount(prior, updateBuild) {
           log('K.O.  ' + (target?.name || 'Rival') + '   ' + msg)
           note(msg)
         } else if (target) log(winner ? winner.name + ' knocked out ' + target.name : target.name + ' fell')
-        if (who === id) clearInput()
+        if (who === id) {
+          for (const [source, mask] of inputs) if (mask & ~directions) input(source, mask & directions)
+        }
       }
     }
   }
@@ -661,7 +678,7 @@ export function mount(prior, updateBuild) {
           note(m.msg)
           break
         case 'frame':
-          drawFrame(m)
+          if (!document.hidden) drawFrame(m)
           break
         case 'chat':
           log(m.text, m.id === id ? 'mine' : 'user', m.name)
@@ -725,7 +742,10 @@ export function mount(prior, updateBuild) {
           e.preventDefault()
           return
         }
-        const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6 }[e.code]
+        const columns = getComputedStyle(document.querySelector('.tiles')).gridTemplateColumns.split(
+          ' ',
+        ).length
+        const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[e.code]
         if (delta && e.target.tagName !== 'INPUT') {
           e.preventDefault()
           chooseFighter((selected + delta + roster.length) % roster.length, true)
@@ -1027,7 +1047,7 @@ export function mount(prior, updateBuild) {
                 (f, i) => `
               <button id="f${i}" type="button" aria-label="${f.name}" aria-pressed="false" tabindex="-1"
                 class="tile${i === p.fighter ? ' equipped' : ''}${f.name.length > 9 ? ' long-name' : ''}" style="--accent:${f.color}">
-                ${portrait(i)}<span>${f.name}</span>
+                ${portrait(i)}<span>${f.name}<small>${f.role.split(' • ')[0]}</small></span>
               </button>`,
               )
               .join('')}
@@ -1246,7 +1266,9 @@ export function mount(prior, updateBuild) {
           : ''
       content.innerHTML =
         '<div class="row">' +
-        (n.skin === -1 ? portrait(n.kind) : '<canvas id="face" width="90" height="90"></canvas>') +
+        (n.skin === -1
+          ? portrait(n.kind).replace('<canvas ', '<canvas data-resident ')
+          : '<canvas id="face" width="90" height="90"></canvas>') +
         '<div><h2>' +
         escape(n.role.charAt(0).toUpperCase() + n.role.slice(1)) +
         (n.activity ? ' · ' + escape(n.activity) : '') +
@@ -1406,7 +1428,7 @@ export function mount(prior, updateBuild) {
                     '<div class="score"><b>' +
                     pad(i + 1) +
                     '</b>' +
-                    portrait(r.fighter) +
+                    portrait(roster[r.fighter] ? r.fighter : 0) +
                     escape(r.name) +
                     ' <span class="small">Lv. ' +
                     r.level +
@@ -1498,7 +1520,7 @@ export function mount(prior, updateBuild) {
           )
           .join('') +
         '</div>' +
-        '<p class="small">F opens your full move list. Try any move by clicking its name. Aim with WASD or the arrows. Press B twice without aiming for a unique follow-up. K also works. Hold a direction, then J to tilt. Flick a direction and J together to charge a smash. On a gamepad use the left stick to aim, A to jump, X to attack, B for specials, Y to recover, a bumper to dodge, and the right stick or trigger to smash.</p>' +
+        '<p class="small">Hard hits stretch a 36 m line. Steer back or land to survive. When the line turns gold, press Shift or tap Catch to pull back. F opens your full move list. Try any move by clicking its name. Aim with WASD or the arrows. Press B twice without aiming for a unique follow-up. K also works. Hold a direction, then J to tilt. Flick a direction and J together to charge a smash. On a gamepad use the left stick to aim, A to jump, X to attack, B for specials, Y to recover, a bumper to dodge, and the right stick or trigger to smash.</p>' +
         [
           ['sound', 'Sound effects'],
           ['music', 'Music'],
@@ -1537,6 +1559,7 @@ export function mount(prior, updateBuild) {
   if (prior) {
     ;({ id, profile, online, publicUrl, connected, me, npc, model, marker, rankings } = prior)
     if (profile) {
+      if (!roster[profile.fighter]) profile.fighter = 0
       drawProfile(profile, true)
       $('online').textContent = online + ' online'
       $('dot').classList.toggle('live', connected)
@@ -1546,7 +1569,7 @@ export function mount(prior, updateBuild) {
     }
     if (prior.modal) {
       openPanel(prior.modal)
-      selected = prior.selected
+      selected = roster[prior.selected] ? prior.selected : profile.fighter
       moveTab = prior.moveTab || 'Specials'
       if (modal === 'fighters') renderPanel()
     }

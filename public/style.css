@@ -2397,3 +2397,80 @@ canvas.portrait {
     height: 54px;
   }
 }
+
+/* Eight playable fighters, with the same navigation on touch and keyboard. */
+.roster .tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  align-self: stretch;
+  gap: 9rem;
+}
+.roster .tile {
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    color-mix(in srgb, var(--accent) 38%, #21132b),
+    #23132b 77%
+  );
+}
+.tile::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(130deg, transparent 0 12rem, #fff7b905 12rem 20rem);
+  z-index: -2;
+}
+.roster .tile .portrait {
+  height: calc(100% - 53rem);
+  object-fit: contain;
+  image-rendering: pixelated;
+  top: 7rem;
+}
+.roster .tile span {
+  padding: 8rem 0;
+  line-height: 1;
+  font-size: 25rem;
+}
+.tile span small {
+  display: block;
+  font-size: 18rem;
+  line-height: 1.1;
+  color: var(--accent);
+  padding-top: 3rem;
+}
+.tile.selected span small {
+  color: #573343;
+}
+@media (max-aspect-ratio: 1/1) {
+  .roster .tiles {
+    height: clamp(160px, 31dvh, 345px);
+    gap: 5rem;
+  }
+  .roster .tile span {
+    font-size: min(17rem, 3.55vw);
+    padding: 4rem 0;
+  }
+  .roster .tile span small {
+    display: none;
+  }
+  .roster .tile .portrait {
+    height: calc(100% - 25rem);
+    top: 0;
+  }
+}
+@media (max-height: 570px) and (min-aspect-ratio: 1/1) {
+  .roster .tiles {
+    gap: 5rem;
+  }
+  .roster .tile span {
+    font-size: min(22rem, 4.4dvh);
+    padding: 4rem 0;
+  }
+  .tile span small {
+    font-size: min(16rem, 3.4dvh);
+  }
+  .roster .tile .portrait {
+    height: calc(100% - 44rem);
+    top: 1rem;
+  }
+}

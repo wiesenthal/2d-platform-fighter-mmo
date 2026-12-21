@@ -1,9 +1,28 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Landscape } from '../public/world.js'
-import { Scenery } from '../public/scenery.js'
+import { Scenery, FrameBudget } from '../public/scenery.js'
 import { followCamera } from '../public/playback.js'
 
+test('sustained render pressure reduces pixel load, isolated spikes and background pauses do not', () => {
+  const budget = new FrameBudget()
+  const frames = (n, delta, work) => {
+    for (let i = 0; i < n; i++) budget.sample(delta, work)
+  }
+  frames(120, 42, 1)
+  frames(1, 65, 33)
+  frames(1, 9000, 30)
+  frames(120, 16, 1)
+  assert.equal(budget.scale, 1)
+  frames(75, 29, 13)
+  assert(budget.scale < 1)
+  frames(300, 29, 13)
+  assert.equal(budget.scale, 0.75)
+  frames(60, 16, 1)
+  assert.equal(budget.scale, 0.75)
+  frames(1600, 16, 1)
+  assert.equal(budget.scale, 1)
+})
 test('a runner at 600 m east stays at the same screen offset through dropped frames', () => {
   for (const origin of [0, 12000, -12000, 1200000]) {
     const speed = 430

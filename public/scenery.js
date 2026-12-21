@@ -6,6 +6,35 @@ const height = 1080,
   horizon = -135,
   capacity = 8
 const topBand = (y) => Math.max(-1, Math.min(1, Math.floor((y - horizon) / height)))
+// Measure load over multiple frames. A single hit, asset load or tab switch
+// should never change the resolution. Recover slowly to avoid oscillation.
+export class FrameBudget {
+  level = 0
+  elapsed = 0
+  late = 0
+  clear = 0
+  sample(delta, paint) {
+    if (delta <= 0 || delta > 250) {
+      this.clear = this.late = this.elapsed = 0
+      return false
+    }
+    this.elapsed += delta
+    if (delta > 22 && paint > 6) this.late += delta
+    if (this.elapsed < 1800) return false
+    const over = this.late / this.elapsed
+    this.late = this.elapsed = 0
+    this.clear = over < 0.04 ? this.clear + 1 : 0
+    if (over > 0.2 && this.level < 2) this.level++
+    else if (this.level && this.clear >= 6) this.level--
+    else return false
+    this.clear = 0
+    return true
+  }
+  get scale() {
+    return [1, 0.86, 0.75][this.level]
+  }
+}
+
 export class Scenery {
   constructor(map, land, revision) {
     this.map = map

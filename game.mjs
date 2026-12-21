@@ -18,6 +18,9 @@ import { reachable, craft, trade, demolish, gather, nearbyChanges } from './econ
 import { WebSocket } from 'ws'
 import { Landscape } from './public/world.js'
 
+// Keep a returning player's inventory and history even when a slot has retired.
+const playableId = (id) => (Number.isInteger(id) && roster[id] ? id : 0)
+
 const root = fileURLToPath(new URL('./public/', import.meta.url))
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -173,6 +176,16 @@ export function install(runtime, restartModel = false) {
       const original = home.residents.find((n) => n.id === f.id)
       if (original) f.persona = personality(original, road.map)
     }
+  // Existing live sessions keep their progress, with a valid fighter after a roster change.
+  for (const s of sessions.values()) {
+    if (playableId(s.p.fighter) !== s.p.fighter) {
+      s.f.kind = s.p.fighter = 0
+      s.f.attack = null
+      s.f.combo = s.f.followTime = 0
+      update(s)
+    }
+  }
+  road.shots = road.shots.filter((s) => roster[s.kind] && s.art)
   road.store.saveLife = saveLife
   road.effects = chronicle.effects
   road.store.bossFell = (boss) =>
@@ -237,7 +250,7 @@ export function install(runtime, restartModel = false) {
     for (const s of sessions.values()) s.section = null
   }
   const aliases = [
-    'Kitsu',
+    'Wren',
     'Reed',
     'Flint',
     'Lark',
@@ -259,13 +272,15 @@ export function install(runtime, restartModel = false) {
     const name =
       aliases[(id - 1) % aliases.length] + (id > aliases.length ? String(Math.ceil(id / aliases.length)) : '')
     const p = record ? JSON.parse(record.data) : newProfile(name)
+    const retired = p.fighter !== playableId(p.fighter)
+    if (retired) p.fighter = 0
     p.uid ??= randomBytes(8).toString('hex')
     const s = {
       id,
       p,
       token,
       sock,
-      dirty: !record,
+      dirty: !record || retired,
       chat: 0,
       change: 0,
       rank: 0,
@@ -510,7 +525,7 @@ export function install(runtime, restartModel = false) {
           t: 'leaders',
           rows: best.all().map((row) => {
             const { name, level, kos, fighter } = JSON.parse(row.data)
-            return { name, level, kos, fighter }
+            return { name, level, kos, fighter: playableId(fighter) }
           }),
         })
         break
@@ -610,12 +625,16 @@ export function install(runtime, restartModel = false) {
     const now = performance.now()
     elapsed += Math.min(0.15, (now - prior) / 1000)
     prior = now
+    // A delayed timer can owe several physics steps. Only publish the newest
+    // state, retaining all of their events for this snapshot.
+    let publish = false
     while (elapsed >= step) {
       elapsed -= step
       if (!sessions.size) continue
       road.tick()
-      if (++tick % 2 === 0) stream()
+      if (++tick % 2 === 0) publish = true
     }
+    if (publish) stream()
   }
   function routine() {
     for (const [id, until] of Object.entries(road.collected))

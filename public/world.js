@@ -1,73 +1,4 @@
-import { withStyle } from './styles.js'
-import { challengers } from './challengers.js'
-
-export const roster = [
-  {
-    name: 'Kitsu',
-    role: 'Fox duelist',
-    color: '#ff7449',
-    speed: 430,
-    mass: 1,
-    jump: 960,
-    reach: 139,
-    power: 10,
-    cooldown: 1.45,
-    move: 'Foxfire',
-    side: ['Crossfire', 'Cut through a rival. A hit shortens the cooldown.'],
-    low: ['Cinder Trap', 'Plant an ember that explodes when approached.'],
-    heavy: ['Sun Cleave', 'Charge a long, launching sword strike.'],
-    detail: 'Throw a blazing wisp straight ahead. Chase it down with a dash, then finish with your sword.',
-  },
-  {
-    name: 'Goro',
-    role: 'Oni bruiser',
-    color: '#de8aff',
-    speed: 350,
-    mass: 1.19,
-    jump: 910,
-    reach: 121,
-    power: 14,
-    cooldown: 2.1,
-    move: 'Iron Rush',
-    side: ['Anchor Chain', 'Hook a rival and pull them into punching range.'],
-    low: ['Fault Line', 'Send two shockwaves along the ground.'],
-    heavy: ['Bell Crusher', 'Lift rivals with a charged uppercut.'],
-    detail: 'Charge through attacks with an armored shoulder strike. Your weight makes you harder to launch.',
-  },
-  {
-    name: 'Nami',
-    role: 'Mist weaver',
-    color: '#66ffce',
-    speed: 385,
-    mass: 0.92,
-    jump: 980,
-    reach: 128,
-    power: 9,
-    cooldown: 2.5,
-    move: 'Tide Orb',
-    side: ['Undertow', 'Slip forward, dragging rivals through your wake.'],
-    low: ['Whirlpool', 'Draw rivals in, then blast them upward.'],
-    heavy: ['Deep Freeze', 'Launch and slow everyone in reach.'],
-    detail: 'Weave a slow, piercing orb. Every rival it touches is slowed for a moment.',
-  },
-  {
-    name: 'Rook',
-    role: 'Storm crow',
-    color: '#74d9ff',
-    speed: 490,
-    mass: 0.89,
-    jump: 1010,
-    reach: 112,
-    power: 9,
-    cooldown: 1.8,
-    move: 'Feather Fan',
-    side: ['Return Flight', 'Throw a crescent that cuts again on its way back.'],
-    low: ['Skyfall', 'Vault backward as five blades rain down.'],
-    heavy: ['Gale Break', 'Blast a rival sideways across the road.'],
-    detail: 'Toss three blades at different angles. Use your speed to catch rivals in the air.',
-  },
-  ...challengers,
-].map(withStyle)
+export { roster } from './fighters.js'
 export const trails = [
   { name: 'Classic', color: null, cost: 0, level: 1 },
   { name: 'Gold dust', color: '#ffce39', cost: 35, level: 1 },
@@ -281,6 +212,10 @@ export const names = {
 }
 export const distance = (x) =>
   Math.abs(Math.round(x / 20)) + ' m' + (Math.abs(x) < 10 ? '' : x < 0 ? ' W' : ' E')
+// A shock tether follows a single hit. Only the launched fighter is bound.
+export const tetherLength = 720
+export const tetherSeconds = 1.35
+export const catchDistance = tetherLength * 0.34
 export const width = 1080
 export const indexOf = (x) => Math.floor((x + width / 2) / width)
 export const elevation = (dy) =>

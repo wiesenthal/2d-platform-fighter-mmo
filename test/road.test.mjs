@@ -138,7 +138,10 @@ test('boss rewards all contributors, including the first hitter', () => {
   b.hit(f, boss, 'attack', 1)
   boss.damage = bossGoal(boss.level) - 5
   b.hit(g, boss, 'attack', 1)
-  ticks(b, 44)
+  ticks(b, 12)
+  assert(!boss.dead && !p.bosses)
+  b.hit(g, boss, 'power', 1, 1)
+  ticks(b, 60)
   assert.equal(p.bosses, 1)
   assert.equal(g.profile.bosses, 1)
   assert.equal(g.profile.bag.ash, 3)

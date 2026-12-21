@@ -33,7 +33,16 @@ export function preview(kind, move, rival = false) {
     f.vy = -103
   }
   if (rival) {
-    const followRange = { thunder: 102, hex: 101, palm: 145, stone: 166, fang: 157, drum: 183 }
+    const followRange = {
+      shell: 135,
+      silk: 98,
+      stone: 136,
+      magnet: 328,
+      thruster: 269,
+      frill: 348,
+      arrow: 513,
+      fork: 386,
+    }
     const position =
       {
         backAir: -85,
@@ -57,7 +66,6 @@ export function preview(kind, move, rival = false) {
   if (smashes.has(move)) f.mask = keys.power
   if (move === 'attack') f.mask = keys.attack
   match.start(f, move === 'follow' ? 'special' : move)
-  if (move === 'follow' && roster[kind].discipline.weapon === 'fox') match.input(f, keys.right)
   const sequence = []
   const length =
     move === 'follow'

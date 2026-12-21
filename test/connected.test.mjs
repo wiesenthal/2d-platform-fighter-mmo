@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
 import { Battle, newProfile } from '../battle.mjs'
 import { offer, favor } from '../stories.mjs'
 
@@ -31,6 +32,41 @@ async function stop(server) {
     await once(server, 'exit')
   }
 }
+test('retired saves and offline rankings keep progress with a playable portrait', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fighter-save-'))
+  const file = join(dir, 'state.sqlite')
+  let world
+  try {
+    world = await launch(file)
+    const first = await joinWorld(world.origin)
+    await stop(world.server)
+    const db = new DatabaseSync(file)
+    const row = db.prepare('SELECT data FROM players WHERE token=?').get(first.token)
+    const p = JSON.parse(row.data)
+    p.fighter = 35
+    p.kos = 77
+    p.bag.wood = 28
+    db.prepare('UPDATE players SET data=?,kos=? WHERE token=?').run(JSON.stringify(p), p.kos, first.token)
+    db.close()
+    world = await launch(file)
+    const other = await joinWorld(world.origin)
+    other.send({ t: 'leaders' })
+    await until(() => other.messages.some((m) => m.t === 'leaders'))
+    const [leader] = other.messages.find((m) => m.t === 'leaders').rows
+    assert.equal(leader.fighter, 0)
+    assert.equal(leader.kos, 77)
+    const player = await joinWorld(world.origin, first.token)
+    assert.equal(player.p.uid, p.uid)
+    assert.equal(player.p.bag.wood, 28)
+    assert.equal(player.p.kos, 77)
+    assert.equal(player.me[1], 0)
+    player.socket.close()
+    other.socket.close()
+  } finally {
+    if (world) await stop(world.server)
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 async function joinWorld(origin, token) {
   const socket = new WebSocket(origin.replace('http', 'ws') + '/play')
   const client = { socket, send: (m) => socket.send(JSON.stringify(m)), messages: [] }
@@ -64,14 +100,17 @@ test(
       assert.equal(a.me[7], 19)
       assert.equal(a.messages.find((m) => m.t === 'chat').text, 'At the shrine')
       b.send({ t: 'hero', name: b.p.name, kind: 35 })
-      await until(() => b.me[1] === 35 && b.messages.some((m) => m.t === 'saved'))
+      await wait(160)
+      assert.equal(b.me[1], 0)
+      b.send({ t: 'hero', name: b.p.name, kind: 7 })
+      await until(() => b.me[1] === 7 && b.messages.some((m) => m.t === 'saved'))
       await stop(world.server)
       world = await launch(file)
       const c = await joinWorld(world.origin, b.token)
       assert.equal(c.seed, b.seed)
       assert.equal(c.p.name, b.p.name)
       assert.equal(c.p.damage, 19)
-      assert.equal(c.p.fighter, 35)
+      assert.equal(c.p.fighter, 7)
       assert.deepEqual(c.p.bag, b.p.bag)
       assert.equal(c.p.uid, b.p.uid)
       c.socket.close()
@@ -152,15 +191,18 @@ test(
       await until(() => a.me[3] > 65)
       a.send({ t: 'i', mask: 0 })
       const before = a.me[3]
-      const file = join(dir, 'public', 'world.js')
+      const file = join(dir, 'public', 'fighters.js')
       const source = readFileSync(file, 'utf8')
-      writeFileSync(file, source.replace('speed: 430', 'speed: 411'))
+      writeFileSync(file, source.replace('385', '388'))
       await until(() => a.messages.some((m) => m.t === 'build' && m.client))
-      const code = await (await fetch(origin + '/world.js')).text()
-      assert.match(code, /speed: 411/)
+      const code = await (await fetch(origin + '/fighters.js')).text()
+      assert.match(code, /388/)
       assert.equal(a.socket.readyState, WebSocket.OPEN)
       assert.equal(a.messages.filter((m) => m.t === 'hello').length, 1)
       assert(a.me[3] >= before)
+      a.send({ t: 'i', mask: 2 })
+      await until(() => a.me[21] === 388)
+      a.send({ t: 'i', mask: 0 })
       a.send({ t: 'atlas', center: 0 })
       await until(() => a.messages.find((m) => m.t === 'atlas')?.people.some((f) => f.key === a.id))
       a.socket.close()

@@ -50,18 +50,18 @@ function duel(kind, move, distance = 85) {
   return hits
 }
 
-test('Up B takes 36 distinct paths with eleven kinds of movement', () => {
+test('Up B takes eight distinct paths with eight kinds of movement', () => {
   const paths = roster.map((f, i) =>
     preview(i, 'rise')
       .slice(0, 24)
       .map(([r]) => r.slice(3, 5)),
   )
   assert.equal(new Set(paths.map((p) => JSON.stringify(p))).size, roster.length)
-  assert.equal(new Set(roster.map((f) => f.style.path)).size, 11)
-  assert(paths[1].every(([x]) => x === 0))
-  assert(paths[3].at(-1)[0] > 235)
-  assert(paths[9][2][0] < 0 && paths[9].at(-1)[0] > 0)
-  assert(paths[17][10][1] < paths[17][6][1] - 60)
+  assert.equal(new Set(roster.map((f) => f.style.path)).size, 8)
+  assert(paths[5].every(([x]) => x <= 25))
+  assert(paths[7].at(-1)[0] > 370)
+  assert(paths[1][12][0] > paths[1].at(-1)[0] + 80)
+  assert(paths[3][5][0] > paths[3][10][0] && paths[3][10][0] < paths[3][16][0])
   for (const [i, path] of paths.entries()) {
     assert(path.at(-1)[1] < path[0][1] - 110, roster[i].name)
   }
@@ -69,7 +69,7 @@ test('Up B takes 36 distinct paths with eleven kinds of movement', () => {
 
 test('every side and down special has a unique cast even ignoring the name and description', () => {
   for (const slot of ['side', 'low']) {
-    const specials = roster.slice(4).map((f) => f.kit[slot])
+    const specials = roster.map((f) => f.kit[slot])
     const casts = specials.map(({ name, detail, ...params }) =>
       JSON.stringify(params, Object.keys(params).sort()),
     )
@@ -116,19 +116,16 @@ test('every fighter connects at normal spacing with directional ground and air a
 
 test('different forms change spacing, hit count and launches with identical controls', () => {
   const side = (kind) => duel(kind, 'tilt', 88)
-  assert.equal(side(0)[0].dash, 0)
-  assert(side(1)[0].tick > side(0)[0].tick)
-  assert(side(2)[0].vx < 0)
-  assert(side(3)[0].selfY < 0)
-  assert(side(4)[0].slow > 1)
-  for (const i of [5, 17]) {
+  assert.equal(side(1)[0].dash, 0)
+  assert(side(2)[0].tick > side(3)[0].tick)
+  assert(side(3)[0].vx < -700)
+  assert(side(7)[0].selfY < 0)
+  for (const i of [5, 6]) {
     const [first, second] = side(i)
     assert(second.tick > first.tick + 3 && second.damage > first.damage)
   }
-  const long = duel(8, 'tilt', Math.ceil(roster[8].reach * 1.46))[0]
-  assert(long.damage > side(8)[0].damage && long.vx > side(8)[0].vx)
-  assert(side(27)[0].vx < -700)
-  assert(duel(1, 'forwardAir')[0].vy > 900)
-  assert(duel(3, 'forwardAir')[0].selfY < -600)
-  assert(duel(28, 'forwardAir')[0].selfX < -850)
+  const long = duel(4, 'tilt', Math.ceil(roster[4].reach * 1.46))[0]
+  assert(long.damage > side(4)[0].damage && long.vx > side(4)[0].vx)
+  assert(duel(2, 'forwardAir')[0].vy > 900)
+  assert(duel(7, 'forwardAir')[0].selfY < -600)
 })

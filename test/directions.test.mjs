@@ -58,7 +58,7 @@ test('up aim never burns a jump, a short buffered chord survives early release a
   assert.equal(a.jumps, 2)
   assert.equal(a.ground, 0)
   step(k.special)
-  step(0, 14)
+  step(0, 17)
   road.input(a, k.up)
   road.input(a, k.up | k.special)
   road.input(a, 0)
@@ -94,7 +94,7 @@ test('flick + attack, held tilt and right-stick releases use the expected charge
   f.step(k.right | k.attack)
   assert.equal(f.a.attack.move, 'dashAttack')
 })
-test('all 36 fighters can use up B with no jumps left and choose all five aerials relative to either facing', () => {
+test('all eight fighters can use up B with no jumps left and choose all five aerials relative to either facing', () => {
   for (const kind of roster.keys()) {
     for (const face of [-1, 1]) {
       const forwards = face > 0 ? k.right : k.left,
@@ -142,7 +142,7 @@ test('an overhead hit launches upward, and down smash sweeps both sides on diffe
   f.step(k.up | k.attack)
   f.step(0, 9)
   assert(target.damage > 0 && target.vy < 0)
-  const g = fixture()
+  const g = fixture(1)
   const right = g.spawn(2, 128),
     left = g.spawn(3, -128)
   g.step(k.power | k.down, 18)

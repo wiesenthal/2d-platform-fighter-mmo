@@ -19,7 +19,7 @@ function solo(kind, face = 1) {
   return { b, f, step }
 }
 
-test('all 36 weapon silhouettes differ even after removing reach, size, color, pose and timing', () => {
+test('all eight weapon silhouettes differ even after removing reach, size, color, pose and timing', () => {
   for (const move of [
     'jab1',
     'jab2',
@@ -146,43 +146,40 @@ test('tap twice during startup, hold, expired follow and directional B are disti
   }
 })
 
-test('flashback respects facing, cast location, and prediction after a network snapshot', () => {
+test('a relay reversal respects facing and prediction from a mid-sprint snapshot', () => {
   for (const face of [-1, 1]) {
-    const { b, f, step } = solo(0, face)
-    step(keys.special, 8)
-    const x = f.x
-    step(face === 1 ? keys.right : keys.left, 19)
-    assert((f.x - x) * face > 38)
+    const { b, f, step } = solo(7, face)
+    step(keys.special, 12)
+    assert(f.vx * face > 1000)
+    step(0, 2)
     const sim = new Prediction(b.map)
     sim.buildings = []
-    const copy = readOwner({ key: 1, kind: 0, face, ground: f.ground }, ownerState(f))
+    const copy = readOwner(
+      { key: 1, kind: 7, face, ground: f.ground, attack: { move: 'special' } },
+      ownerState(f),
+    )
     sim.input(copy, keys.special)
-    step(keys.special, 3)
-    for (let i = 0; i < 3; i++) sim.update(copy)
-    assert.equal(f.x, x)
-    assert.deepEqual([copy.x, copy.y, copy.followTime], [f.x, f.y, 0])
-    const trail = b.shots.find((s) => s.art?.pattern === 'blink')
-    assert(trail && trail.radius > 0)
+    step(keys.special, 4)
+    for (let i = 0; i < 4; i++) sim.update(copy)
+    assert(f.vx * face < -1000)
+    assert.deepEqual([copy.x, copy.y, copy.vx, copy.followTime], [f.x, f.y, f.vx, 0])
   }
 })
 
-test('Goro can brake mid-rush, Nami detonates at her orb and Rook recalls only neutral feathers', () => {
-  const g = solo(1)
-  g.step(keys.special, 10)
-  g.step(0)
-  g.step(keys.special, 3)
-  assert(g.f.x < 230 && g.f.vx === 0 && g.b.shots[0].art.pattern === 'pulse')
-  const n = solo(2)
-  n.step(keys.special, 13)
-  n.step(0)
-  const x = n.b.shots[0].x
-  n.step(keys.special, 3)
-  assert(n.b.shots[0].art.pattern === 'well' && Math.abs(n.b.shots[0].x - x) < 22)
-  const r = solo(3)
-  r.step(keys.special, 13)
-  r.step(0)
-  const first = r.b.shots[0]
-  first.hit.add(7)
-  r.step(keys.special, 3)
-  assert(r.b.shots.length === 3 && r.b.shots.every((s) => s.type === 'return' && s.vx < 0 && !s.hit.size))
+test('a second neutral input consumes live shots and transforms their pattern', () => {
+  for (const [kind, first, after, count] of [
+    [0, 'bounce', 'spout', 3],
+    [4, 'lance', 'fan', 5],
+    [5, 'orbit', 'bounce', 1],
+    [6, 'seek', 'pulse', 2],
+  ]) {
+    const { b, step } = solo(kind)
+    step(keys.special, 14)
+    step(0)
+    const start = [...b.shots]
+    assert(start.length && start.every((s) => s.neutral && s.art.pattern === first))
+    step(keys.special, 4)
+    assert.equal(b.shots.length, count, first)
+    assert(b.shots.every((s) => !start.includes(s) && s.art.pattern === after))
+  }
 })

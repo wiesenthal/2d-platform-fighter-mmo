@@ -49,43 +49,39 @@ test('a timed parry stops melee and reflects a wisp back at its owner', () => {
     else assert.equal(a.damage, 19)
   }
 })
-test('side inputs cause a pass-through, pull, blink and returning blade', () => {
-  for (const kind of [0, 1, 2, 3]) {
-    const { a, t, b, press } = fight(kind, kind === 1 ? 290 : 140)
+test('side inputs can toss behind, spring into the air, grapple or blink', () => {
+  for (const kind of [2, 3, 4, 7]) {
+    const { a, t, press } = fight(kind, kind === 4 ? 290 : 140)
     press(k.right, 2)
-    press(k.right | k.special, 14)
-    assert(t.damage > 0)
-    if (kind === 0) assert(a.x > t.x && a.specialCd < 0.53)
-    if (kind === 1) {
-      assert(t.vx < 0)
-      press(0, 11)
-      assert(Math.abs(a.x - t.x) < 110)
-    }
-    if (kind === 2) assert(a.x > 270 && t.slow > 0 && t.damage === 15)
-    if (kind === 3) {
-      press(0, 21)
-      assert(b.shots.some((s) => s.returning && s.vx < 0))
-    }
+    press(k.right | k.special, 15)
+    assert(t.damage > 0, roster[kind].name)
+    if (kind === 2) assert(a.x > t.x && t.vx < 0)
+    if (kind === 3) assert(a.vy < -300 && a.jumps > 0)
+    if (kind === 4) assert(a.vx > 900)
+    if (kind === 7) assert(a.x > 270 && t.damage === 13)
   }
 })
-test('all four down specials create distinct hazards and hit in live combat', () => {
-  for (const [kind, shape] of ['mine', 'quake', 'vortex', 'rain'].entries()) {
-    const { b, t, press } = fight(kind, 135)
-    press(k.down | k.special, 10)
-    assert(b.shots.some((s) => s.type === shape))
-    press(0, 72)
-    assert(t.damage > 0, shape)
+test('every down special creates its own hazard and hits in live combat', () => {
+  for (const [kind, shape] of ['well', 'pulse', 'wave', 'trap', 'trap', 'spout', 'trap', 'trap'].entries()) {
+    const { b, t, press } = fight(kind, 100)
+    let seen = false
+    for (let tick = 0; tick < 80; tick++) {
+      press(tick < 8 ? k.down | k.special : 0)
+      seen ||= b.shots.some((s) => s.art?.pattern === shape)
+    }
+    assert(seen, roster[kind].name)
+    assert(t.damage > 0, roster[kind].name)
   }
 })
-test('aerial kick recharges recovery, while an airborne hammer spikes downward', () => {
-  for (const kind of [3, 1]) {
+test('aerial kick recharges recovery, while an airborne shell spikes downward', () => {
+  for (const kind of [3, 2]) {
     const { a, t, press } = fight(kind, 80)
     a.ground = t.ground = -1
     a.y = t.y = 370
     a.riseCd = 0.7
     press(k.attack, 9)
     assert(t.damage > 0)
-    if (kind === 1) assert(t.vy > 1000)
+    if (kind === 2) assert(t.vy > 1000)
     if (kind === 3) assert(a.riseCd === 0 && a.vy < 0)
   }
 })

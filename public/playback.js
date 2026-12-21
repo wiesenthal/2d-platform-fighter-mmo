@@ -218,6 +218,7 @@ export class Prediction extends Movement {
       vx: f.vx,
       vy: f.vy,
       inv: f.inv * 1000,
+      tether: f.launchTime ? [f.launchX, f.launchY, f.launchTime * 1000] : null,
       attack: f.attack,
       charge: Math.round((f.attack?.charge || 0) * 100),
       since: this.since,

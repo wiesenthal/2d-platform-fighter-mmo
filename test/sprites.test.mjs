@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { actionSheet, arrivalSheet, sceneryCells } from '../public/sheets.js'
 import { roster } from '../public/world.js'
-import { artIndex } from '../public/motion.js'
+import { artIndex, heroArt } from '../public/motion.js'
 
 function checkSheet(name, sheet) {
   const data = readFileSync(new URL('../public/art/' + name + '.webp', import.meta.url))
@@ -17,17 +17,17 @@ function checkSheet(name, sheet) {
   return data.length
 }
 
-test('the opening sheet fits every selectable fighter, residents and walkable terrain in one transfer', () => {
-  const sheet = arrivalSheet(roster.length)
+test('the opening world sheet fits residents and walkable terrain in one transfer', () => {
+  const sheet = arrivalSheet(heroArt)
   assert(checkSheet('arrival', sheet) < 512 * 1024)
-  for (const k of roster.keys()) assert.deepEqual(sheet.cells[k], actionSheet(k).cells[0])
-  assert.deepEqual(sheet.cells.slice(roster.length), sceneryCells)
+  for (let k = 0; k < heroArt; k++) assert.deepEqual(sheet.cells[k], actionSheet(k).cells[0])
+  assert.deepEqual(sheet.cells.slice(heroArt), sceneryCells)
   for (const name of ['terrain', 'island', 'town', 'props', 'beasts', 'folk'])
     assert(sceneryCells.some((cell) => cell.source === name))
 })
 
 test('every action sheet includes the original poses for one fighter', () => {
-  for (const k of roster.keys()) {
+  for (let k = 0; k < 16; k++) {
     const sheet = actionSheet(k)
     checkSheet('fighter' + k, sheet)
     const tracks = new Set(sheet.cells.map((cell) => cell.pose))
@@ -51,24 +51,10 @@ test('every action sheet includes the original poses for one fighter', () => {
 })
 
 test('wild spirits and villagers use their own matching fighter sprites', () => {
-  const names = [
-    'Pip',
-    'Mori',
-    'Anko',
-    'Sable',
-    'Raigo',
-    'Iris',
-    'Ashpaw',
-    'Mistfang',
-    'Embermane',
-    'Iron Tusk',
-    'Hollow King',
-    'Storm Dragon',
-  ]
   const skins = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15]
   assert.deepEqual(
-    skins.map((skin) => roster[artIndex({ skin })].name),
-    names,
+    skins.map((skin) => artIndex({ skin })),
+    [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
   )
-  for (const kind of roster.keys()) assert.equal(artIndex({ skin: -1, kind }), kind)
+  for (const kind of roster.keys()) assert.equal(artIndex({ skin: -1, kind }), heroArt + kind)
 })

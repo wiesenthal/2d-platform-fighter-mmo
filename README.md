@@ -6,7 +6,7 @@
 
 **Return to your character** — Use the same browser, device and address. A local copy has its own saved world. Guest profiles do not sync across devices.
 
-![Two visitors at Sunset Shrine in the public world on a phone-sized screen](docs/mobile.jpg)
+![King Lizard at Sunset Shrine on a phone-sized screen](docs/mobile.jpg)
 
 A playable platform fighter in one persistent, procedurally generated world. Towns line the road, the Cloudwalk runs above the rooftops and the Crystal Caves run beneath your feet. All three routes extend east and west. You can fight players, villagers and creatures anywhere, including on a ladder, in town or during a conversation.
 
@@ -24,7 +24,17 @@ Follow side ladders and ropes to reach high chests and crystal deposits. Look fo
 2. Head right from Sunset Shrine to find Goro or left to reach Reedmarket. People move. Get close to someone and press E when their name appears. You can type your own questions about the cracked bell. If several things are close, the on-screen prompts also offer T and Y.
 3. Press Q to claim rewards and read the next chapter. Look for gold sparkles over plants, ore, and treasure. Gather with E, open the bag with G and pitch a camp on open ground. You'll return there after a knockout.
 4. Press M and drag or use the arrow keys to pan the map in any direction. Scroll vertically or hold Shift to scroll horizontally. Zoom with + and −. Home returns the view to you. Select a name or a location, then press Track or Mark to see its direction and distance in the world. Clear removes the marker.
-5. Press F or tap Fighters. All 36 fighters are available immediately. Pick a portrait and press Enter or tap Equip. Keep an eye on your damage percentage. High damage amplifies knockback. Strong strikes can send you out the top of the world, and a fall into a ravine counts as a knockout.
+5. Press F or tap Fighters. All eight fighters are available immediately. Pick a portrait and press Enter or tap Equip. Keep an eye on your damage percentage. Damage amplifies knockback. Escape a launch by steering, landing or spending your dodge.
+
+## Surviving a launch
+
+There are no stage edges. A hard hit draws a line from the point of impact. Crossing its **36 m** arc during the launch means a knockout. Damage, weight, the move and its charge determine how fast you fly. A light jab can leave you standing at 200%.
+
+- **Hold back** against a horizontal hit. Hold down to brake an upward launch. Reach a platform or turn your momentum around to break the line.
+- **Catch** when the line turns gold. Press Shift, a gamepad bumper or the lit Catch button. The pull spends your dodge, so a dash used to approach can leave you vulnerable.
+- **Recover** with Up + B once the initial launch eases. Each recovery takes a different path. Falling into a ravine can still knock you out.
+
+![One hit at 134% with and without a timed catch](docs/launch.jpg)
 
 ## Controls
 
@@ -48,7 +58,7 @@ Follow side ladders and ropes to reach high chests and crystal deposits. Look fo
 | Up special and midair recovery | W + B, ↑ + B or L |
 | Show strike and body hitboxes | V |
 | Parry | S + Shift just before a hit |
-| Dodge dash | Shift |
+| Dash or catch a gold launch line | Shift |
 | Talk, trade, loot, gather and interact | E or the visible action button |
 | Fighters and player name | F |
 | Bag, crafting, construction and trails | G |
@@ -63,58 +73,45 @@ On a touch screen, use the arrows and action buttons. Landscape provides the lar
 
 ## Fighters
 
-Press F to see all 36 fighters and their moves. Click or tap a portrait, or move the selection with the arrow keys. Press Enter, double-click the portrait or use the gold button to equip. The check mark shows your current fighter. Your player name, position, progress and items carry over. Switching removes your active projectiles and preserves cooldowns.
+Press F to see all eight fighters and their moves. Click or tap a portrait, or move the selection with the arrow keys. Press Enter, double-click the portrait or use the gold button to equip. The check mark shows your current fighter. Your player name, position, progress and items carry over. Switching removes your active projectiles and preserves cooldowns.
 
-![Six different three-hit chains using the same J input](docs/hold-j.jpg)
+![Eight fighters and the move viewer](docs/eight-fighters.jpg)
 
 Select Specials, Ground, Air or Smash in the fighter menu and click any move to watch it at 40% speed. Select another portrait to compare the same input. The Rival button toggles a practice opponent and shows the damage you deal. This simulation has no effect on your world. Drag the slider to freeze a frame. Press V or click Hitboxes. Red shows where an attack can connect and cyan shows where the fighter can be hit. The animation and the server evaluate the same moving shapes each simulation step. A glow or spark outside these shapes deals no damage.
 
 Hold J with no direction for a three-hit chain. The finisher can carry, pull, throw, stun or launch the opponent, depending on your fighter. Double-tap a direction and press J for a running attack.
 
-Press B twice for a follow-up. Try moving between presses as Kitsu to cut back to the starting point. As Goro, press B during the rush to brake with a shockwave. Nami turns her traveling orb into a whirlpool. Rook calls remaining feathers back for another hit. The Special button lights up while a follow-up is available.
+Press B twice for a follow-up. King Lizard erupts pillars at his seed. Archera splits a bolt into five thorns. Captain Man reverses his sprint into a kick. The Special button lights up while the second input is available.
 
 All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. After a jab, sweep or aerial strike connects, you can interrupt the recovery with a jump, dash, L or a special. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
 
 | Fighter | Hold J | Double-tap side + J | B | B B | Side + B | Down + B | Neutral air | Up + B | Side smash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Kitsu | Foxfire Cuts | Flash Cut | Foxfire | Flashback | Crossfire | Cinder Trap | Tailspin | Flame Spiral | Sun Cleave |
-| Goro | Bell Ringer | Bell Tower | Iron Rush | Dead Stop | Anchor Chain | Fault Line | Anvil Drop | Skybreaker | Bell Crusher |
-| Nami | Rip Current | Undercurrent | Tide Orb | Riptide | Undertow | Whirlpool | Mist Step | Wellspring | Deep Freeze |
-| Rook | Crow Steps | Crow Hop | Feather Fan | Flock Recall | Return Flight | Skyfall | Talon Kick | Jetstream | Gale Break |
-| Pip | Bud and Thorn | Bramble Slide | Seed Skip | Wild Growth | Bramble vault | Briar snare | Dandelion | Seedling Step | Bitter Bloom |
-| Mori | Small Change | Pickpocket | Loose Change | Liquidate | Wheel kick | Coin fuse | Coin Toss | Purse Swing | Cash Out |
-| Anko | Forge Rhythm | Drop Forge | Kiln Breaker | Bellows | Forge ram | Aftershock | Hot Rivet | Forge Lift | Drop Hammer |
-| Sable | Scabbard Draw | Draw and Pass | Last Light | Afterimage | Crescent | Steel halo | Blind Side | Moon Gate | Sheath Cut |
-| Raigo | Pike Drill | Cavalry | King’s Reach | Plant the Flag | Banner lance | Spear line | Pennant | Standard Vault | Lion’s Standard |
-| Iris | Lunar Cycle | Eclipse Step | Eclipse | Swap Orbit | Moon gate | Nightfall | Dark Side | Lunar Parallax | Omen |
-| Ashpaw | Hot Paws | Flint Leap | Coal Pounce | Backdraft | Skipping coal | Flare pit | Flint Skip | Coal Skip | Tail Flare |
-| Mistfang | Frostbite | Ice Slide | Pale Hunt | Ice Trail | Whiteout | Cold breath | Snow Roll | Frost Fang | Winter Bite |
-| Embermane | Lion Heart | Pride Pounce | Wildfire | Wild Landing | Furnace leap | Roar | Fire Wheel | Cinder Wheel | Furnace Roar |
-| Iron Tusk | Rampart Breaker | Gore | Rampage | Wheel Around | Tusk hook | Stomp | Tusk Flip | Siege Ramp | Gate Crasher |
-| Hollow King | Debt Collector | Grave Robber | Soul Reaper | Soul Tithe | Grave passage | Royal summons | Harvest | Royal Decree | Last Rites |
-| Storm Dragon | Storm Front | Forked Bolt | Thunder Road | Sky Split | Thunder sail | Cloud fracture | Storm Dive | Storm Wing | Thunderjaw |
-| Rin | First Blood | Lunge and Recover | Crimson Arc | Cross Stitch | Flash cut | Flame pillars | Scarlet Stitch | Scarlet Arch | Heartfire |
-| Bolt | Ratchet Combo | Ejector | Rocket Fist | Remote Trigger | Piston drive | Magnet lock | Flywheel | Second Gear | Overdrive |
-| Hex | Cat Scratch | Cat Leap | Nine Lives | Familiar Call | Black cats | Borrowed breath | Lucky Stars | Cat’s Cradle | Bad Luck |
-| Tao | Three Seals | Mountain Gate | Open Palm | Stillness | Temple wheel | Temple tremor | Mountain Palm | Temple Step | Temple Bell |
-| Skip | Flycatcher | Reed Swing | Tongue Lash | Pond Hop | Reed blade | Lily pad | Lily Leap | Reed Switch | Lily Strike |
-| Sol | Sun Salute | Sunrise | Daybreak | Supernova | Sun shield | Solar orbit | Corona | Sun halo | High Noon |
-| Scarab | Horn Lock | Shell Charge | Horn Toss | Shell Guard | Horn drill | Shell shock | Horn Drill | Horn Jack | Shell Split |
-| Yule | Bow String | Frost Step | Rime Arrow | Shatter | Ice fan | Hail curtain | Snow Flurry | Ice Notch | Ice Rack |
-| Tide | Anchor Chain | Keelhaul | Broadside | Powder Keg | Boarding line | Keg toss | Rigging Swing | Mast Swing | Keelhaul |
-| Luma | Firefly Trail | Will-o’-Wisp | Lantern Dance | Release Lights | Guiding light | Lantern guard | Night Flight | Lamp Drift | Star Dust |
-| Crag | Stone Mason | Landslide | Rock Garden | Raise Wall | Rockslide | Stone spur | Meteorite | Bedrock | Landslide |
-| Viper | Forked Tongue | Sidewinder | Venom Spit | Reel In | Shed skin | Snakebite | Shed Scales | Sidewinder | Coil Break |
-| Nova | Ignition | Afterburner | Launch Pad | Boost Chase | Rail launch | Separation | Thruster Roll | Stage Two | Blast Off |
-| Kite | Wind Cutter | Loop the Loop | Wing Shear | Wing Swap | Wind shear | Feather fall | Tailwind | Thermal | Slip Wing |
-| Oak | Three Knots | Vaulting Pole | Bamboo Flute | Bamboo Cage | Split staff | Snaring root | Bamboo Rotor | Canopy | Old Growth |
-| Fin | Feeding Frenzy | Chum Run | Undertow Bite | Breach Dive | Riptide | Deep current | Deep Bite | Rip Current | Breaker |
-| Mochi | Sticky Fingers | Gumball | Gum Drops | Slingshot | Gum roll | Pop pop | Taffy Spin | Gum Bounce | Sugar Rush |
-| Veil | Fan Dance | Silk Switch | Paper Parade | Paper Storm | Silk shuttle | Silk screen | Pirouette | Silk Waltz | Encore |
-| Cinder | Blacksmith’s Oath | Slag Drop | Falling Coals | Kindle | Oath charge | Ember line | Cinder Fall | Ash Column | Burning Oath |
-| Echo | Triplet | Backbeat | Double Beat | Reprise | Rim shot | Downbeat | Offbeat | Drum step | Final Beat |
+| King Lizard | Sunset Coil | Gilded Slide | Amber Seed | Break the Seed | Scale Train | Sinking Sand | Dust Devil | Sand Throne | Sunken Gate |
+| Mike | Forged in Three | Drawbridge | Bell Stroke | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
+| Turtle Lord | Reef Breaker | Undertow | Riptide Grip | Pearl Drop | Surf Break | Rising Tide | Island Drop | Spouting Reef | Breaker |
+| Sexa | Silk Reels | Quickstep | Silk Steps | Encore | Air Partner | Chrysalis | Moon Dance | Night Waltz | Unravel |
+| Archera | Grove Keeper | Switchback | Heartwood | Branch Point | Grapevine | Tripwire | Fletching | Canopy Line | Longthorn |
+| Troll | Crag Splitter | Rockslide | Millstone | Loose Boulder | Basalt Break | Open Quarry | Avalanche | Uproot | Mountain Fall |
+| Robutt | Electrodes | Reverse Gear | Scout Pair | Scrap Burst | Polarity | Spark Fence | Centrifuge | Altitude Lock | Magnetic Field |
+| Captain Man | Relay Rush | Overtake | Redline | Hairpin | Slipstream | Starting Blocks | Slip Kick | Tailwind | Photo Finish |
 
-Try the same input with different fighters. Up + B lifts Goro straight overhead, takes Skip in a zigzag and carries Rook into a long glide. Hold a direction for a moment, then press J for a tilt. Raigo hits hardest at the spear tip. Bolt can land a second punch if the target stays close. Viper throws a rival behind her. In the air, try a forward attack with Nova to fire a jet that also pushes you backward.
+Try Up + B with Mike, Sexa and Captain Man. Mike swings out and back, Sexa weaves up through a narrow space and Captain Man glides across a large gap. Hold a direction for a moment, then press J for a tilt. Archera hits hardest with the tip. Troll hits twice if the rival stays close. Sexa throws them behind her.
+
+### Matchups and references
+
+The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages informed the broad fighting roles. The numbers below belong to this game. Speed is in world units per second and reach is the base weapon length in world units. Twenty units make one metre. Higher mass reduces launch speed.
+
+| Fighter | Role reference | Speed | Mass | Reach | How to play |
+| --- | --- | ---: | ---: | ---: | --- |
+| King Lizard | [King K. Rool](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29) | 385 | 1.29 | 148 | Stand behind a bouncing seed and threaten a pillar under the opponent. An armored rush covers the gap. |
+| Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 407 | 1.07 | 180 | Hold a lane with the long blade. Turn a ground wave into an upward strike when the opponent jumps. |
+| Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Pull in a rival for a slam, or surf past and throw them behind you. The heaviest fighter in the roster. |
+| Sexa | [Bayonetta](https://www.ssbwiki.com/Bayonetta_%28SSBU%29) | 482 | 0.86 | 121 | Chain small hits in the air. Rebound off the opponent and weave sideways on recovery. |
+| Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 382 | 1.02 | 175 | Keep opponents at spear-tip distance. Split a bolt in flight, leave a trap, or grapple forward. |
+| Troll | [Ganondorf](https://www.ssbwiki.com/Ganondorf_%28SSBU%29) | 318 | 1.26 | 154 | Wait for a miss. Force a hard choice between the circling stone and a slow, armored charge. |
+| Robutt | [R.O.B.](https://www.ssbwiki.com/R.O.B._%28SSBU%29) | 393 | 1.13 | 127 | Steer in the air and control the ground with two homing drones. Time their detonation at a choke point. |
+| Captain Man | [Captain Falcon](https://www.ssbwiki.com/Captain_Falcon_%28SSBU%29) | 558 | 0.99 | 119 | Close the gap at a sprint and reverse into a kick when the opponent chases. The fastest runner. |
 
 ## The Silent Bell
 
@@ -180,7 +177,7 @@ The production function starts or resumes a named [persistent Vercel Sandbox](ht
 
 ## Smooth movement
 
-The browser draws on each animation frame. It caches up to eight nearby scenery tiles and reuses them as you cross a regional boundary or turn back. The cave palette is applied once per source texture. The camera follows the path between consecutive player positions to handle uneven frame intervals. On supported browsers a worker prepares the sprite sheets in the background. The world canvas is capped at 1620 × 1080 pixels to limit rendering cost on high-density screens. The HUD uses the screen’s native resolution.
+The browser draws on each animation frame. It caches up to eight nearby scenery tiles and reuses them as you cross a regional boundary or turn back. The cave palette is applied once per source texture. The camera follows the path between consecutive player positions to handle uneven frame intervals. On supported browsers a worker prepares the sprite sheets in the background. The world canvas is capped at 1620 × 1080 pixels to limit rendering cost on high-density screens. The HUD uses the screen’s native resolution. The game lowers world resolution during sustained rendering pressure and restores it after smooth frames return. Hidden tabs discard visual effects. When several physics steps land together, the server sends one current snapshot with all the intervening events.
 
 Movement, jumps, dashes and attacks begin locally using the same 60 Hz rules as the server. Each server update confirms which inputs it has processed. The browser replays only the remaining inputs and smooths small position corrections. Other fighters and projectiles use the server timeline. The server decides hits, damage, knockouts, rewards and persistent world changes.
 
@@ -192,12 +189,12 @@ The [public game](https://2d-platform-fighter-mmo.vercel.app/) is linked to the 
 
 For a local game, saving gameplay modules, dialogue, the AI bridge, browser code, CSS or art triggers a file watcher. Connected clients receive a version over the existing WebSocket. The server retains the world and sessions. The client keeps the camera, open map, keyboard focus and chat drafts. A stale tab from before live updates were installed needs one refresh. Changes to the watcher itself, the browser bootstrap, launch commands or dependencies require restarting their respective processes.
 
-The browser preloads public/art/arrival.webp with the standing poses for all 36 fighters, residents, scenery and platforms. It downloads animation sheets for visible fighters and the selected preview before adding sharper scenery. The loader retries failed image requests and can read the original sheets if a compact file is unavailable or an animation source has changed.
+The browser builds and caches the eight playable fighters from the joint poses in public/fighter-art.js. The opening sheet public/art/arrival.webp contains resident and terrain sprites. Resident animation sheets load as their owners approach. The loader retries failed image requests and can read the original sheets if a compact file is unavailable.
 
 Game art is delivered as WebP to supported browsers when a current copy is available in public/delivery. The source PNGs and the 18 WebP animation atlases are in public/art. After changing source images or crop coordinates, run node tools/pack-sprites.mjs with sharp installed to regenerate the opening and per-fighter sheets. The archive includes the generated WebP files, so playing requires no image tools.
 
 ## Checks and assets
 
-Run npm test for the gameplay and networking tests. Run node test/crowd.mjs for a short local 100-client simulation. The latter equips all 36 fighters across 100 headless WebSocket clients and disables model calls. This is a local simulation only.
+Run npm test for the gameplay and networking tests. Run node test/crowd.mjs for a short local 100-client simulation. The latter equips all eight fighters across 100 headless WebSocket clients and disables model calls. This is a local simulation only.
 
 [Art prompts and file inventory](Art%20prompts.md) includes the prompts used for the original game art. [Vertical world art](Vertical%20world%20art.md) includes the Cloudwalk and Crystal Caves panoramas and their generation prompt. Jersey 10 and Silkscreen are bundled with their license files in public/fonts. The ws license is in node_modules/ws/LICENSE.

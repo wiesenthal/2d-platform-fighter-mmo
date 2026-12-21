@@ -123,6 +123,9 @@ export function sprites(url, boxes, threshold) {
       memo.delete(key)
       throw e
     })
+    // Hot deployments can replace art while a tab stays open for hours.
+    // Evict only the lookup. Active frames still own their image objects.
+    if (memo.size >= 40) memo.delete(memo.keys().next().value)
     memo.set(key, work)
   }
   return memo.get(key)

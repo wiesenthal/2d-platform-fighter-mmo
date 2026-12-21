@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { writeFile, rename } from 'node:fs/promises'
 import { arrivalSheet, actionSheet } from '../public/sheets.js'
-import { roster } from '../public/world.js'
+import { heroArt as residentCells } from '../public/motion.js'
 const sharp = createRequire(import.meta.url)('sharp')
 const art = new URL('../public/art/', import.meta.url)
 const sources = new Map()
@@ -51,5 +51,5 @@ async function pack(name, { width, height, cells, boxes }, quality) {
   await rename(tmp, dest)
   console.log(name, data.length)
 }
-await pack('arrival', arrivalSheet(roster.length), 81)
-for (let k = 0; k < roster.length; k++) await pack('fighter' + k, actionSheet(k), 91)
+await pack('arrival', arrivalSheet(residentCells), 81)
+for (let k = 0; k < 16; k++) await pack('fighter' + k, actionSheet(k), 91)

@@ -36,7 +36,7 @@ async function deploy(files) {
     (f) =>
       !f.startsWith('public/') ||
       f === 'public/world.js' ||
-      f === 'public/challengers.js' ||
+      f === 'public/fighters.js' ||
       f === 'public/commands.js' ||
       f === 'public/motion.js' ||
       f === 'public/styles.js' ||

@@ -45,7 +45,10 @@ const poseScale = {
   reel: 0.93,
   reverse: 0.89,
 }
-export const artIndex = (f) => (f.skin >= 10 ? f.skin : f.skin >= 0 ? f.skin + 4 : f.kind)
+// World residents and selectable fighters have independent artwork.
+export const heroArt = 36
+export const artIndex = (f) =>
+  f.skin >= 10 ? f.skin : f.skin >= 0 ? f.skin + 4 : (f.key ?? f.id) < 0 ? f.kind : heroArt + f.kind
 export const stature = (f) =>
   f.skin >= 10
     ? [65, 93, 125, 161, 193, 210][f.skin - 10]
@@ -110,7 +113,6 @@ export function actionFrame(f, a = f.attack) {
     if (style === 'blink') pose = 'reverse'
     if (style === 'hook') pose = 'strike'
     if (style === 'return') pose = 'kick'
-    if (move === 'special' && f.kind === 1) pose = 'run'
   }
   if (move === 'rise' && live) {
     const early = age < spec.style.turn
@@ -121,9 +123,6 @@ export function actionFrame(f, a = f.attack) {
       case 'float':
         pose = early ? 'upper' : 'air'
         break
-      case 'fold':
-        pose = early ? 'strike' : 'upper'
-        break
       case 'spring':
         pose = early ? 'kick' : 'upper'
         break
@@ -133,14 +132,8 @@ export function actionFrame(f, a = f.attack) {
       case 'vault':
         pose = early ? 'upper' : 'kick'
         break
-      case 'mirror':
-        pose = early ? 'wind' : 'strike'
-        break
       case 'swing':
         pose = early ? 'strike' : 'reverse'
-        break
-      case 'spiral':
-        pose = ['kick', 'upper', 'reverse', 'air'][Math.floor(4 * t) % 4]
         break
       case 'zigzag':
         pose = Math.floor(age / spec.style.turn) % 2 ? 'reverse' : 'kick'
@@ -235,15 +228,11 @@ export function actionFrame(f, a = f.attack) {
   switch (move) {
     case 'rise': {
       const { path, turn } = spec.style
-      if (!['spiral', 'swing'].includes(path)) sample.shape = form
+      if (path !== 'swing') sample.shape = form
       const early = age < turn
       const w = 22 * scale
       const span = reach * (0.58 + 0.32 * swing)
       switch (path) {
-        case 'spiral':
-          arc(1, y, span, 0.14, -Math.PI * 2, w, 0.68)
-          arc(1, y, span, Math.PI + 0.14, -Math.PI, w, 0.68)
-          break
         case 'uppercut':
           stroke(14, y + 16, 28, y - span, w * 1.4)
           stroke(-span * 0.5, y - span, span * 0.7, y - span, w)
@@ -267,15 +256,8 @@ export function actionFrame(f, a = f.attack) {
           if (early) stroke(8, y, span, y - 13, w)
           else stroke(15, y, 19, y - 1.49 * span, w * 1.39)
           break
-        case 'fold':
-          stroke(0, y, early ? span * 1.42 : 8, early ? y : y - span * 1.26, w)
-          break
         case 'vault':
           stroke(18, -9, early ? 29 : span * 1.26, y - (early ? span * 1.4 : 17), w * 0.93)
-          break
-        case 'mirror':
-          stroke(-span, y + 17, span, y - 17, w)
-          if (!early) stroke(0, y, span * 0.9, y + 40, w * 0.88)
           break
         case 'zigzag': {
           const sign = Math.floor(age / turn) % 2 ? -1 : 1
@@ -286,14 +268,6 @@ export function actionFrame(f, a = f.attack) {
       }
       break
     }
-    case 'special':
-      if (f.kind === 1) stroke(0, y + 8, reach * 0.65, y - 11, 33)
-      break
-    case 'side':
-      if (f.kind === 1)
-        stroke(20, y, reach * (1 + 1.74 * Math.sin(Math.PI * Math.min(1, t * 1.6))), y - 6, 19)
-      if (f.kind === 0) stroke(-57, y + 6, 105, y - 11, 26)
-      break
   }
   return sample
 }
@@ -391,7 +365,7 @@ export function shotTrace(type, radius, life, delay, kind, vx = 0, vy = 0) {
       const angle = Math.atan2(vy, Math.abs(vx)),
         x = Math.cos(angle),
         y = Math.sin(angle)
-      return type === 'lance' && kind === 16
+      return type === 'lance' && kind === 1
         ? [[0, -42, 0, 42, 20]]
         : [[-30 * x, -30 * y, 22 * x, 22 * y, type === 'lance' ? 14 : 11]]
     }

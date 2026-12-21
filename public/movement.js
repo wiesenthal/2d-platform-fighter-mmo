@@ -11,7 +11,18 @@ import {
 import { actionFrame } from './motion.js'
 import { fly } from './styles.js'
 import { setPace } from './strikes.js'
-import { roster, keys, limit, step as dt, dashTime, riseTime, ladderAt } from './world.js'
+import {
+  roster,
+  keys,
+  limit,
+  step as dt,
+  tetherLength,
+  tetherSeconds,
+  catchDistance,
+  dashTime,
+  riseTime,
+  ladderAt,
+} from './world.js'
 function approach(x, target, speed) {
   return x + limit(target - x, -speed, speed)
 }
@@ -37,6 +48,7 @@ export const timers = [
   'wind',
   'calm',
   'followTime',
+  'launchTime',
   'parry',
   'climbCd',
   'climbPause',
@@ -48,18 +60,7 @@ export function travelOnCast(f, attack) {
   const { face, move } = attack
   if (move === 'follow') return secondStep(f, attack)
   const art = roster[f.kind].kit?.[move]
-  if (!art) {
-    if (move === 'side' && f.kind === 2) {
-      f.x += face * 288
-      f.vx = 0
-    }
-    if (move === 'low' && f.kind === 3) {
-      f.ground = -1
-      f.vy = -495
-      f.vx = -face * 794
-    }
-    return
-  }
+  if (!art) return
   if (art.retreat) {
     f.ground = -1
     f.vx = -face * art.retreat
@@ -90,63 +91,30 @@ function secondStep(f, a) {
     if (vy) f.ground = -1
   }
   switch (roster[f.kind].discipline.weapon) {
-    case 'fox':
-    case 'katana':
-      f.x = f.originX
-      f.y = f.originY
-      f.ground = -1
-      f.inv = 0.115
-      launch(0, roster[f.kind].discipline.weapon === 'fox' ? 0 : -706)
+    case 'frill':
+      launch(-264, 0)
       break
-    case 'bell':
+    case 'fork':
+      launch(658, 0)
+      break
+    case 'shell':
+      launch(-140, -556)
+      break
+    case 'silk':
+      launch(283, -648)
+      break
+    case 'arrow':
+      launch(-448, -192)
+      break
+    case 'stone':
       launch(0, 0)
       break
-    case 'flag':
-      launch(102, -814)
-      break
-    case 'paw':
-      launch(-679, -494)
-      break
-    case 'mane':
-      launch(685, 893)
-      break
-    case 'tusk':
-      launch(-1420, 0)
-      f.face = -forward
-      f.inv = 0.15
-      break
-    case 'thunder':
-      launch(0, -689)
-      break
-    case 'rapier':
-      launch(1118, 0)
-      break
-    case 'piston':
-      launch(-814, -207)
-      break
-    case 'palm':
-    case 'horn':
-      launch(0, 0)
-      f.inv = 0.19
-      break
-    case 'tongue':
-      launch(-943, -684)
+    case 'magnet':
+      launch(-725, -336)
       break
     case 'thruster':
-      launch(1642, -293)
-      break
-    case 'kite':
-      launch(224, -728)
-      break
-    case 'shark':
-      launch(614, -839)
-      break
-    case 'gum':
-      launch(-338, -626)
-      f.jumps = Math.max(1, f.jumps)
-      break
-    case 'drum':
-      launch(-545, -386)
+      launch(-1320, -204)
+      f.face = -forward
       break
   }
 }
@@ -264,10 +232,9 @@ export class Movement {
   }
   start(f, move, heldBy = keys.power) {
     const kind = roster[f.kind]
-    const heavy = f.kind === 1
+    const heavy = kind.mass > 1.17
     const { beats, flight, ground: pattern } = kind.discipline
     if (move === 'special' && !f.bot && f.followTime > 0) move = 'follow'
-    const kit = kind.kit
     const ground = f.ground >= 0
     let delay = 0.05,
       duration = 0.13
@@ -395,13 +362,6 @@ export class Movement {
       f[timer] = cooldown(kind, move)
       f.lock = heavy ? 0.395 : 0.26
       delay = heavy ? 0.135 : 0.058
-      if (move === 'side' && f.kind === 0) {
-        f.vx = f.face * 1460
-        f.vy = 0
-        f.inv = 0.135
-        delay = 0
-        duration = 0.204
-      }
     }
     if (move === 'attack') {
       f.combo = f.comboCd ? (f.combo % 3) + 1 : 1
@@ -431,20 +391,16 @@ export class Movement {
     if (move === 'special') {
       if (f.specialCd) return false
       f.specialCd = f.bot ? kind.cooldown : cooldown(kind, 'special')
-      f.lock = heavy ? 0.42 : 0.32
-      delay = heavy ? 0.08 : 0.105
-      duration = heavy ? 0.32 : 0.11
-      if (heavy) {
-        f.vx = f.face * (f.boss ? 1160 : 905)
-        f.inv = 0.18
-      }
+      f.lock = heavy ? 0.335 : 0.3
+      delay = kind.discipline.beats[0] * 0.016 + 0.031
+      duration = 0.132
     }
     if (move === 'rise') {
       if (f.riseCd) return false
       f.riseCd = riseTime
       f.vy = -kind.style.vy
       f.vx = f.face * kind.style.vx
-      if (f.kind === 2 || kit?.rise.type === 'leap') f.jumps = Math.max(1, f.jumps)
+      if (kind.style.path === 'spring') f.jumps = Math.max(1, f.jumps)
       f.ground = -1
       f.jumps = Math.min(1, f.jumps)
       duration = Math.max(0.27, Math.round(((kind.style.turn + 6) * 1000) / 60) / 1000)
@@ -467,7 +423,7 @@ export class Movement {
       fired: false,
       face: f.face,
     }
-    if (!f.bot) f.inv = heavy && move === 'special' ? 0.18 : move === 'side' && f.kind === 0 ? 0.135 : 0
+    if (!f.bot) f.inv = 0
     return true
   }
 
@@ -486,14 +442,11 @@ export class Movement {
     if (animation.part === 0) return
     const { move, face } = atk
     const special = move === 'special'
-    const projectile =
-      move === 'follow' || (special && f.kind !== 1) || move === 'low' || (move === 'side' && f.kind > 1)
+    const projectile = move === 'follow' || special || move === 'low' || move === 'side'
     if (!atk.fired) {
       atk.fired = true
       if (special && !f.bot) {
         f.followTime = 1.2
-        f.originX = f.x
-        f.originY = f.y
       }
       this.emit('swing', f.id, move, r(f.x), r(f.y), face, smashes.has(move) ? atk.charge : f.combo)
       if (projectile) this.cast(f, atk)
@@ -534,7 +487,36 @@ export class Movement {
     const dir = horizontal(mask | tap)
     f.downTime = mask & keys.down ? (f.downTime || 0) + dt : 0
     f.upTime = mask & keys.up ? (f.upTime || 0) + dt : 0
-    if ((!ai || f.climbing || mask & keys.up) && this.climb(f, mask, dir)) return
+    if (!f.launchTime && (!ai || f.climbing || mask & keys.up) && this.climb(f, mask, dir)) return
+    if (!ai && f.launchTime) {
+      const dx = f.x - f.launchX,
+        dy = f.y - f.launchY
+      const span = Math.hypot(dx, dy)
+      // Spending Dodge once the line goes gold cancels outward momentum.
+      // Burning it early as an approach leaves only drift and recovery.
+      if (f.queue & keys.dash && !f.dashCd && span >= catchDistance) {
+        f.stun = f.launchTime = f.queue = 0
+        f.attack = null
+        f.inv = 0.15
+        f.lock = f.dash = 0.129
+        f.dashCd = dashTime * 1.6
+        f.vx = (-dx / span) * 732
+        f.vy = (-dy / span) * 525 - 140
+        this.emit('save', f.id, r(f.x), r(f.y - 51))
+      } else if (f.stun) {
+        const steering = dir * f.vx < 0 ? 1520 : 450
+        f.vx += dir * steering * dt
+        if (f.vy < 0 && mask & keys.down) f.vy += 1400 * dt
+        else if (f.vy > 0 && mask & keys.up) f.vy -= 850 * dt
+        if (
+          f.launchTime < tetherSeconds - 0.26 &&
+          (f.queue & keys.rise || (f.queue & keys.special && f.queue & keys.up)) &&
+          !f.riseCd &&
+          f.vy >= -460
+        )
+          f.stun = 0
+      }
+    }
     if (
       !ai &&
       f.attack?.hit?.size &&
@@ -592,6 +574,7 @@ export class Movement {
       const rush = !!f.queue && f.queuedDash
       const move = command(action, f.ground < 0, f.face, !!f.queue && f.queuedFlick && !rush, rush)
       if (move) {
+        if (f.launchTime && move === 'rise' && !f.riseCd) f.launchTime = 0
         const aim = horizontal(action)
         if (aim && !aerials.has(move)) f.face = aim
         this.start(f, move, action & keys.power ? keys.power : keys.attack)
@@ -602,8 +585,6 @@ export class Movement {
     else if (f.attack?.move === 'rise') fly(f, spec.style)
     else if (
       !f.dash &&
-      !(f.attack?.move === 'special' && f.kind === 1) &&
-      !(f.attack?.move === 'side' && f.kind === 0) &&
       !(f.attack?.fired && spec.kit?.[f.attack.move]?.pattern === 'rush') &&
       f.attack?.move !== 'dashAttack' &&
       f.attack?.move !== 'sweep'
@@ -665,6 +646,12 @@ export class Movement {
             f.y = y
             f.vy = 0
             f.ground = i
+            if (f.launchTime) {
+              if (Math.hypot(f.x - f.launchX, y - f.launchY) < tetherLength) {
+                f.launchTime = 0
+                f.vx *= 0.49
+              }
+            }
             f.jumps = 2
             f.path = platform
             if (aerials.has(f.attack?.move)) {
@@ -676,12 +663,21 @@ export class Movement {
         })
       }
     }
-    if (!f.stun && f.y < -1210) {
+    if (f.launchTime) {
+      const dx = f.x - f.launchX,
+        dy = f.y - f.launchY
+      if (dx * dx + dy * dy >= tetherLength * tetherLength) {
+        this.knockout(f)
+        return
+      }
+      if (dx * f.vx + dy * f.vy <= 0 || (!f.stun && Math.hypot(f.vx, f.vy) < 695)) f.launchTime = 0
+    }
+    if (!f.stun && !f.launchTime && f.y < -1210) {
       f.y = -1210
       f.vy = Math.max(0, f.vy)
     }
     this.act(f)
-    if (f.y > 1820 || f.y < -1420 || (f.stun && f.y < f.launchY - 805)) this.knockout(f)
+    if (f.y > 1820 || (!f.launchTime && f.y < -1420)) this.knockout(f)
   }
 }
 
@@ -722,10 +718,10 @@ const carry = [
   'climbing',
   'climbCd',
   'climbPause',
+  'launchX',
   'launchY',
+  'launchTime',
   'followTime',
-  'originX',
-  'originY',
 ]
 export function ownerState(f, seq = 0, applied = 0) {
   const a = f.attack
