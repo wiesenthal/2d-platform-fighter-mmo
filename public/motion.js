@@ -199,8 +199,36 @@ export function actionFrame(f, a = f.attack) {
     const rear = d.ground === 'reverse' ? t < 0.5 : d.ground === 'cross' && t >= 0.5
     pose = rear ? 'reverse' : d.ground === 'garden' && t > 0.35 ? 'upper' : t < 0.54 ? 'low' : d.poses[3]
   }
+  if (move === 'side') {
+    const cues = {
+      return: ['wind', 'strike', 'kick', 'guard'],
+      cleave: ['wind', 'strike', 'upper', 'low'],
+      throw: ['guard', 'strike', 'reverse', 'wind'],
+      vaultKick: ['low', 'kick', 'air', 'guard'],
+      crush: ['upper', 'strike', 'low', 'reel'],
+      hook: ['low', 'strike', 'air', 'wind'],
+      well: ['wind', 'upper', 'guard', 'air'],
+      blink: ['run', 'reverse', 'kick', 'guard'],
+    }[style]
+    if (cues) pose = cues[part]
+    if (style === 'throw' && live) pose = t < 0.23 ? 'strike' : t < 0.6 ? 'upper' : 'reverse'
+    if (style === 'crush' && live) pose = t < 0.21 ? 'upper' : t < 0.5 ? 'strike' : 'low'
+    if (style === 'cleave' && live) pose = t < 0.25 ? 'low' : t < 0.72 ? 'strike' : 'upper'
+  }
   const sample = poseInfo(f, pose, dx, dy)
   Object.assign(sample, { live, t, move, part })
+  if (move === 'side') {
+    sample.sideStep = wind
+      ? a.charging
+        ? 3
+        : Math.min(3, Math.round((3 * age) / first))
+      : part === 3
+        ? Math.round(12 + recoil * 4)
+        : Math.round(4 + 8 * t)
+    if (art.hold && charge > 0 && wind) sample.sideStep = 3
+    if (live && style === 'throw') sample.sideStep = 4 + Math.round(8 * clamp((age - first) / art.liftFrames))
+    if (artIndex(f) >= heroArt) sample.h = h
+  }
   if (!live) return sample
   const size = f.boss ? 1.43 : 1
   const reach = spec.reach * size,

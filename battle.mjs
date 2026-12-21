@@ -87,6 +87,7 @@ export class Battle extends Movement {
       attack: null,
       warning: 0,
       target: 0,
+      carried: null,
       contributors: new Set(),
       safe: x,
     })
@@ -334,6 +335,8 @@ export class Battle extends Movement {
   melee(f, atk, animation) {
     const { move, face } = atk
     // A second contact needs a fresh intersection in the second swing.
+    const side = move === 'side' && roster[f.kind].kit.side
+    if (atk.grabbed) return
     const hits = animation.beat === 2 ? (atk.followUp ??= new Set()) : atk.hit
     for (const b of this.fighters.values()) {
       if (!this.enemy(f, b) || b.inv || hits.has(b.id)) continue
@@ -347,11 +350,45 @@ export class Battle extends Movement {
           : ['aerial', 'downPower', 'upPower', 'upTilt', 'upAir', 'rise'].includes(move)
             ? Math.sign(b.x - f.x) || face
             : face
-      this.hit(f, b, move, knockDir, atk.charge, false, undefined, animation)
+      if (side?.pattern === 'throw' && !b.boss && !b.parry && !b.carried) {
+        // The grip ends immediately if a third fighter interrupts either end.
+        atk.grabbed = b.id
+        const remaining = side.liftFrames - (r(atk.age / dt) - Math.ceil(atk.delay / dt))
+        b.carried = { by: f.id, age: this.age, remaining, dx: b.x - f.x, dy: b.y - f.y }
+        b.attack = null
+        b.climbing = false
+        b.ground = -1
+        b.launchTime = b.lock = b.dash = b.freeze = b.vx = b.vy = b.queue = b.pressed = 0
+        b.stun = 0.09
+        this.emit('guard', b.id, r(b.x), r(b.y - 53))
+        break
+      }
+      this.hit(f, b, move, knockDir, atk.charge, false, side || undefined, animation)
+      if (side?.pattern === 'vaultKick') break
+      if (side?.pattern === 'throw') break
       if (f.attack !== atk) break
     }
   }
 
+  carryThrow(b) {
+    const { by, age, remaining, dx, dy } = b.carried
+    const f = this.fighters.get(by)
+    const atk = f?.attack
+    if (!f || f.dead || f.stun || b.dead || atk?.grabbed !== b.id) {
+      b.carried = null
+      return
+    }
+    const p = Math.min(1, (this.age - age) / remaining)
+    const angle = p * Math.PI
+    const across = (1 - Math.cos(angle)) * 0.5
+    b.x = f.x + dx * (1 - across) - atk.face * 104 * across
+    b.y = f.y + dy * (1 - p) - Math.sin(angle) * 110 - 25 * p
+    b.stun = 0.09
+    if (p === 1) {
+      b.carried = null
+      this.hit(f, b, 'side', atk.face, 0, false, roster[f.kind].kit.side)
+    }
+  }
   parry(f, b, melee) {
     b.parry = b.lock = 0
     b.inv = 0.21
@@ -367,6 +404,7 @@ export class Battle extends Movement {
   }
   hit(f, b, move, face, charge = 0, ranged = false, art, animation) {
     if (b.parry) return this.parry(f, b, !ranged)
+    b.carried = null
     const special = ['special', 'side', 'mine', 'vortex', 'quake', 'return', 'rain', 'mist'].includes(move)
     const finisher = (move === 'attack' && f.combo === 3) || smashes.has(move)
     const { power: pow, kit, discipline } = roster[f.kind]
@@ -384,7 +422,7 @@ export class Battle extends Movement {
         backAir: pow + 8,
         dive: 18,
         aerial: pow + 4,
-        side: kit.side.damage,
+        side: kit.side.damage + charge * 15,
         power: pow + 5 + charge * 23,
         sweep: pow + 1,
         mine: 27,
@@ -433,6 +471,7 @@ export class Battle extends Movement {
     force = (force * (f.boss ? 1.18 : f.bot ? 0.84 : 1)) / roster[b.kind].mass
     if (move === 'attack' && !finisher) force = Math.min(force * 0.68, 246)
     if (smashes.has(move)) force *= 0.84 + charge * 0.78
+    if (move === 'side' && art?.pattern === 'cleave') force *= 1 + charge * 0.69
     const goal = b.boss ? bossGoal(b.level) : 0
     if (b.boss) force = b.damage >= goal ? Math.max(force, finisher ? 1760 : 410) : Math.min(force * 0.3, 265)
     if (b.boss && b.damage < goal && (b.warning || b.target || b.attack)) {
@@ -458,6 +497,20 @@ export class Battle extends Movement {
                 ? { ice: 'slow', hook: 'sky' }[kit?.rise.type]
                 : null)
     if (effect) impact(effect, f, b, face, force, damage)
+    if (move === 'side' && art?.pattern === 'vaultKick') {
+      // Bring even a tip hit within reach of the first buffered aerial.
+      f.vx = face * 320
+      f.lock = 0.035
+      f.riseCd = 0
+      if (!b.boss) {
+        b.vx = face * limit((72 - (b.x - f.x) * face) / 0.16, -760, 480)
+        b.vy = -550
+      }
+    }
+    if (move === 'side' && art?.pattern === 'crush' && !b.boss && b.ground >= 0) {
+      b.vy = -652 - force * 0.92
+      b.vx = face * force * 0.26
+    }
     if (!b.boss) {
       if (move === 'upAir' || move === 'upTilt' || move === 'upPower') {
         b.vx = face * force * (move === 'upTilt' ? 0.32 : 0.19)
@@ -551,6 +604,7 @@ export class Battle extends Movement {
   }
 
   knockout(b) {
+    b.carried = null
     b.climbing = false
     const killer = this.time - b.lastTime < 8 ? this.fighters.get(b.lastHit) : null
     let winners = killer && !killer.bot ? [killer] : []
@@ -604,7 +658,8 @@ export class Battle extends Movement {
     this.time += dt
     if (++this.age % 45 === 0) this.populate()
     const players = this.players
-    for (const f of this.fighters.values()) this.update(f, players)
+    for (const f of this.fighters.values()) if (!f.carried) this.update(f, players)
+    for (const f of this.fighters.values()) if (f.carried) this.carryThrow(f)
     this.shots = this.shots.filter((s) => advanceShot(this, s))
     for (const f of players) {
       // A recall ends with its last projectile. Never consume a second B on an empty field.

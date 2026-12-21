@@ -34,6 +34,35 @@ const poses={
  reel:[-12,-4,16,60,-39,40,25,10,-12,4],
  run:[12,-8,23,51,-27,45,18,4,-27,13]
 }
+// Side specials have independent windup, contact, follow-through and exit
+// joint positions. Keep interpolation in actor space, before rasterizing.
+// prettier-ignore
+const sidePoses = [
+  // Shoulder back, pitch the wheel and open the off hand for the return.
+  [[-11,-13,-41,64,22,36,19,4,-28,4],[14,-8,55,46,-26,59,32,4,-24,4],[12,-5,48,65,-24,50,30,4,-21,4],[4,0,32,68,-19,42,17,4,-20,4]],
+  // Grip the hilt low with both hands and finish above the lead shoulder.
+  [[-14,-16,-31,32,-21,32,30,4,-23,4],[9,-15,36,29,23,31,35,4,-23,4],[15,-6,55,59,31,52,38,4,-21,4],[7,-1,34,93,14,78,27,4,-16,6]],
+  // Lower under the victim, lift them onto the shell, roll the weight back.
+  [[6,-15,28,34,15,20,20,4,-25,4],[16,-12,61,47,40,42,24,4,-18,4],[2,0,-16,102,36,99,31,4,-23,4],[-17,-10,-52,60,-35,52,25,8,-24,4]],
+  // A sliding kick uses the lead foot. Raise the trailing knee on the way out.
+  [[-10,-20,24,42,-26,27,30,4,-22,6],[-15,-21,7,42,-37,18,67,12,-12,4],[-12,-7,18,65,-41,55,57,45,3,5],[-5,0,34,69,-15,41,21,51,-20,12]],
+  // Hook, pull hand-over-hand and bring both feet forward.
+  [[-8,-8,16,58,-25,60,17,4,-25,4],[12,-7,50,59,3,48,26,4,-25,4],[9,0,33,67,11,48,43,26,7,13],[-3,1,-1,60,-25,55,36,13,14,23]],
+  // Sink, raise both hands, bring them down together, stay planted.
+  [[-9,0,-22,99,18,96,31,4,-28,4],[-6,0,12,101,-10,93,33,4,-27,4],[14,-19,55,18,33,17,28,4,-32,4],[7,-20,41,14,25,12,28,4,-30,4]],
+  // Open two coils around the field.
+  [[-7,-7,10,57,4,34,17,4,-18,4],[5,-5,43,74,36,23,17,4,-18,4],[-5,0,31,86,40,18,17,4,-18,4],[-8,-4,13,64,16,42,17,4,-18,4]],
+  // Crouch, change edges, slide out on the front skate.
+  [[22,-22,10,23,-33,42,35,6,-13,6],[25,-16,51,36,-36,46,25,4,-51,10],[18,-12,18,37,-50,49,47,5,-21,4],[8,-10,39,41,-17,46,32,4,-30,4]],
+]
+export function sideJoints(k, step) {
+  const marks = [0, 3, 4, 8, 12, 16]
+  const cues = [poses.idle, ...sidePoses[k], poses.idle]
+  const j = marks.findIndex((m) => m >= step)
+  if (j <= 0) return poses.idle
+  const t = (step - marks[j - 1]) / (marks[j] - marks[j - 1])
+  return cues[j - 1].map((v, i) => Math.round(v + (cues[j][i] - v) * t))
+}
 export function fighterSprite(k, pose, step = 0) {
   const code = k + '/' + pose + '/' + step
   if (sheets.has(code)) return sheets.get(code)
@@ -133,7 +162,8 @@ export function fighterSprite(k, pose, step = 0) {
   const runner = pose === 'run'
   const wave = Math.sin((step * Math.PI) / 4),
     lift = Math.cos((step * Math.PI) / 4)
-  let [x, y, fx, fy, bx, by, toe, ty, heel, hy] = poses[pose] || poses.idle
+  let [x, y, fx, fy, bx, by, toe, ty, heel, hy] =
+    pose === 'side' ? sideJoints(k, step) : poses[pose] || poses.idle
   if (runner) {
     toe = 29 * wave
     heel = -toe
@@ -206,11 +236,21 @@ export function fighterSprite(k, pose, step = 0) {
       plate(u, v, r + 1, r, front ? coat : midnight, ink, front ? trim : honey)
       box(u + 2, v - 4, 4, 6, front ? lit : shade)
     }
-    if (front && k === 1) {
+    if (front && k === 1 && !(pose === 'side' && step >= 4 && step <= 12)) {
       const ready = pose === 'idle' || pose === 'guard' || runner
       c.save()
       c.translate(u, v)
-      c.rotate(ready ? 1.14 : pose === 'upper' ? 1.7 : pose === 'low' ? -0.26 : 0.03)
+      c.rotate(
+        pose === 'side' && step < 4
+          ? 2.7
+          : ready
+            ? 1.14
+            : pose === 'upper'
+              ? 1.7
+              : pose === 'low'
+                ? -0.26
+                : 0.03,
+      )
       shaft(-16, 0, 12, 0, 3, honey, dark, gold)
       plate(9, 0, 4, 14, gold, honey, pearl)
       const blade = ready ? 45 : 24

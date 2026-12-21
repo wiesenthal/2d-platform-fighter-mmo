@@ -1330,6 +1330,7 @@ details p {
   filter: hue-rotate(305deg) saturate(2.4) brightness(1.34);
   transform: scaleX(-1);
 }
+#btn-special.drawing .socket:after,
 #btn-power .socket:after {
   background: linear-gradient(to top, #e95632 var(--charge, 0%), #341a32 var(--charge, 0%));
 }

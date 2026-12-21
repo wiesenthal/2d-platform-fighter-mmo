@@ -399,6 +399,8 @@ export function mount(prior, updateBuild) {
     }
     const stance = specialFor(previousMask)
     const repeat = stance === 'special' && me.followTime > 0
+    const drawing = me.attack?.move === 'side' && me.state === 'charge'
+    $('btn-special').classList.toggle('drawing', drawing)
     const braking =
       !!me.tether && !me.dashCd && Math.hypot(me.x - me.tether[0], me.y - me.tether[1]) >= catchDistance
     $('btn-dash').classList.toggle('repeat', braking)
@@ -408,7 +410,7 @@ export function mount(prior, updateBuild) {
     $('btn-special').classList.toggle('repeat', repeat)
     ;[
       [me.dashCd, dashTime],
-      [repeat ? 0 : me[stance + 'Cd'] || 0, cooldown(roster[me.kind], stance)],
+      [repeat || drawing ? 0 : me[stance + 'Cd'] || 0, cooldown(roster[me.kind], stance)],
       [me.riseCd, riseTime],
     ].forEach(([time, total], i) => {
       if (!time && !cd[i].textContent) return
@@ -417,11 +419,14 @@ export function mount(prior, updateBuild) {
       if (cd[i].textContent !== display) cd[i].textContent = display
     })
     const fill = me.state === 'charge' ? me.charge : 0
-    $('btn-power').style.setProperty('--charge', fill + '%')
+    $('btn-special').style.setProperty('--charge', (me.attack?.move === 'side' ? fill : 0) + '%')
+    $('btn-power').style.setProperty('--charge', (me.attack?.move === 'side' ? 0 : fill) + '%')
     const caption = $('btn-special').querySelector('.caption')
-    const label = repeat
-      ? 'B again'
-      : { rise: 'Up B', low: 'Down B', side: 'Side B', special: 'Special' }[stance]
+    const label = drawing
+      ? 'Release'
+      : repeat
+        ? 'B again'
+        : { rise: 'Up B', low: 'Down B', side: 'Side B', special: 'Special' }[stance]
     const attack = $('btn-attack').querySelector('.caption')
     const dir = +!!(previousMask & keys.right) - +!!(previousMask & keys.left)
     const air = me.ground < 0
@@ -952,7 +957,9 @@ export function mount(prior, updateBuild) {
     const tabs = moveRows(f)
     const moves = tabs[moveTab]
     const tip = {
-      Specials: 'Press B again within 1.2s. Switch portraits to compare moves.',
+      Specials: f.kit.side.hold
+        ? 'Hold a direction and B. Release B to swing. Tap a move to preview.'
+        : 'Press B again within 1.2s. Switch portraits to compare moves.',
       Ground: 'Aim first, then press J. A quick flick with J triggers a smash.',
       Air: 'Jump with Space. Drift backward to attack behind you.',
       Smash: 'Flick a direction + J together or use I. Hold to charge, release to fire.',

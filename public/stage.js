@@ -1456,12 +1456,18 @@ export class Stage {
         path(c, [q + 7, -h * 0.53, q + 32, -h, q + 17, -h * 0.27], '#fff2ac')
       }
     } else if (type === 'return') {
-      c.rotate(time * 0.023)
-      for (let i = 0; i < 3; i++) {
-        c.rotate(TAU / 3)
-        path(c, [-2, 12, 36, -45, 27, -3, 7, 12], color)
-        path(c, [3, 6, 36, -45, 19, 0], '#ffffff')
+      c.rotate(time * 0.021)
+      for (let i = 0; i < 8; i++) {
+        c.rotate(TAU / 8)
+        path(c, [0, 14, 18, 25, 6, 33, -13, 21], i % 2 ? color : '#ce6929')
+        path(c, [1, 26, 6, 33, 12, 26], '#fff7b4')
       }
+      c.beginPath()
+      c.arc(0, 0, 16, 0, TAU)
+      c.strokeStyle = '#ffefa1'
+      c.lineWidth = 6
+      c.stroke()
+      rect(c, -5, -5, 10, 10, '#ff8552')
     } else if (kind === 3) {
       path(c, [-36, -4, 19, -5, 30, 0, -14, 6, -8, 1], '#89eaff')
       rect(c, -17, 0, 35, 2, '#fffefa')
@@ -2136,7 +2142,8 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   if (f.flash > time) c.filter = 'brightness(3.6)'
   else if (f.warn > 0) c.filter = 'brightness(1.44) saturate(1.7)'
   let sprite = tex
-  if (stride && k >= heroArt) sprite = fighterSprite(k - heroArt, 'run', Math.floor(cycle * 1.33) % 8)
+  if (sample?.sideStep != null && k >= heroArt) sprite = fighterSprite(k - heroArt, 'side', sample.sideStep)
+  else if (stride && k >= heroArt) sprite = fighterSprite(k - heroArt, 'run', Math.floor(cycle * 1.33) % 8)
   else if (stride && Math.sin(cycle) < -0.28) sprite = frames.step?.[k] || frames.wind?.[k] || tex
   if (sprite === tex || k >= heroArt) c.drawImage(sprite, dx, dy, dw, round(h))
   else {

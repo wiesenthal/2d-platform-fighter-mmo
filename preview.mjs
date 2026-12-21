@@ -50,7 +50,10 @@ export function preview(kind, move, rival = false) {
         dive: 17,
         rise: 42,
         follow: followRange[roster[kind].discipline.weapon] ?? 268,
-        side: 132,
+        side:
+          { hook: 363, well: 305, blink: 212, return: 230, cleave: 231, vaultKick: 208 }[
+            roster[kind].kit.side.pattern
+          ] ?? 132,
         low: 100,
         special: 157,
         attack: 91,
@@ -63,25 +66,30 @@ export function preview(kind, move, rival = false) {
       target.vy = f.vy
     }
   }
+  const drawing = move === 'side' && roster[kind].kit.side.hold
+  if (drawing) f.mask = keys.special
   if (smashes.has(move)) f.mask = keys.power
   if (move === 'attack') f.mask = keys.attack
   match.start(f, move === 'follow' ? 'special' : move)
   const sequence = []
   const length =
-    move === 'follow'
-      ? 60
-      : move === 'attack'
-        ? 80
-        : smashes.has(move)
-          ? 46
-          : move === 'low'
-            ? 67
-            : move === 'special'
-              ? 55
-              : move === 'rise'
-                ? 40
-                : 32
+    move === 'side'
+      ? 64
+      : move === 'follow'
+        ? 60
+        : move === 'attack'
+          ? 80
+          : smashes.has(move)
+            ? 46
+            : move === 'low'
+              ? 67
+              : move === 'special'
+                ? 55
+                : move === 'rise'
+                  ? 40
+                  : 32
   for (let i = 0; i < length; i++) {
+    if (drawing && i === 21) f.mask = 0
     if ((i === 17 && smashes.has(move)) || (move === 'attack' && f.combo === 3)) f.mask = 0
     if (move === 'follow') {
       if (i === 19) match.input(f, keys.special)

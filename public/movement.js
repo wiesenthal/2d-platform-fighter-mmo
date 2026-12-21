@@ -362,6 +362,14 @@ export class Movement {
       f[timer] = cooldown(kind, move)
       f.lock = heavy ? 0.395 : 0.26
       delay = heavy ? 0.135 : 0.058
+      if (move === 'side' && kind.kit.side.melee) {
+        const side = kind.kit.side
+        delay = side.windup
+        duration = side.life
+        f.lock = delay + duration + side.recovery
+        if (side.hold) heldBy = keys.special
+        if (side.pattern === 'crush') f.vx = 0
+      }
     }
     if (move === 'attack') {
       f.combo = f.comboCd ? (f.combo % 3) + 1 : 1
@@ -413,7 +421,8 @@ export class Movement {
     f.attack = {
       move,
       charge: 0,
-      charging: smashes.has(move),
+      charging:
+        smashes.has(move) || !!(move === 'side' && kind.kit.side.hold && !f.bot && f.mask & keys.special),
       heldBy,
       combo: f.combo,
       age: 0,
@@ -431,10 +440,12 @@ export class Movement {
     const atk = f.attack
     if (!atk) return
     if (atk.charging) {
-      atk.charge = Math.min(1, atk.charge + dt / 0.87)
+      const draw = atk.move === 'side' && roster[f.kind].kit.side
+      atk.charge = Math.min(1, atk.charge + dt / (draw?.hold || 0.87))
+      if (draw) f.lock = atk.delay + atk.duration + draw.recovery
       if (atk.charge < 1 && f.mask & (atk.heldBy ?? keys.power)) return
       atk.charging = false
-      f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
+      if (!draw) f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
       f.vx = atk.move === 'power' ? atk.face * (360 + atk.charge * 460) : 0
     }
     atk.age += dt
@@ -442,7 +453,8 @@ export class Movement {
     if (animation.part === 0) return
     const { move, face } = atk
     const special = move === 'special'
-    const projectile = move === 'follow' || special || move === 'low' || move === 'side'
+    const strike = move === 'side' && roster[f.kind].kit.side.melee
+    const projectile = move === 'follow' || special || move === 'low' || (move === 'side' && !strike)
     if (!atk.fired) {
       atk.fired = true
       if (special && !f.bot) {
@@ -450,6 +462,16 @@ export class Movement {
       }
       this.emit('swing', f.id, move, r(f.x), r(f.y), face, smashes.has(move) ? atk.charge : f.combo)
       if (projectile) this.cast(f, atk)
+      if (strike) {
+        const pattern = roster[f.kind].kit.side.pattern
+        if (pattern === 'cleave') f.vx = face * (456 + 880 * atk.charge)
+        if (pattern === 'throw') f.vx = face * 240
+        if (pattern === 'vaultKick') {
+          f.vx = face * 992
+          if (f.ground < 0) f.vy = 315
+        }
+        if (pattern === 'crush') f.vx = 0
+      }
     }
     if (!animation.live) {
       if (atk.age >= atk.delay + atk.duration + 0.082 || f.lock <= dt) f.attack = null
@@ -470,6 +492,9 @@ export class Movement {
     }
     for (const key of timers) if (f[key] > 0) f[key] = Math.max(0, f[key] - dt)
     const spec = roster[f.kind]
+    // Hold the contact pose through hitstop. The first unfrozen tick opens the aerial cancel.
+    if (f.attack?.move === 'side' && f.attack.hit?.size && spec.kit.side.pattern === 'vaultKick')
+      f.attack = null
     const ai = f.bot
     const mask = ai ? this.ai(f, players) : f.mask
     const tap = ai ? mask : f.pressed
@@ -582,7 +607,16 @@ export class Movement {
       f.queue = 0
     }
     if (f.stun) f.vx *= 0.993
-    else if (f.attack?.move === 'rise') fly(f, spec.style)
+    else if (f.attack?.move === 'side' && spec.kit.side.melee) {
+      const { age, delay, fired } = f.attack
+      const style = spec.kit.side.pattern
+      if (style === 'crush') {
+        f.vx = approach(f.vx, 0, 145)
+        if (!fired && age > 0.14) f.inv = dt * 2
+      } else if (style === 'vaultKick' && fired) f.vx *= 0.969
+      else if (style === 'cleave' && fired && age < delay + 0.115) f.vx *= 0.954
+      else f.vx = approach(f.vx, 0, 79)
+    } else if (f.attack?.move === 'rise') fly(f, spec.style)
     else if (
       !f.dash &&
       !(f.attack?.fired && spec.kit?.[f.attack.move]?.pattern === 'rush') &&

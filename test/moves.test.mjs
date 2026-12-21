@@ -53,7 +53,7 @@ test('side inputs can toss behind, spring into the air, grapple or blink', () =>
   for (const kind of [2, 3, 4, 7]) {
     const { a, t, press } = fight(kind, kind === 4 ? 290 : 140)
     press(k.right, 2)
-    press(k.right | k.special, 15)
+    press(k.right | k.special, kind === 2 ? 22 : 15)
     assert(t.damage > 0, roster[kind].name)
     if (kind === 2) assert(a.x > t.x && t.vx < 0)
     if (kind === 3) assert(a.vy < -300 && a.jumps > 0)

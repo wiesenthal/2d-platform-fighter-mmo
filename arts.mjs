@@ -164,7 +164,10 @@ function moveArt(battle, f, s) {
         const dx = f.x - s.x,
           dy = f.y - 47 - s.y,
           d = Math.hypot(dx, dy)
-        if (d < 29) return false
+        if (d < 29) {
+          if (s.art.refund && !s.reflected && f.sideCd > 0) f.sideCd = Math.max(0, f.sideCd - s.art.refund)
+          return false
+        }
         s.vx = (dx / d) * speed * 1.36
         s.vy = (dy / d) * speed * 1.36
       }
@@ -220,11 +223,13 @@ export function advanceArt(battle, f, s) {
       s.vy *= -1
       s.hit.clear()
       s.life = s.art.life
+      s.reflected = true
       s.returning = false
       return true
     }
     const face = Math.sign(s.vx) || Math.sign(dx) || s.face
-    battle.hit(f, b, 'special', face, 0, true, s.art)
+    const effect = pattern === 'return' && s.returning ? { ...s.art, damage: 13, effect: 'pull' } : s.art
+    battle.hit(f, b, 'special', face, 0, true, effect)
     s.hit.add(b.id)
     if (pattern === 'rush' && s.art.effect === 'spring') {
       f.vx = -face * 310

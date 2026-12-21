@@ -2,7 +2,8 @@
 // Build in the weapon's local coordinates, then aim that shape for this input.
 export function traceWeapon(sample, spec, y, reach, charge, size) {
   const { move, t, dx, dy } = sample
-  if (move === 'special' || move === 'low' || move === 'side' || move === 'follow') return false
+  if (move === 'special' || move === 'low' || (move === 'side' && !spec.kit.side.melee) || move === 'follow')
+    return false
   const { weapon, flight, ground, beats } = spec.discipline
   const form = spec.style.form
   const wave = Math.sin(t * Math.PI),
@@ -72,6 +73,7 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
         }
         break
       case 'stone':
+        if (move === 'side') line(0.06, 4, 0.71, 0, 17)
         dot(0.36, 12, 15)
         line(0.58, -8, 0.72, -16 * wave, 24)
         line(0.83, 6, 0.94, 17 * wave, 16)
@@ -86,6 +88,28 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
   }
   const stretch = 0.77 + 0.23 * wave
   switch (move) {
+    case 'side':
+      switch (spec.kit.side.pattern) {
+        case 'cleave':
+          swing(0.35 - 1.33 * t, (0.92 + 0.55 * charge) * (0.83 + 0.17 * wave), 1, y + 5, dx)
+          break
+        case 'throw':
+          // The opening reach is the only grab window. The rest is the toss.
+          if (t > 0.23) {
+            sample.live = false
+            return true
+          }
+          swing(-0.09, 1.05 + t, 1, y, dx)
+          break
+        case 'vaultKick':
+          swing(0.09 - 0.95 * t, 1 + 0.22 * wave, 1, -27 - 12 * t, dx)
+          break
+        case 'crush':
+          swing(-1.24 + 1.57 * Math.min(1, t * 1.91), 1.15, 1, y, dx)
+          if (t > 0.55) swing(-0.09, 0.86 * (t - 0.55) * 2.2, 1, -10, reach * 0.82)
+          break
+      }
+      break
     case 'jab1':
       swing((t - 0.4) * (beats[0] - 3) * 0.24, 0.65 + 0.19 * wave)
       break

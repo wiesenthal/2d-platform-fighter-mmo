@@ -87,9 +87,9 @@ All four directions of B have separate cooldowns. K also works for every special
 
 | Fighter | Hold J | Double-tap side + J | B | B B | Side + B | Down + B | Neutral air | Up + B | Side smash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| King Lizard | Sunset Coil | Gilded Slide | Amber Seed | Break the Seed | Scale Train | Sinking Sand | Dust Devil | Sand Throne | Sunken Gate |
+| King Lizard | Sunset Coil | Gilded Slide | Amber Seed | Break the Seed | Sun Wheel | Sinking Sand | Dust Devil | Sand Throne | Sunken Gate |
 | Mike | Forged in Three | Drawbridge | Bell Stroke | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
-| Turtle Lord | Reef Breaker | Undertow | Riptide Grip | Pearl Drop | Surf Break | Rising Tide | Island Drop | Spouting Reef | Breaker |
+| Turtle Lord | Reef Breaker | Undertow | Riptide Grip | Pearl Drop | Reef Toss | Rising Tide | Island Drop | Spouting Reef | Breaker |
 | Sexa | Silk Reels | Quickstep | Silk Steps | Encore | Air Partner | Chrysalis | Moon Dance | Night Waltz | Unravel |
 | Archera | Grove Keeper | Switchback | Heartwood | Branch Point | Grapevine | Tripwire | Fletching | Canopy Line | Longthorn |
 | Troll | Crag Splitter | Rockslide | Millstone | Loose Boulder | Basalt Break | Open Quarry | Avalanche | Uproot | Mountain Fall |
@@ -104,14 +104,16 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 
 | Fighter | Role reference | Speed | Mass | Reach | How to play |
 | --- | --- | ---: | ---: | ---: | --- |
-| King Lizard | [King K. Rool](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29) | 385 | 1.29 | 148 | Stand behind a bouncing seed and threaten a pillar under the opponent. An armored rush covers the gap. |
-| Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 407 | 1.07 | 180 | Hold a lane with the long blade. Turn a ground wave into an upward strike when the opponent jumps. |
-| Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Pull in a rival for a slam, or surf past and throw them behind you. The heaviest fighter in the roster. |
+| King Lizard | [King K. Rool](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29) | 385 | 1.29 | 148 | Stand behind a bouncing seed and threaten a pillar under the opponent. Move after throwing Sun Wheel to bend its return path. |
+| Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 407 | 1.07 | 180 | Hold Side + B to charge a longer cleave, then release B. Turn a ground wave into an upward strike when the opponent jumps. |
+| Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Pull in a rival with B. Side + B grabs one opponent and throws them behind you. The heaviest fighter in the roster. |
 | Sexa | [Bayonetta](https://www.ssbwiki.com/Bayonetta_%28SSBU%29) | 482 | 0.86 | 121 | Chain small hits in the air. Rebound off the opponent and weave sideways on recovery. |
 | Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 382 | 1.02 | 175 | Keep opponents at spear-tip distance. Split a bolt in flight, leave a trap, or grapple forward. |
-| Troll | [Ganondorf](https://www.ssbwiki.com/Ganondorf_%28SSBU%29) | 318 | 1.26 | 154 | Wait for a miss. Force a hard choice between the circling stone and a slow, armored charge. |
+| Troll | [Ganondorf](https://www.ssbwiki.com/Ganondorf_%28SSBU%29) | 318 | 1.26 | 154 | Wait for a miss. Force a hard choice between the circling stone and an armored overhead blow. |
 | Robutt | [R.O.B.](https://www.ssbwiki.com/R.O.B._%28SSBU%29) | 393 | 1.13 | 127 | Steer in the air and control the ground with two homing drones. Time their detonation at a choke point. |
 | Captain Man | [Captain Falcon](https://www.ssbwiki.com/Captain_Falcon_%28SSBU%29) | 558 | 0.99 | 119 | Close the gap at a sprint and reverse into a kick when the opponent chases. The fastest runner. |
+
+With Side + B, each fighter has a different way to control space. King Lizard can curve a returning disc. Mike holds B to extend his cut. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera chases with a hook. Troll roots in place and can crush an airborne target. Robutt pulls rivals into a field. Captain Man cuts through a gap in a flash.
 
 ## The Silent Bell
 
