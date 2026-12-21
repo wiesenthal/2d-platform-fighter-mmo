@@ -1,3 +1,4 @@
+import { activity, assign, choices, shift, partner } from './routines.mjs'
 import { favor } from './stories.mjs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -5,12 +6,12 @@ import { fileURLToPath } from 'node:url'
 import { peoples } from './public/world.js'
 import { conversation, greeting, resolveReply } from './dialogue.mjs'
 import { detectChatModel, localChat } from './npc-chat.mjs'
+import { cloudLabel } from './cloud-chat.mjs'
 
 export const remember = (life, text) => {
   life.memory.push(text.slice(0, 320))
   life.memory = life.memory.slice(-8)
 }
-const goals = ['gather', 'trade', 'visit', 'guard', 'hunt', 'patrol', 'rest']
 const action = {
   gather: 'gather supplies',
   trade: 'tend the stall',
@@ -19,6 +20,7 @@ const action = {
   hunt: 'track wolves',
   patrol: 'walk my route',
   rest: 'take a rest',
+  work: 'work at my post',
 }
 const clock = () => Math.floor(Date.now() / 30000) % 24
 const roleFor = (f) => (f.beast ? (f.boss ? 'ancient toll collector' : 'wild spirit') : peoples[f.role][0])
@@ -34,6 +36,7 @@ export function detail(f, p) {
     kind: f.kind,
     greeting: greeting(f, p),
     goal: life.goal,
+    activity: activity(f),
     goods: life.goods,
     trust: life.ties[p.uid] || 0,
     known: !!p.uid && life.grudge === p.uid,
@@ -46,7 +49,7 @@ export class Minds {
     this.busy = null
     this.queue = []
     this.serial = 0
-    if (process.env.NPC_AI === 'off') return
+    if (process.env.NPC_AI === 'off' || process.env.GROQ_API_KEY) return
     this.chatModel = process.env.OLLAMA_MODEL || ''
     this.refreshDialogue()
     if (process.env.OLLAMA_MODEL) {
@@ -84,10 +87,11 @@ export class Minds {
     })
   }
   get dialogueLabel() {
+    if (this.cloud) return cloudLabel
     return this.chatModel ? 'Ollama · ' + this.chatModel : this.label
   }
   refreshDialogue() {
-    if (this.checkingChat || process.env.NPC_AI === 'off') return this.checkingChat
+    if (this.checkingChat || this.cloud || process.env.NPC_AI === 'off') return this.checkingChat
     this.checkingChat = detectChatModel().then((model) => {
       this.chatModel = model
       this.checkingChat = null
@@ -183,16 +187,17 @@ export class Minds {
   async plan(f, battle) {
     const life = f.life
     const place = battle.map.get(f.region)
-    const friends = place.residents.filter((n) => n.id !== f.id).map((n) => n.name)
-    const allowed = goals
+    const friend = partner(f, place)
+    const allowed = choices(f)
     const needs = []
     if (!life.goods) needs.push('no supplies left, gather at a resource')
     if (life.goods >= 2) needs.push('trade your surplus')
     if (f.damage > 25 || clock() < 5) needs.push('rest to regain strength')
-    if (friends.length) needs.push('visit ' + friends[0] + ', a friend you miss')
-    if (!place.town) needs.push('hunt a rival or guard the road against danger')
+    if (friend && allowed.includes('visit')) needs.push('visit ' + friend.name + ', a friend you miss')
+    if (allowed.includes('guard')) needs.push('guard the road against danger')
     if (f.role === 1) needs.push('trade with passing travelers')
     if (f.role === 2) needs.push('return to work at the forge')
+    if (!needs.length) needs.push(action[allowed[0]])
     const priority = needs[(Math.floor(Date.now() / 60000) + Math.abs(f.id)) % needs.length]
     const prompt =
       'Life in ' +
@@ -205,77 +210,129 @@ export class Minds {
       needs.join(', ') +
       '. What do you choose to do next? Give a concrete personal reason. ' +
       (this.ollama ? 'Format: ' + allowed.join(' or ') + ', a vertical bar, your reason.' : '')
-    const response = await this.ask(f, prompt)
-    const goal = allowed.find((g) => new RegExp('\\b' + g + '\\b', 'i').test(response.split('|')[0]))
-    if (goal) {
-      life.goal = goal
-      life.thought =
-        response.split('|').slice(1).join(' ').trim().slice(0, 153) || 'I need to ' + action[goal] + '.'
-      life.lastAI = Date.now()
+    let goal
+    if (this.cloud) {
+      const news = this.archive.chapters
+        .filter((c) => c.level)
+        .map((c) => c.line)
+        .join(' ')
+      const decision = await this.cloud.generate(
+        'routine',
+        [
+          {
+            role: 'system',
+            content:
+              'You are ' +
+              f.name +
+              ' in ' +
+              place.name +
+              '. ' +
+              f.persona.split('Your private history:')[0] +
+              ' Village news: ' +
+              news,
+          },
+          {
+            role: 'user',
+            content: prompt + ' Return a JSON object with "goal" chosen from ' + allowed.join(', ') + '.',
+          },
+        ],
+        true,
+      )
+      goal = decision?.goal
     } else {
-      const h = clock()
-      life.goal =
-        h < 5
-          ? 'rest'
-          : f.beast
-            ? 'patrol'
-            : h < 10
-              ? 'gather'
-              : h < 16
-                ? place.town
-                  ? 'trade'
-                  : 'patrol'
-                : h < 20
-                  ? 'visit'
-                  : 'guard'
-      life.thought = 'I need to ' + action[life.goal] + '.'
+      const response = await this.ask(f, prompt)
+      goal = allowed.find((g) =>
+        response
+          .split('|')[0]
+          .toLowerCase()
+          .split(/[^a-z]+/)
+          .includes(g),
+      )
     }
-    life.lastPlan = Date.now() - (goal ? 0 : 42000)
+    if (allowed.includes(goal) && !(f.talking > Date.now()) && !(life.intentUntil > Date.now())) {
+      life.lastAI = Date.now()
+      life.intent = goal
+      life.intentUntil = Date.now() + 44000
+      assign(f, place, goal)
+    }
   }
   tick(battle) {
     if (
+      !this.cloud &&
       process.env.NPC_AI !== 'off' &&
       battle.humans.size &&
       !this.chatModel &&
       (!this.nextCheck || Date.now() > this.nextCheck)
     )
       this.refreshDialogue()
-    if (!battle.humans.size || this.busy || this.queue.length) return
-    const now = Date.now()
-    const candidates = []
+    if (!battle.humans.size) return
+    const now = Date.now(),
+      players = battle.players
+    let candidate,
+      score = -Infinity
     for (const f of battle.fighters.values()) {
-      if (
-        !f.bot ||
-        f.dead ||
-        f.talking > now ||
-        now - (f.life.lastPlan || 0) < 55000 + Math.abs(f.id % 15) * 1600
-      )
-        continue
-      const d = Math.min(...battle.players.map((p) => Math.abs(f.x - p.x)))
-      if (d < 1880) candidates.push([f, d])
+      if (!f.bot || f.dead || f.talking > now) continue
+      const life = f.life,
+        area = battle.map.get(f.region)
+      const goal = shift(f, area, battle.effects, now)
+      if (goal !== life.goal || !life.lastPlan) assign(f, area, goal, now)
+      if (f.beast || life.intentUntil > now || now - (life.lastAsked || 0) < 90000) continue
+      const d = Math.min(...players.map((p) => Math.hypot(p.x - f.x, p.y - f.y)))
+      const weight = now - (life.lastAsked || 0) - d * 30
+      if (d < 1150 && weight > score) {
+        candidate = f
+        score = weight
+      }
     }
-    candidates.sort((a, b) => a[1] - b[1])
-    if (candidates.length) this.plan(candidates[0][0], battle)
+    if (
+      !candidate ||
+      this.planning ||
+      this.busy ||
+      now < this.nextPlan ||
+      (!this.cloud && !this.ready && !this.ollama)
+    )
+      return
+    candidate.life.lastAsked = now
+    this.nextPlan = now + (this.cloud ? 301000 : 18000)
+    this.planning = this.plan(candidate, battle)
+      .catch(() => {})
+      .finally(() => (this.planning = null))
   }
   async reply(f, p, text) {
     // A conversation can start during the first local model lookup.
     if (this.checkingChat && !this.chatModel) await this.checkingChat
     const life = f.life
     const prior = detail(f, p)
-    const request = conversation(f, p, text, prior)
+    const memory = this.archive?.recall(f, p, text)
+    prior.turns = memory?.turns
+    prior.account = memory?.account
+    prior.news = memory?.news
+    // Only this simulation-authored encounter may cross visitor boundaries.
+    // The general memory log also contains names and private interactions.
+    prior.social = life.social
+    const request = conversation(f, memory?.name ? { ...p, name: memory.name } : p, text, prior)
     const { role, prompt, hint } = request
     let model = this.dialogueLabel
     let line = ''
     // Dialogue needn't wait for the next villager to finish deciding where to walk.
-    if (this.chatModel) {
+    let reflection
+    if (this.cloud) {
+      reflection = await this.cloud.speak(p.uid, request, memory?.context, choices(f))
+      if (typeof reflection?.answer === 'string') line = reflection.answer
+    } else if (this.chatModel) {
       line = await localChat(this.chatModel, request.messages)
       if (!line) this.refreshDialogue()
     }
-    if (!line && !this.ollama) {
+    if (!line && !this.ollama && !this.cloud) {
       model = this.label
       line = await this.ask(f, prompt, role)
     }
     const result = resolveReply(line, prior, hint, role)
+    if (result.generated && choices(f).includes(reflection?.goal)) {
+      life.intent = reflection.goal
+      life.intentUntil = Date.now() + 55000
+    }
+    this.archive?.record(f, p, text, hint.topic, result.generated ? reflection : undefined)
     life.chats ??= {}
     const thread = life.chats[p.uid] ?? []
     life.chats[p.uid] = [...thread, { q: text, a: result.answer, topic: hint.topic }].slice(-6)

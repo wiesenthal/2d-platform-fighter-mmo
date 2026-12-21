@@ -1,5 +1,6 @@
 import { sprites } from './sprites.js'
-import { Playback, Prediction, remotePose, drawShots } from './playback.js'
+import { Scenery } from './scenery.js'
+import { Playback, Prediction, remotePose, drawShots, followCamera } from './playback.js'
 import { Landscape, roster, limit, trails, names, ladderAt } from './world.js'
 
 import { arrivalSheet, actionSheet, sceneryCells } from './sheets.js'
@@ -423,45 +424,65 @@ function crystal(c, x, y, h) {
     c.restore()
   }
 }
-function backdropLedge(c, section, mini) {
+// Apply the cave palette once per source texture, off the scrolling surface.
+const caveArt = new WeakMap()
+function caveTexture(source, cap, filter) {
+  let image = caveArt.get(source)
+  if (!image) {
+    image = document.createElement('canvas')
+    image.width = Math.min(cap, source.width)
+    image.height = round((image.width * source.height) / source.width)
+    const ctx = image.getContext('2d')
+    ctx.filter = filter
+    ctx.drawImage(source, 0, 0, image.width, image.height)
+    caveArt.set(source, image)
+  }
+  return image
+}
+function backdropLedge(c, section, mini, bounds) {
   const [a, b, y] = section.path
   // Follow the broken edge of the cliff, leaving the cavern below visible.
-  c.save()
-  c.beginPath()
-  c.moveTo(a - 0.5, y - 125)
-  c.lineTo(b + 0.5, y - 125)
-  const count = mini ? 60 : 324
-  for (let i = count - 1; i >= 0; i--) {
-    const right = a - 0.5 + ((b - a + 1) * (i + 1)) / count
-    const t = (i / count) * 324 + section.i * 42
-    const depth =
-      82 +
-      4 *
-        round(
-          4 * Math.sin(t * 0.161) +
-            2 * Math.sin(t * 0.45) +
-            1.2 * Math.sin(t * 1.12) +
-            8 * Math.pow(Math.max(0, Math.cos(t * 0.249)), 9),
-        )
-    c.lineTo(right, y + depth)
-    c.lineTo(right - (b - a + 1) / count, y + depth)
+  if (!bounds || (bounds.top < y + 165 && bounds.bottom > y - 125)) {
+    c.save()
+    c.beginPath()
+    c.moveTo(a - 0.5, y - 125)
+    c.lineTo(b + 0.5, y - 125)
+    const count = mini ? 60 : 324
+    for (let i = count - 1; i >= 0; i--) {
+      const right = a - 0.5 + ((b - a + 1) * (i + 1)) / count
+      const t = (i / count) * 324 + section.i * 42
+      const depth =
+        82 +
+        4 *
+          round(
+            4 * Math.sin(t * 0.161) +
+              2 * Math.sin(t * 0.45) +
+              1.2 * Math.sin(t * 1.12) +
+              8 * Math.pow(Math.max(0, Math.cos(t * 0.249)), 9),
+          )
+      c.lineTo(right, y + depth)
+      c.lineTo(right - (b - a + 1) / count, y + depth)
+    }
+    c.closePath()
+    c.clip()
+    c.drawImage(terrain.pixels, a - 0.5, y - 113, b - a + 1, 389)
+    const shade = c.createLinearGradient(0, y + 26, 0, y + 132)
+    shade.addColorStop(0, '#1e102100')
+    shade.addColorStop(1, '#140e2c')
+    rect(c, a - 1, y + 26, b - a + 2, 126, shade)
+    c.restore()
   }
-  c.closePath()
-  c.clip()
-  c.drawImage(terrain.pixels, a - 0.5, y - 113, b - a + 1, 389)
-  const shade = c.createLinearGradient(0, y + 26, 0, y + 132)
-  shade.addColorStop(0, '#1e102100')
-  shade.addColorStop(1, '#140e2c')
-  rect(c, a - 1, y + 26, b - a + 2, 126, shade)
-  c.restore()
   const [l, r, z] = section.lower
+  if (bounds && bounds.bottom < z - 150) return
   if (!mini) {
     crystal(c, l + 62, z, 96)
     crystal(c, r - 48, z, 62)
   }
   c.save()
-  if (!mini) c.filter = 'hue-rotate(210deg) saturate(0.93) brightness(0.88)'
-  c.drawImage(terrain.pixels, l, z - 108, r - l, 371)
+  const texture = mini
+    ? terrain.pixels
+    : caveTexture(terrain.pixels, 1050, 'hue-rotate(210deg) saturate(0.93) brightness(0.88)')
+  c.drawImage(texture, l, z - 108, r - l, 371)
   c.restore()
   const deep = c.createLinearGradient(0, z + 24, 0, z + 239)
   deep.addColorStop(0, mini ? '#185699a1' : '#16122b00')
@@ -470,7 +491,7 @@ function backdropLedge(c, section, mini) {
   rect(c, l, z + 254, r - l, 850, '#110e25')
 }
 
-function paintScenery(c, regions, buildings, camera, platforms, mini) {
+function paintScenery(c, regions, buildings, camera, platforms, mini, bounds) {
   if (!mini) {
     const shade = c.createLinearGradient(0, 544, 0, 981)
     shade.addColorStop(0, '#190e2a00')
@@ -480,7 +501,14 @@ function paintScenery(c, regions, buildings, camera, platforms, mini) {
     rect(c, regions[0].a, 544, regions.length * 1080, 437, shade)
   }
   for (const section of regions) {
-    for (const prop of section.props) sprite(c, prop.atlas, prop.frame, prop.x, prop.y + 3, prop.h)
+    for (const prop of section.props) {
+      if (
+        bounds &&
+        (prop.y + 3 < bounds.top || prop.y - prop.h > bounds.bottom || Math.abs(prop.x - camera) > 850)
+      )
+        continue
+      sprite(c, prop.atlas, prop.frame, prop.x, prop.y + 3, prop.h)
+    }
   }
   for (const n of buildings) {
     if (!mini && Math.abs(n.x - camera) > 990) continue
@@ -494,10 +522,14 @@ function paintScenery(c, regions, buildings, camera, platforms, mini) {
   }
   c.save()
   c.imageSmoothingEnabled = true
-  if (terrain.pixels) for (const section of regions) backdropLedge(c, section, mini)
+  if (terrain.pixels)
+    for (const section of regions)
+      if (!bounds || bounds.column === section.i) backdropLedge(c, section, mini, bounds)
   c.restore()
   for (const section of regions) {
-    for (const rail of section.ladders) ladder(c, rail, mini)
+    if (bounds && bounds.column !== section.i) continue
+    for (const rail of section.ladders)
+      if (!bounds || (rail.bottom + 24 > bounds.top && rail.top - 24 < bounds.bottom)) ladder(c, rail, mini)
     if (!mini) {
       const shaft = section.ladders[0]
       for (const y of [section.y, section.upper[2], section.lower[2]]) {
@@ -515,12 +547,13 @@ function paintScenery(c, regions, buildings, camera, platforms, mini) {
   if (island.pixels)
     for (const [a, b, y, type] of platforms) {
       if (!type || type === 3) continue
+      if (bounds && (a > camera + 607 || b < camera - 607 || y + 150 < bounds.top || y - 60 > bounds.bottom))
+        continue
       const w = (b - a) * (type === 2 ? 1.062 : 1.09),
         h = type === 2 ? 150 : Math.min(122, w * 0.4),
         left = (a + b - w) / 2
       c.save()
       c.imageSmoothingEnabled = true
-      if (y > 710 && !mini) c.filter = 'hue-rotate(175deg)'
       if (type === 2) {
         const im = island.pixels,
           end = Math.round(im.width * 0.23),
@@ -542,16 +575,160 @@ function paintScenery(c, regions, buildings, camera, platforms, mini) {
             h,
           )
         c.drawImage(im, im.width - end, 0, end, im.height, left + w - cap, top, cap, h)
-      } else c.drawImage(island.pixels, left, y - h * 0.321, w, h)
+      } else
+        c.drawImage(
+          y > 710 && !mini ? caveTexture(island.pixels, 480, 'hue-rotate(175deg)') : island.pixels,
+          left,
+          y - h * 0.321,
+          w,
+          h,
+        )
       c.restore()
     }
 }
-function paintSupplies(c, regions, buildings, collected, camera, t, mini) {
+// Workstations belong to the people who use them. They stay visible after a
+// shift ends, and their lights and gardens change with the shared chronicle.
+function districtDetails(c, area, camera, t, chapters, scroll) {
+  const x = area.i * 1080
+  const y = area.y
+  if (Math.abs(x - camera) > 1360) return
+  const ink = '#28172d'
+  function pennant(at, base, tint, height = 120) {
+    rect(c, at - 5, base - height, 9, height, ink)
+    rect(c, at - 2, base - height, 3, height, '#ae5d35')
+    rect(c, at - 7, base - height - 5, 13, 10, '#431a31')
+    rect(c, at - 4, base - height - 7, 7, 8, '#ffd273')
+    for (let k = 0; k < 12; k++) {
+      const u = at + 3 + 4 * k,
+        v = base - height + 9 + Math.sin(k * 0.42 - t * 3) * k * 0.48
+      const h = 40 - k * 0.83
+      rect(c, u, v, 4, h, ink)
+      rect(c, u, v + 3, 4, h - 6, tint)
+      rect(c, u, v + h - 7, 4, 3, '#ffbd65')
+      if (k > 1 && k < 8) {
+        const d = Math.abs(5 - k) * 2
+        rect(c, u, v + 8 + d, 4, 16 - d * 2, '#ffe4a1')
+      }
+    }
+  }
+  function lilies(at, base, count) {
+    for (let i = 0; i < count; i++) {
+      const px = at + 19 * i,
+        h = 21 + Math.sin(px) * 9
+      const v = base - h
+      const sway = Math.round(Math.sin(i + t * 1.8) * 2)
+      rect(c, px - 2, base - h, 5, h, '#123d40')
+      rect(c, px, base - h, 2, h, '#83b85a')
+      rect(c, px - 9, v + 9, 9, 5, '#519661')
+      rect(c, px + 2, v + 13, 7, 4, '#82ce76')
+      for (let j = -1; j <= 1; j++) rect(c, px + sway + j * 5 - 3, v + Math.abs(j) * 3 - 7, 6, 10, '#fff7cd')
+      rect(c, px + sway - 4, v, 9, 6, '#ffb6a9')
+      rect(c, px + sway - 2, v - 2, 5, 5, '#ffcf3e')
+    }
+  }
+  function hearth(at, base) {
+    c.save()
+    c.translate(at, base)
+    rect(c, -24, -96, 38, 65, ink)
+    rect(c, -19, -92, 28, 60, '#83444a')
+    for (let j = 0; j < 4; j++) {
+      rect(c, -22, -88 + j * 12, 32, 4, '#41243b')
+      rect(c, -16 + (j % 2) * 13, -84 + j * 12, 4, 8, '#42273a')
+    }
+    rect(c, -30, -101, 50, 13, ink)
+    rect(c, -26, -98, 42, 6, '#e4864b')
+    pixelBox(c, -45, -54, 91, 54, ink)
+    pixelBox(c, -40, -50, 81, 44, '#8c4e50')
+    rect(c, -44, -53, 88, 6, '#ef9751')
+    pixelBox(c, -29, -43, 58, 39, ink)
+    const glow = Math.sin(t * 8) * 4
+    light(c, 0, -24, 62 + glow, '#ff6723')
+    for (let k = -2; k <= 2; k++) {
+      const h = 16 + 12 * Math.sin(t * 7 + k * 13) + 6 * Math.cos(k)
+      rect(c, k * 8 - 5, -10 - h, 11, h, '#ff632a')
+      rect(c, k * 8 - 4, -9 - h * 0.62, 9, h * 0.62, '#ffe167')
+    }
+    for (let k = 0; k < 6; k++) {
+      const p = (t * 0.37 + k / 6) % 1
+      rect(c, -8 + Math.sin(t + 4 * p + k) * 9 + p * 16, -102 - 67 * p, 3, 4, p < 0.5 ? '#ffe282' : '#ff9957')
+    }
+    // Iron anvil on a split log.
+    rect(c, -101, -33, 42, 34, ink)
+    rect(c, -96, -32, 32, 29, '#a6532f')
+    rect(c, -90, -28, 4, 24, '#5c3040')
+    rect(c, -102, -13, 44, 7, ink)
+    path(c, [-114, -56, -48, -56, -53, -37, -68, -37, -61, -27, -104, -27, -95, -40], ink)
+    path(c, [-108, -52, -53, -52, -57, -42, -73, -42, -72, -36, -92, -36, -90, -43], '#7e7a90')
+    rect(c, -107, -52, 55, 4, '#d9cbd3')
+    rect(c, -79, -56, 23, 4, '#ffd275')
+    c.restore()
+  }
+  if (y + scroll > -60 && y + scroll < 980) {
+    if (!area.i) {
+      hearth(354, y)
+      const [l, , s] = area.platforms[1]
+      lilies(l + 24, s, 3)
+      const [, r, v] = area.platforms[2]
+      pennant(r - 56, v, '#9a293e', 103)
+      for (let i = 0; i < (chapters.bell || 0); i++) {
+        const px = 226 + i * 55
+        rect(c, px - 3, y - 166, 7, 166, ink)
+        rect(c, px - 6, y - 166, 18, 5, '#ffca64')
+        lantern(c, px + 6, y - 120, false)
+      }
+    } else if (area.town) {
+      const forge = area.nodes[1].x,
+        bed = area.nodes[3].x
+      lilies(bed + (bed < forge ? -140 : 6), y, 2 + 2 * (chapters.lilies || 0))
+      for (let i = 0; i < 4; i++) {
+        const p = (i / 4 + t * 0.42) % 1
+        rect(c, forge + 7 + p * 23 + Math.sin(t * 3 + i) * 8, y - 85 - 87 * p, 4, 4, '#ffc261')
+      }
+    } else if (area.district === 'garden') {
+      for (const u of [-375, -200, -32, 128]) lilies(x + u, y, 5)
+    } else if (area.district === 'watch' || area.boss) {
+      const tint = area.boss ? '#a32138' : '#157a78'
+      pennant(x - 304, y, tint, 176)
+      pennant(x + 196, y, tint, 156)
+    } else if (area.district === 'quarry') {
+      hearth(x - 158, y)
+    } else if (area.district === 'wild') {
+      // Claw marks lead to the den. Paw prints follow the local herd.
+      const den = area.residents[0].home
+      for (let i = 0; i < 6; i++) {
+        const at = den - 275 + i * 43,
+          base = y - (i % 2) * 5
+        rect(c, at - 5, base - 4, 10, 6, '#471e31')
+        for (let k = -1; k <= 1; k++) rect(c, at + k * 5 - 2, base - 10 + Math.abs(k) * 2, 3, 4, '#5c2732')
+      }
+    }
+    if (!area.town && (chapters.lilies || 0) > 1) lilies(x - 385, y, 3 * chapters.lilies)
+    if (area.i > 0)
+      for (let j = 0; j < (chapters.road || 0); j++) {
+        const px = area.a + 62 + j * 56
+        rect(c, px - 3, y - 126, 7, 126, ink)
+        lantern(c, px, y - 82, false)
+      }
+  }
+  if (area.town && area.lower[2] + scroll < 880 && area.lower[2] + scroll > 0) {
+    const base = area.lower[2]
+    for (let j = -1; j <= 1; j++) {
+      const at = x + 112 * j
+      rect(c, at - 5, base - 135, 11, 135, ink)
+      rect(c, at - 2, base - 135, 4, 135, '#794351')
+    }
+    rect(c, x - 130, base - 137, 260, 16, ink)
+    rect(c, x - 127, base - 135, 254, 6, '#9d6350')
+    lantern(c, x + 58, base - 83, true)
+  }
+}
+
+function paintSupplies(c, regions, buildings, collected, camera, t, mini, scroll = 0) {
   for (const region of regions)
     for (const n of region.nodes) {
       if (
         collected.has(n.id) ||
-        (!mini && Math.abs(n.x - camera) > 860) ||
+        (!mini && (Math.abs(n.x - camera) > 860 || n.y + scroll < -45 || n.y + scroll > 1010)) ||
         (mini && ['shop', 'forge'].includes(n.type))
       )
         continue
@@ -614,6 +791,7 @@ export class Stage {
     this.resetPlayback()
   }
   resetPlayback() {
+    this.follow = null
     const prev = this.prediction
     this.prediction = new Prediction(this.map)
     this.prediction.seq = prev?.seq || 0
@@ -818,26 +996,26 @@ export class Stage {
       document.getElementById('climate' + i).style.opacity =
         (a.biome === i ? 1 - blend : 0) + (neighbor === i ? blend : 0)
     }
-    // One cached strip covers a whole 1080-unit section plus a viewport on either edge.
+    if (
+      !this.scenery ||
+      this.scenery.map !== this.map ||
+      this.scenery.land !== this.buildings ||
+      this.scenery.revision !== sceneryVersion
+    )
+      this.scenery = new Scenery(this.map, this.buildings, sceneryVersion)
     let strip = this.strip
-    if (!strip || strip.area !== a || strip.version !== sceneryVersion || strip.land !== this.buildings) {
-      const sheet = strip?.sheet ?? document.createElement('canvas')
-      if (!strip || sheet.height !== 2960) {
-        sheet.width = 2592
-        sheet.height = 2960
-      }
-      const left = a.i * 1080 - sheet.width / 2
+    if (!strip || strip.area !== a || strip.land !== this.buildings) {
       const regions = this.map.nearby(this.camera)
-      const bg = sheet.getContext('2d')
-      bg.setTransform(1, 0, 0, 1, -left, 772)
-      bg.clearRect(left, -772, sheet.width, sheet.height)
-      bg.imageSmoothingEnabled = false
       this.platforms = regions.flatMap((s) => s.platforms)
-      paintScenery(bg, regions, this.buildings, a.i * 1080, this.platforms, false)
-      strip = this.strip = { sheet, area: a, left, regions, land: this.buildings, version: sceneryVersion }
+      for (const n of this.buildings)
+        if (n.type === 'lookout' && Math.abs(n.x - this.camera) < 1700)
+          this.platforms.push([n.x - 128, n.x + 128, n.y - 165, 1])
+      strip = this.strip = { area: a, regions, land: this.buildings }
     }
-    c.drawImage(strip.sheet, strip.left, -772)
-    paintSupplies(c, strip.regions, this.buildings, this.collected, this.camera, t, false)
+    this.scenery.draw(c, this.camera, this.scrollY, paintScenery)
+    for (const region of strip.regions)
+      districtDetails(c, region, this.camera, t, this.chronicle || {}, this.scrollY)
+    paintSupplies(c, strip.regions, this.buildings, this.collected, this.camera, t, false, this.scrollY)
   }
   fighter(c, f, time) {
     const { key, kind, state, face, drawX: x, drawY: y } = f
@@ -1252,9 +1430,11 @@ export class Stage {
     const clock = this.playback.sample(now)
     const local = this.fighters.get(this.id)
     const self = local && this.prediction.sample(local, now)
-    if (self && !self.dead) this.camera += (self.x - this.camera) * (1 - Math.exp(-dt * 10))
     c.save()
-    if (self) {
+    if (self && !self.dead) {
+      const prior = this.follow
+      const elapsed = prior ? (now - prior.time) / 1000 : dt
+      this.camera = followCamera(this.camera, prior?.x, self.x, elapsed)
       // Keep small hops in frame without bouncing the horizon. Follow sustained
       // climbs, falls and landings with enough lead to see the next foothold.
       const moving = self.state === 'climb'
@@ -1263,8 +1443,9 @@ export class Stage {
         : self.ground >= 0
           ? 546 - self.y
           : limit(this.scrollY, 324 - self.y, 553 - self.y)
-      if (!self.dead) this.scrollY += (desired - this.scrollY) * (1 - Math.exp(-dt * (moving ? 10 : 8)))
-    }
+      this.scrollY = followCamera(this.scrollY, prior?.y, desired, elapsed, moving ? 10 : 8)
+      this.follow = { x: self.x, y: desired, time: now }
+    } else this.follow = null
     c.translate(round(720 - this.camera), round(this.scrollY))
     this.floor(c, time / 1000)
     const alive = []

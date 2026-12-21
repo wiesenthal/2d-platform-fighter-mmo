@@ -12,6 +12,8 @@ import { mapView } from './atlas.mjs'
 import { invite, shareStatus, startShare } from './share.mjs'
 import { offer, personality } from './stories.mjs'
 import { Minds, detail, remember } from './minds.mjs'
+import { CloudChat } from './cloud-chat.mjs'
+import { Chronicle } from './chronicle.mjs'
 import { reachable, craft, trade, demolish, gather, nearbyChanges } from './economy.mjs'
 import { WebSocket } from 'ws'
 import { Landscape } from './public/world.js'
@@ -54,6 +56,7 @@ export function install(runtime, restartModel = false) {
       )
       return
     }
+    if (process.env.PUBLIC_ORIGIN) return bad(res, 404)
     const raw = req.url.split('?')[0]
     const path = raw === '/' ? '/index.html' : raw
     if (!/^\/(?:art\/|fonts\/)?[\w-]+\.[\w]+$/.test(path) || !types[extname(path)]) return bad(res, 404)
@@ -138,6 +141,12 @@ export function install(runtime, restartModel = false) {
   }
   const minds = (runtime.minds ??= new Minds())
   Object.setPrototypeOf(minds, Minds.prototype)
+  const chronicle = (minds.archive = new Chronicle(db))
+  if (process.env.GROQ_API_KEY && process.env.NPC_AI !== 'off') {
+    const previous = minds.cloud
+    minds.cloud = new CloudChat(db, process.env.GROQ_API_KEY)
+    if (previous) Object.assign(minds.cloud, { last: previous.last, minute: previous.minute })
+  }
   if (!minds.checkingChat) minds.refreshDialogue()
   function saveLife(f) {
     f.life.saved = Date.now()
@@ -165,12 +174,23 @@ export function install(runtime, restartModel = false) {
       if (original) f.persona = personality(original, road.map)
     }
   road.store.saveLife = saveLife
+  road.effects = chronicle.effects
+  road.store.bossFell = (boss) =>
+    chronicle.report(
+      'boss/' + boss.id,
+      boss.name + ' fell at ' + boss.place + '. The watch is checking the road for survivors.',
+    )
+  chronicle.changed = (news) => {
+    road.effects = chronicle.effects
+    broadcast({ t: 'chronicle', chapters: chronicle.chapters, events: chronicle.events, news })
+  }
   runtime.landChanged ??= true
-  let publicUrl = invite(Number(process.env.PORT || 4397))
+  let publicUrl = process.env.PUBLIC_ORIGIN || invite(Number(process.env.PORT || 4397))
   function world() {
     broadcast({ t: 'world', online: sessions.size, model: minds.dialogueLabel, publicUrl })
   }
   function refreshInvite() {
+    if (process.env.PUBLIC_ORIGIN) return
     const port = server.address().port
     const { url, expired } = shareStatus(port)
     // Only renew an explicitly shared, still-running tunnel rejected by the provider.
@@ -258,6 +278,7 @@ export function install(runtime, restartModel = false) {
     s.f.moved = () => (s.dirty = true)
     save(s)
     send(sock, { t: 'hello', id, p, token, seed, extraTab, build: runtime.build })
+    send(sock, { t: 'chronicle', chapters: chronicle.chapters, events: chronicle.events })
     if (!msg.live && record) note(s, 'Refresh once to enable live updates on this tab.')
     road.emit('arrive', s.id, p.name)
     world()
@@ -275,6 +296,10 @@ export function install(runtime, restartModel = false) {
   }
   function character(s, npc) {
     const card = detail(npc, s.p)
+    const memory = chronicle.recall(npc, s.p)
+    card.turns = memory.turns
+    card.account = memory.account
+    card.cloud = !!minds.cloud
     if (!s.live) card.thought = card.greeting
     return card
   }
@@ -286,6 +311,16 @@ export function install(runtime, restartModel = false) {
     if (!npc?.bot || npc.beast || npc.dead || !reachable(s.f, npc, 183))
       return chatError(s, m, 'Move closer to speak.')
     if (m.t === 'offer' && !offer(npc, s.p)) return note(s, 'Check the supplies in your bag.')
+    if (m.t === 'offer')
+      chronicle.report(
+        'story/' + npc.id,
+        npc.name +
+          ' received supplies in ' +
+          npc.place +
+          ' and shared a story called “' +
+          s.p.stories[npc.id].title +
+          '”.',
+      )
     if (s.visiting !== npc) endVisit(s)
     s.visiting = npc
     npc.visitors ??= new Set()
@@ -312,6 +347,9 @@ export function install(runtime, restartModel = false) {
     s.pending ??= new Set()
     if (!text || s.pending.has(npc.id) || s.pending.size >= 3)
       return chatError(s, m, 'Give me a moment to answer.')
+    if (minds.cloud && Date.now() - (s.spoke || 0) < 700)
+      return chatError(s, m, 'Give me a moment to answer.')
+    s.spoke = Date.now()
     s.pending.add(npc.id)
     try {
       const reply = await minds.reply(npc, s.p, text)
@@ -389,8 +427,15 @@ export function install(runtime, restartModel = false) {
         break
       }
       case 'claim': {
+        const previous = s.p.ending
         if (claim(s.p, m.choice)) {
-          if (m.choice && s.p.ending)
+          if (!previous && s.p.ending) {
+            chronicle.report(
+              'ending/' + s.p.ending,
+              s.p.ending === 'ring'
+                ? 'The bell rang again. Families are speaking names they thought they had forgotten.'
+                : 'One traveler chose to carry the missing memories. The storm above the pass has cleared.',
+            )
             for (const f of road.fighters.values())
               if (f.bot && !f.beast)
                 remember(
@@ -400,6 +445,7 @@ export function install(runtime, restartModel = false) {
                       ? ' rang the bell and set the lost names free.'
                       : ' took the weight of every memory.'),
                 )
+          }
           update(s)
           save(s)
         }
@@ -474,7 +520,9 @@ export function install(runtime, restartModel = false) {
     const origin = req.headers.origin
     if (
       req.url !== '/play' ||
-      (origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host)
+      (process.env.PUBLIC_ORIGIN
+        ? origin !== process.env.PUBLIC_ORIGIN
+        : origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host)
     ) {
       sock.destroy()
       return

@@ -29,6 +29,7 @@ export function mount(prior, updateBuild) {
   const stage = prior?.stage ?? new Stage($('field'), settings)
   if (prior) {
     Object.setPrototypeOf(stage, Stage.prototype)
+    if (!Array.isArray(stage.effects)) stage.effects = []
     stage.map = new Landscape(stage.map.seed)
     stage.options = settings
     stage.resetPlayback()
@@ -360,8 +361,11 @@ export function mount(prior, updateBuild) {
     if ($('boss').hidden !== !boss) $('boss').hidden = !boss
     if (boss) {
       const goal = bossGoal(boss.level)
-      $('bossLabel').textContent = boss.name + '   ·   ' + boss.damage + ' / ' + goal + '%'
-      $('boss').querySelector('i').style.width = Math.max(0, 1 - boss.damage / goal) * 100 + '%'
+      const title = boss.name + '   ·   ' + boss.damage + ' / ' + goal + '%'
+      if ($('bossLabel').textContent !== title) {
+        $('bossLabel').textContent = title
+        $('boss').querySelector('i').style.width = Math.max(0, 1 - boss.damage / goal) * 100 + '%'
+      }
     }
   }
   listen($('field'), 'pointerdown', (e) => {
@@ -468,10 +472,56 @@ export function mount(prior, updateBuild) {
       }
     }
   }
-  function connect(existing) {
-    socket =
-      existing ??
-      new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play')
+  const cloud = document.querySelector('meta[name=world]')?.content
+  let chapters = prior?.chapters || []
+  let events = prior?.events || []
+  const locateWorld = async () => {
+    const r = await fetch(cloud, { method: 'POST', cache: 'no-store', signal: scope.signal })
+    if (!r.ok) throw new Error('Waiting for the world')
+    return (await r.json()).socket
+  }
+  let retry = 1000
+  function reconnect() {
+    if (scope.signal.aborted) return
+    connected = false
+    clearInput()
+    $('online').textContent = 'Offline'
+    $('dot').classList.remove('live')
+    $('disconnect').hidden = false
+    setTimeout(() => {
+      if (!scope.signal.aborted) connect()
+    }, retry)
+    retry = Math.min(8000, retry * 1.6)
+  }
+  if (cloud) {
+    const keepAlive = setInterval(async () => {
+      if (!connected || document.hidden) return
+      try {
+        const { build } = await (await fetch('/version.json', { cache: 'no-store' })).json()
+        if (build > Number(document.documentElement.dataset.build)) await locateWorld()
+      } catch {}
+    }, 20000)
+    const renew = setInterval(() => {
+      if (connected && !document.hidden) locateWorld().catch(() => {})
+    }, 90000)
+    scope.signal.addEventListener('abort', () => {
+      clearInterval(keepAlive)
+      clearInterval(renew)
+    })
+  }
+  async function connect(existing) {
+    try {
+      if (existing) socket = existing
+      else {
+        const address = cloud
+          ? await locateWorld()
+          : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play'
+        if (scope.signal.aborted) return
+        socket = new WebSocket(address)
+      }
+    } catch {
+      return reconnect()
+    }
     socket.onopen = () => {
       const token = sessionStorage.getItem('fighterSession') || localStorage.getItem('fighterProfile')
       send({ t: 'join', token, live: true })
@@ -479,10 +529,18 @@ export function mount(prior, updateBuild) {
     socket.onmessage = (event) => {
       const m = JSON.parse(event.data)
       switch (m.t) {
+        case 'chronicle':
+          chapters = m.chapters
+          events = m.events || []
+          stage.chronicle = Object.fromEntries(chapters.map((c) => [c.key, c.level]))
+          if (m.news) log(m.news, 'user', 'Village news')
+          if (modal === 'quests') renderPanel()
+          break
         case 'build':
           updateBuild(m)
           break
         case 'hello':
+          retry = 1000
           if (m.build) updateBuild({ build: m.build, files: ['public/client.js', 'public/style.css'] })
           id = m.id
           connected = true
@@ -600,16 +658,7 @@ export function mount(prior, updateBuild) {
           break
       }
     }
-    socket.onclose = () => {
-      connected = false
-      clearInput()
-      $('online').textContent = 'Offline'
-      $('dot').classList.remove('live')
-      $('disconnect').hidden = false
-      setTimeout(() => {
-        if (!scope.signal.aborted) connect()
-      }, 1500)
-    }
+    socket.onclose = reconnect
   }
   function transmit(mask) {
     send({ t: 'i', mask, seq: stage.prediction.queue(mask, performance.now()) })
@@ -937,6 +986,7 @@ export function mount(prior, updateBuild) {
           `
           }
           <a href="https://github.com/wiesenthal/2d-platform-fighter-mmo" target="_blank" rel="noopener noreferrer">View the game on GitHub ↗</a>
+          ${cloud ? '' : '<p><a href="https://2d-platform-fighter-mmo.vercel.app/" target="_blank" rel="noopener noreferrer">Play in the shared cloud world ↗</a></p><p class="small">The cloud world has its own saved characters and stays available when this computer sleeps.</p>'}
         </div>`
       if (url) {
         const field = $('inviteUrl')
@@ -1091,7 +1141,38 @@ export function mount(prior, updateBuild) {
               '<details><summary>' + chapter.name + '</summary><p>' + chapter.story + '</p></details>',
           )
           .join('')
+      if (chapters.length)
+        content.insertAdjacentHTML(
+          'beforeend',
+          '<section class="chronicle"><h2>Village chronicle</h2><p class="small">Every traveler can add one voice per resident and topic. Six voices change the world.</p>' +
+            chapters
+              .map(
+                (c) =>
+                  '<article class="chapter ' +
+                  c.key +
+                  '"><div><strong>' +
+                  escape(c.title) +
+                  '</strong><b>' +
+                  Math.min(c.voices, 6) +
+                  ' / 6</b></div><div class="lights">' +
+                  Array.from(
+                    { length: 6 },
+                    (_, i) => '<i class="' + (i < c.voices ? 'lit' : '') + '"></i>',
+                  ).join('') +
+                  '</div><p>' +
+                  escape(c.line) +
+                  '</p></article>',
+              )
+              .join('') +
+            '</section>',
+        )
       const stories = Object.values(p.stories || {})
+      if (events.length)
+        content.insertAdjacentHTML(
+          'beforeend',
+          '<h2>Word on the road</h2>' +
+            events.map((line) => '<p class="villageEvent">' + escape(line) + '</p>').join(''),
+        )
       if (stories.length)
         content.insertAdjacentHTML(
           'beforeend',
@@ -1146,12 +1227,13 @@ export function mount(prior, updateBuild) {
         (n.skin === -1 ? portrait(n.kind) : '<canvas id="face" width="90" height="90"></canvas>') +
         '<div><h2>' +
         escape(n.role.charAt(0).toUpperCase() + n.role.slice(1)) +
+        (n.activity ? ' · ' + escape(n.activity) : '') +
         '</h2><span class="small">Trust ' +
         n.trust +
-        '   ·   ' +
-        n.goods +
-        (n.goods === 1 ? ' supply' : ' supplies') +
-        '</span></div></div>' +
+        (n.turns ? '   ·   ' + n.turns + (n.turns === 1 ? ' exchange' : ' exchanges') : '') +
+        '</span></div>' +
+        button('Any news?', 'news', 'secondary end', waiting ? 'disabled' : '') +
+        '</div>' +
         '<div id="history" role="log" aria-live="polite">' +
         (!n.history.length || n.offered || n.known
           ? '<p class="dialogue">' + escape(n.greeting || 'Hello. What’s on your mind?') + '</p>'
@@ -1188,7 +1270,10 @@ export function mount(prior, updateBuild) {
         tradeStory +
         '<p class="small">' +
         escape(model) +
-        '   ·   The world keeps moving.</p>' +
+        (n.cloud
+          ? '   ·   Groq processes chat. Residents remember you and share topics with the village.'
+          : '   ·   The world keeps moving.') +
+        '</p>' +
         feedback
       if ($('face')) stage.portrait($('face'), n.skin)
       if ($('offer')) bind('offer', () => send({ t: 'offer', id: n.id }))
@@ -1202,16 +1287,19 @@ export function mount(prior, updateBuild) {
       }
       words.focus()
       if (selection) words.setSelectionRange(...selection)
-      $('talkForm').onsubmit = (e) => {
-        e.preventDefault()
-        const text = $('words').value.trim()
+      function speak(text, keepDraft = false) {
         if (waiting || !text) return
         const request = String(Date.now()) + '-' + n.id
         pending.set(n.id, { text, request })
-        drafts.delete(n.id)
+        if (!keepDraft) drafts.delete(n.id)
         n.offered = false
         send({ t: 'talk', id: n.id, text, request })
         renderPanel()
+      }
+      bind('news', () => speak('Any news? What changed since the travelers came through?', true))
+      $('talkForm').onsubmit = (e) => {
+        e.preventDefault()
+        speak($('words').value.trim())
       }
     }
     if (modal === 'bag' || modal === 'trade') {
@@ -1455,6 +1543,8 @@ export function mount(prior, updateBuild) {
     return {
       stage,
       socket,
+      chapters,
+      events,
       id,
       profile,
       online,

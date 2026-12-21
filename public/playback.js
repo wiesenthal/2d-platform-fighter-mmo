@@ -5,6 +5,17 @@ const ms = step * 1000
 const mix = (a, b, t) => a + (b - a) * t
 const lerpPos = (a, b, t) => (Math.abs(a - b) > 155 ? b : mix(a, b, t))
 
+// Integrate the camera over the path between the last two samples. Following
+// only the endpoint pulls a runner back and forth as frame duration varies.
+export function followCamera(camera, previous, current, seconds, rate = 10) {
+  if (seconds > 0.4 || Math.abs(current - camera) > 950) return current
+  if (seconds <= 0) return camera
+  const k = rate * seconds
+  const amount = -Math.expm1(-k)
+  const travel = current - (previous ?? current)
+  return camera + (current - camera) * amount + travel * (1 - amount - amount / k)
+}
+
 // Sample the server's fixed ticks on a continuous clock. A late packet cannot
 // reset interpolation, and consecutive packets can arrive in the same frame.
 export class Playback {

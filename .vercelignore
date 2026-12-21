@@ -1,0 +1,16 @@
+.git
+.env*
+node_modules
+data
+*.sqlite*
+*.pending
+dist
+world-host.gz
+*.log
+*.command
+docs
+*.md
+test
+* [0-9].*
+
+public/art/*.png

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node tools/cloud-build.mjs",
+  "outputDirectory": "dist",
+  "regions": ["sfo1"],
+  "functions": { "api/world.mjs": { "maxDuration": 60, "includeFiles": "world-host.gz" } },
+  "rewrites": [{ "source": "/health", "destination": "/api/world" }],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://*.vercel.run; frame-ancestors 'self'; base-uri 'none'" }
+      ]
+    },
+    { "source": "/art/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+  ]
+}

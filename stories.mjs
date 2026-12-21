@@ -69,7 +69,7 @@ const tells = [
 ]
 export function personality(f, map) {
   const region = map.get(f.region)
-  const neighbors = region.residents.filter((n) => n.id !== f.id).map((n) => n.name)
+  const neighbors = region.residents.filter((n) => n.id !== f.id && !n.beast).map((n) => n.name)
   const local = tells[Math.floor(sample(map.seed, f.id, 111) * tells.length)]
   return (
     voice(f) +

@@ -15,7 +15,8 @@ export function gather(battle, f, key, now = Date.now()) {
   if (battle.collected[key] > now) return 'Someone already collected that.'
   const t = n.type
   battle.collected[key] = now + (t === 'chest' ? 120000 : 26000)
-  const count = t === 'wood' ? 3 : 2
+  const chapter = { wood: 'road', herb: 'lilies', ore: 'bell' }[t]
+  const count = (t === 'wood' ? 3 : 2) + (battle.effects?.[chapter] === 3 ? 1 : 0)
   if (t === 'chest') {
     p.bag.tonic++
     earn(p, 22, 25)

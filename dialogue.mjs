@@ -88,6 +88,32 @@ function clue(f, p, text, prior) {
   const pronoun = /\b(it|that|they|them|he|she|her|him)\b/.test(q)
   const nickname = introducedName(text)
   if (nickname) return fact('name', 'Good to meet you, ' + nickname + '.', nickname)
+  if (
+    /\b(?:other (?:travelers?|players?|people|visitors?)|people (?:been )?(?:asking|talking)|what.*heard|what.*news|any (?:news|rumors|gossip)|what.*(?:talk of the town|changed))\b/.test(
+      q,
+    )
+  ) {
+    const choices = [
+      ...new Set(
+        [...(prior.news || [])].reverse().map((s) => s.replace(/^.*? heard about .+? in [^.]+\. /, '')),
+      ),
+    ]
+    if (prior.social) choices.splice(1, 0, prior.social)
+    const questions = prior.history.filter((h) => h.topic === 'rumors').length
+    const change = choices.length ? choices[questions % choices.length] : prior.account
+    const report = [...new Set([prior.account, change].filter(Boolean))].join(' ')
+    const keywords = (change || '')
+      .toLowerCase()
+      .match(/\b[a-z]{5,}\b/g)
+      ?.filter(
+        (w) => !['asked', 'travelers', 'traveler', 'about', 'their', 'after', 'there', 'along'].includes(w),
+      )
+    return fact(
+      'rumors',
+      report || 'It’s been quiet today. What have you heard on the road?',
+      keywords?.length ? new RegExp(keywords.join('|'), 'i') : /quiet|nothing|no news|haven['’]t heard/i,
+    )
+  }
   const apprentice =
     /\bapprentice\b/.test(q) ||
     (/^(?:hidden|protect|apprentice|regret|forgotten)$/.test(about) && /\b(?:she|her)\b/.test(q))
@@ -414,7 +440,9 @@ export function conversation(f, p, text, prior) {
     ? 'They attacked you recently. Be wary.'
     : prior.trust > 3
       ? 'You know this traveler well.'
-      : 'You just met. Treat this stranger kindly. You share no past.'
+      : prior.history.length || prior.turns
+        ? 'You have spoken before. Continue naturally, using only what you remember.'
+        : 'You just met. Treat this stranger kindly. You share no past.'
   const ending =
     p.ending === 'ring'
       ? 'The traveler restored the forgotten names.'
@@ -439,7 +467,9 @@ export function conversation(f, p, text, prior) {
       JSON.stringify(visitorName(text, prior, p)) +
       '.',
     voice(f),
-    'Current activity: ' + prior.goal + '. You have ' + prior.goods + ' supplies.',
+    'This is a mountain village of smiths, spirits and hand tools. Use only what your character could know.',
+    'Current activity: ' + (prior.activity || prior.goal) + '. You have ' + prior.goods + ' supplies.',
+    prior.social ? 'Your last visit with a neighbor: ' + prior.social : '',
     relationship,
     ending,
     relevant && (f.name === 'Goro' || /^(hidden|regret|protect|forgotten|apprentice)$/.test(topic))
@@ -450,6 +480,9 @@ export function conversation(f, p, text, prior) {
       : '',
     prior.favor?.known ? 'You already told this traveler: ' + prior.favor.text : '',
     generic ? '' : 'Relevant detail for this turn: ' + reference,
+    topic === 'rumors'
+      ? 'Retell just the event from the relevant detail. The bell cracked once last winter. Never infer a new event from a popular topic.'
+      : '',
     'Reply to the last thing the traveler said, in your own voice. Use contractions and everyday words. Give one concrete detail, then stop. Aim for 8 to 20 words. Two short sentences at most. No narration, metaphors, insults, invented events, names, quests or rewards. Never invent a history with the traveler. Spoken words only.',
   ]
     .filter(Boolean)
@@ -483,6 +516,11 @@ export function resolveReply(model, prior, hint, role = '') {
     ?.a.split(/(?<=[.!?]) /)
     .some((sentence) => sentence.length > 17 && line.includes(sentence))
   const contradicts =
+    (hint.topic === 'rumors' &&
+      /\b(?:bell|it)\b.{0,24}\b(?:cracked again|cracks|still cracks|broke again|rang again|rings again)\b/i.test(
+        line,
+      ) &&
+      !hint.line.includes('rang again')) ||
     (hint.topic === 'regret' &&
       prior.name === 'Goro' &&
       /\b(?:I regret (?:burying|hiding|it|that)|I (?:shouldn['’]t|should not) have (?:buried|hidden)|would(?:n['’]t| not) (?:do|bury|hide) .{0,20}again)\b/i.test(

@@ -363,18 +363,6 @@ const place = [
   'Dusk',
   'Red',
 ]
-const end = [
-  ' Crossing',
-  ' Hollow',
-  ' Mill',
-  ' Gate',
-  ' Pass',
-  ' Bay',
-  ' Grove',
-  ' Rest',
-  ' Watch',
-  ' Bridge',
-]
 const beasts = ['Ashpaw', 'Mistfang', 'Embermane', 'Iron Tusk', 'Hollow King', 'Storm Dragon']
 export function sample(seed, i, n) {
   let x = Math.imul(i, 0x45d9f3b) ^ Math.imul(n, 0x159a55e5) ^ seed
@@ -389,6 +377,12 @@ export class Landscape {
   }
   roll(i, n) {
     return sample(this.seed, i, n)
+  }
+  settlement(i) {
+    return (
+      i === -1 ||
+      (Math.abs(i) > 2 && ((i % 5) + 5) % 5 === 2 + Math.floor(this.roll(Math.floor(i / 5), 301) * 2))
+    )
   }
   biome(i) {
     return Math.abs(i) <= 1
@@ -405,10 +399,24 @@ export class Landscape {
       pick = (a, n) => a[Math.floor(roll(n) * a.length)]
     const x = width * i,
       biome = this.biome(i)
-    const town =
-      i === -1 ||
-      (Math.abs(i) > 2 && ((i % 5) + 5) % 5 === 2 + Math.floor(this.roll(Math.floor(i / 5), 301) * 2))
+    const town = this.settlement(i)
     const boss = Math.abs(i) === 2 || (Math.abs(i) > 2 && !town && Math.abs(i) % 5 === 1)
+    // Working land and watch posts flank the markets, with dens in the stretches between them.
+    const district = !i
+      ? 'shrine'
+      : town
+        ? 'market'
+        : boss
+          ? 'stronghold'
+          : this.settlement(i - 1)
+            ? biome === 2
+              ? 'quarry'
+              : 'garden'
+            : this.settlement(i + 1)
+              ? 'watch'
+              : 'wild'
+    const wild = district === 'wild'
+    const species = biome
     const name =
       i === 0
         ? 'Sunset Shrine'
@@ -421,8 +429,16 @@ export class Landscape {
                 ? 'Thunder Pass'
                 : i === -2
                   ? 'Old Wall'
-                  : 'High Road'
-              : pick(place, 5) + pick(end, 6)
+                  : pick(place, 5) + ' Keep'
+              : i === 1
+                ? 'Ashpaw Hollow'
+                : pick(place, 5) +
+                  {
+                    watch: ' Gate',
+                    garden: ' Gardens',
+                    quarry: ' Quarry',
+                    wild: [' Woods', ' Marsh', ' Ridge'][species],
+                  }[district]
     const danger = Math.min(38, Math.floor(Math.abs(i) * 1.3) + 1)
     const y = i === 0 ? 580 : i === -1 ? 574 : Math.round(505 + roll(10) * 138)
     const gap = !town && Math.abs(i) > 1 && roll(7) < 0.54 ? 100 + Math.floor(roll(8) * 126) : 0
@@ -437,8 +453,12 @@ export class Landscape {
     const prop = (atlas, frame, dx, h, yy = y) => props.push({ atlas, frame, x: x + dx, y: yy, h })
     const node = (type, dx, yy = y) =>
       nodes.push({ type, id: i + ':' + nodes.length, x: Math.round(x + dx), y: yy })
-    const person = (dx, kind, lv, skin, label, job, py = y) => {
-      const id = -(1 + (i >= 0 ? i * 2 : -i * 2 - 1) * 8 + residents.length)
+    const person = (dx, kind, lv, skin, label, job, py = y, slot = residents.length) => {
+      const id = -(1 + (i >= 0 ? i * 2 : -i * 2 - 1) * 8 + slot)
+      while (residents.some((other) => other.level === lv)) lv++
+      let unique = first.indexOf(label)
+      while (skin < 10 && residents.some((other) => other.name === label))
+        label = first[++unique % first.length]
       const beast = skin >= 10
       residents.push({
         id,
@@ -449,6 +469,7 @@ export class Landscape {
         home: x + dx,
         homeY: py,
         role: job,
+        district,
         region: i,
         beast,
         boss: skin >= 13,
@@ -473,22 +494,28 @@ export class Landscape {
       person(right, 3, 9, -1, 'Rook', 3, h2)
       person(274, 1, 5, -1, 'Goro', 2)
     } else if (town) {
-      prop('town', 2, -375, 305)
-      prop('town', 0, -87, 220)
-      prop('town', 3, 187, 223)
-      prop('town', 1, 420, 197)
-      prop('props', 2, 50, 157)
-      node('shop', -87)
-      node('forge', 187)
-      node('wood', 345)
-      node('herb', -230)
-      shelf(x - 376, 210, y - 291)
-      shelf(x + 185, 183, y - 210)
-      node('chest', -376, y - 291)
+      // The forge faces the working land. Its roof, flames, ore and smith
+      // move together when a settlement grows on the other side of a pass.
+      const dir =
+        i === -1 || (!this.settlement(i + 1) && Math.abs(i + 1) % 5 !== 1 && roll(302) < 0.62) ? 1 : -1
+      const square = i === -1 ? 0 : Math.round(roll(303) * 54) - 27
+      const street = (dx) => square + dir * dx
+      prop('town', 2, street(-375), 305)
+      prop('town', 0, street(-87), 220)
+      prop('town', 3, street(187), 223)
+      prop('town', 1, street(420), 197)
+      prop('props', 2, street(50), 157)
+      node('shop', street(-87))
+      node('forge', street(187))
+      node('wood', street(345))
+      node('herb', street(-230))
+      shelf(x + street(-376), 210, y - 291)
+      shelf(x + street(185), 183, y - 210)
+      node('chest', street(-376), y - 291)
       for (let k = 0; k < 3; k++) {
-        const role = i === -1 ? [0, 1, 2][k] : (Math.floor(roll(30) * 6) + k) % 6
+        const role = k
         person(
-          [-334, -44, 287][k],
+          street([-302, -44, 242][k]),
           [2, 3, 1, 0, 1, 2][role],
           i === -1 ? [1, 4, 7][k] : danger + role * 2 + 1,
           role,
@@ -513,17 +540,27 @@ export class Landscape {
       node('ore', dx)
       node('herb', -60)
       if (!boss) {
-        const tier = Math.min(2, Math.floor((danger + roll(33) * 5) / 6))
-        person(110, tier === 0 ? 3 : tier === 1 ? 2 : 1, danger + tier, 10 + tier, beasts[tier], -1)
-        const role = 3 + Math.floor(roll(72) * 3)
-        person(
-          -224,
-          [0, 1, 2][role - 3],
-          danger + role * 2,
-          role,
-          first[(Math.abs(i) * 5 + (i < 0 ? 2 : 0)) % first.length],
-          role,
-        )
+        if (wild) {
+          const den = 120 + Math.floor(roll(33) * 54)
+          person(den, [3, 2, 1][species], danger + species, 10 + species, beasts[species], -1)
+          if (Math.abs(i) > 3 && roll(35) < 0.48)
+            person(den - 226, [3, 2, 1][species], danger + species + 2, 10 + species, beasts[species], -1)
+        } else {
+          const role = district === 'garden' ? 0 : district === 'quarry' ? 2 : 4
+          const jobName = first[(Math.abs(i) * 5 + (i < 0 ? 2 : 0)) % first.length]
+          const point = role === 0 ? -264 : role === 2 ? 181 : 130
+          person(point, [2, 3, 1, 0, 1, 2][role], danger + role + 1, role, jobName, role, y, 1)
+          if (role === 0) {
+            node('herb', -185)
+            node('herb', 73)
+          }
+          if (role === 2) {
+            node('ore', -120)
+            node('ore', 36)
+            prop('town', 3, -276, 175)
+          }
+          if (role === 4) prop('town', 5, -225, 205)
+        }
       } else {
         const tier = Math.abs(i) === 2 ? (i === 2 ? 3 : 4) : 5
         person(30, 1, danger + 5 + (tier - 3) * 3, 10 + tier, beasts[tier], -1)
@@ -594,10 +631,34 @@ export class Landscape {
       while (residents.some((r) => r.level === base)) base++
       return base
     }
-    const job = 3 + Math.floor(roll(714) * 3)
-    const spirit = Math.min(2, Math.floor((danger + roll(715) * 7) / 7))
-    person(-side * 162, job - 3, nextLevel(danger + 8), job, i === 0 ? 'Sora' : pick(first, 716), job, sky)
-    person(-side * 253, [3, 2, 1][spirit], nextLevel(danger + 4), 10 + spirit, beasts[spirit], -1, cave)
+    if (i === 0 || district === 'watch' || (town && i !== -1)) {
+      const job = i === 0 ? 5 : district === 'watch' ? 3 : 4
+      person(
+        side * 280,
+        job - 3,
+        nextLevel(danger + 8),
+        job,
+        i === 0 ? 'Sora' : pick(first, 716),
+        job,
+        sky,
+        i === 0 ? 3 : 5,
+      )
+    }
+    if (i === 0 || district === 'quarry' || (wild && roll(715) < 0.5)) {
+      const spirit = biome === 2 ? 2 : 1
+      person(
+        side * 274,
+        [3, 2, 1][spirit],
+        nextLevel(danger + 4),
+        10 + spirit,
+        beasts[spirit],
+        -1,
+        cave,
+        i === 0 ? 4 : 6,
+      )
+    }
+    if (town)
+      person(-side * 230, 1, nextLevel(danger + 5), 2, i === -1 ? 'Kaya' : pick(first, 754), 2, cave, 6)
     const data = {
       i,
       a,
@@ -607,6 +668,7 @@ export class Landscape {
       town,
       boss,
       biome,
+      district,
       path,
       platforms,
       props,

@@ -1,16 +1,18 @@
 # 2D Platform Fighter MMO
 
-**Play online** — Open the website link under **About** on [the GitHub repository](https://github.com/wiesenthal/2d-platform-fighter-mmo). The host runs the game. Anyone with the current link can join in a browser while the host is online.
+[**Play 2D Platform Fighter MMO**](https://2d-platform-fighter-mmo.vercel.app/) on a phone or computer. Anyone with the link can join the same world. Turn your phone sideways for a wider view. The server wakes on demand, so the first visit after a break can take a few seconds.
 
-**Invite friends** — Choose **Invite** at the top right or press **P**, then **Copy game link**. To include a marker at your current height and position, press **M** and choose **Copy invite link**. A temporary link can change when sharing restarts. Ask the host for the latest invite if the old link has expired.
+**Invite friends** — Choose **Invite** at the top right or press **P**, then **Copy game link**. To include a marker at your current height and position, press **M** and choose **Copy invite link**.
 
-**Host a world** — [Run from source](#run-from-source) and use `npm run share` or **Share Online.command** on a Mac. The terminal and Invite panel show the public address once it works. A loopback address such as `127.0.0.1` works only on the host.
+**Return to your character** — Use the same browser, device and address. A local copy has its own saved world. Guest profiles do not sync across devices.
 
-![Cloudwalk above Sunset Shrine](docs/cloudwalk.jpg)
+![Two visitors at Sunset Shrine in the public world on a phone-sized screen](docs/mobile.jpg)
 
 A playable platform fighter in one persistent, procedurally generated world. Towns line the road, the Cloudwalk runs above the rooftops and the Crystal Caves run beneath your feet. All three routes extend east and west. You can fight players, villagers and creatures anywhere, including on a ladder, in town or during a conversation.
 
 ## Climb at Sunset Shrine
+
+![Cloudwalk above Sunset Shrine](docs/cloudwalk.jpg)
 
 Walk 7 m left from the starting point to the lanterns on the long ladder. Hold W or ↑ to climb toward the Cloudwalk. Hold S or ↓ to descend into the Crystal Caves. Let go near a platform to stand on it or between ledges to hang. The ladder pauses briefly at the road so you can step off. Jump or move sideways to leave the ladder. A hit can knock you off.
 
@@ -18,7 +20,7 @@ Follow side ladders and ropes to reach high chests and crystal deposits. Look fo
 
 ## First five minutes
 
-1. Open **Play.command** on this Mac. If the game is already running, it opens the same world. On a fresh start, leave the Terminal window open.
+1. Open the [public game](https://2d-platform-fighter-mmo.vercel.app/). Use the touch controls on a phone or the keys below on a computer. To start a separate local game on a Mac, open **Play.command** and leave its terminal running.
 2. Head right from Sunset Shrine to find Goro or left to reach Reedmarket. People move. Get close to someone and press E when their name appears. You can type your own questions about the cracked bell. If several things are close, the on-screen prompts also offer T and Y.
 3. Press Q to claim rewards and read the next chapter. Look for gold sparkles over plants, ore, and treasure. Gather with E, open the bag with G and pitch a camp on open ground. You'll return there after a knockout.
 4. Press M and drag or use the arrow keys to pan the map in any direction. Scroll vertically or hold Shift to scroll horizontally. Zoom with + and −. Home returns the view to you. Select a name or a location, then press Track or Mark to see its direction and distance in the world. Clear removes the marker.
@@ -117,9 +119,10 @@ Trees, ore, and herbs regrow after 26 seconds. Chests refill after two minutes. 
 
 ## Play with others
 
+- Use the [shared world](https://2d-platform-fighter-mmo.vercel.app/) to play together without hosting. The options below are for running your own world.
 - For a second local player, open the game in a separate browser profile. Concurrent tabs also get separate slots. Use the same browser profile and URL to return to your character.
 - For friends on a trusted private network, run **Host on LAN.command** on the Mac. It prints the address to use on their devices. Keep that window open to share. Press Control-C in that window to stop sharing. If the game was already running locally, that local game remains available.
-- For online play, install [cloudflared](https://github.com/cloudflare/cloudflared/releases) on the host and run `npm run share`. On a Mac you can open **Share Online.command**. Keep the host awake, connected and running. Run `npm run unshare` or **Stop Sharing.command** to stop the public link. Local play stays available.
+- To temporarily share your own local save online, install [cloudflared](https://github.com/cloudflare/cloudflared/releases) on the host and run `npm run share`. On a Mac you can open **Share Online.command**. Keep the host awake, connected and running. Run `npm run unshare` or **Stop Sharing.command** to stop the temporary link. Local play stays available.
 - If Cloudflare rejects an active tunnel, the game requests a replacement and verifies the new address against this host. Use **Invite → Copy game link** for the latest address. Anyone using the old link needs a new one.
 - **Players** lists everyone online, even far away. **In view** lists visible residents, fighters and creatures. Distant residents labeled Home may be elsewhere when you arrive. **Places & supplies** shows currently available resources, landmarks and buildings.
 - The prototype stores a separate player token for each browser and site address. Guests can see player names, levels and locations. Anyone with the link can fight, build and chat in the same saved world. LAN traffic uses HTTP. This build has no moderation, account recovery or production anti-cheat.
@@ -128,11 +131,15 @@ Trees, ore, and herbs regrow after 26 seconds. Chests refill after two minutes. 
 
 The server simulates movement and combat at 60 steps per second and streams nearby activity at 30 updates per second. Players share world chat, the seed, residents, resource depletion and buildings. Only nearby residents run full movement and decision logic. Farther away they keep their saved state and catch up on supplies, rest and work as you return.
 
-For higher quality conversations, install [Ollama](https://ollama.com/) on the host and run `ollama pull qwen3.5:9b`. The game detects the local model while you play. Open a new conversation to see which model is active. Only the server needs a model. The game never downloads one automatically.
+Look for Pip by the herbs, Mori at the stall, Anko at the forge and Kaya below Reedmarket in the mine. A day takes twelve minutes. People gather supplies, work, visit friends, trade and rest on different shifts. A conversation can change what someone does next. Follow the tracks into a den to find spirits, or look for banners at a guarded pass.
 
-On a supported Mac, Residents.swift uses Apple's on-device Foundation Models framework to choose activities for nearby characters. It can also answer questions when the preferred local chat model is unavailable. The simulation handles visiting friends, exchanging supplies, hunting, defending, resting and remembering previous encounters. The chat box opens ready to type. Hit Enter to send and start typing your follow-up while the resident thinks. Escape ends the visit. Combat can interrupt a conversation. Your unsent draft stays in this tab for the next visit.
+**Try a conversation.** Find Goro by the fire at Sunset Shrine. Tell him a nickname and something you like to make. Visit him again and ask what he remembers. Choose **Any news?** to hear about other travelers’ interests and recent events. The chat box opens ready to type. Hit Enter to send and start typing a follow-up while the resident thinks. Combat can interrupt a visit. An unsent draft stays in this tab.
 
-The model uses each resident’s personality, the current traveler’s recent conversation, relationship, and relevant story facts. The server retains six turns per visitor and resident. The source beneath the conversation identifies a generated reply or a story response. Written story answers cover important facts when the model is unavailable or contradicts a known detail. Freeform answers can still make mistakes. The journal and game server determine rewards and story progress.
+**Village chronicle** in the journal tracks three stories. Ask different residents about the bell, the lilies or the road. Every traveler contributes once per resident per topic. At one, three and six contributions the story changes. The final milestones light lanterns, restore the gardens and light roadside beacons. All players gain extra ore, herbs or wood from the corresponding resource. The journal also records milestones such as the defeat of a boss.
+
+**What residents remember.** The public server sends the current exchange, recent dialogue, relevant saved notes and story context to [GPT-OSS 20B on Groq](https://console.groq.com/docs/model/openai/gpt-oss-20b). Each resident keeps six recent exchanges per visitor, a nickname and longer-lived notes. Residents share topic counts and game events with the village. Other visitors cannot read your notes or transcript through the dialogue system. Avoid sharing personal information.
+
+The public world allows 300 dialogue requests and 48 background planning requests per UTC day across all players. When a limit is reached, the model is unavailable or a reply conflicts with a known fact, residents can use written dialogue and continue their routines. The label below the chat shows the source. A model can make mistakes. The game server determines rewards and story progress.
 
 The server stores the world, player stats, NPC relationships, recent dialogue, structures and resource timers in data/world.sqlite. Keep the data folder private. For a backup, stop the server and copy the entire data folder. World chat is sent to connected players and is not saved by the game. Clearing browser storage loses the local character token.
 
@@ -155,13 +162,20 @@ Open [the local game](http://127.0.0.1:4397/). For online play, run `npm run sha
 | WORLD_SEED | Chooses the terrain seed for a new save. Use 298174 to match the gameplay clip. |
 | DATA_FILE | Selects a different SQLite save file. Use :memory: for a disposable test. |
 | NPC_AI=off | Uses daily routines without starting a model |
+| GROQ_API_KEY | Enables server-side GPT-OSS 20B dialogue and planning. Keep this value in your hosting provider’s secret settings. |
 | OLLAMA_MODEL | Overrides the model for both dialogue and activities. Choose a local Ollama model to keep conversations on the host. |
 
-The Mac AI bridge needs the Swift toolchain, Foundation Models and an available system model. Generated replies run on the game host. No paid API is required.
+For optional local AI, install [Ollama](https://ollama.com/) on the host and run `ollama pull qwen3.5:9b`. The Mac AI bridge needs the Swift toolchain, Foundation Models and an available system model. Local play works without an API key.
+
+## Host a cloud world
+
+Deploy this repository as a Vercel project with the supplied vercel.json. Set GROQ_API_KEY as a sensitive production variable for cloud AI. The build runs `node tools/cloud-build.mjs` to put the browser and compressed sprites in dist and package the Node server separately. Only the production domain can start the shared world. Open the production link to join. Use /health to check the status without waking the game.
+
+The production function starts or resumes a named [persistent Vercel Sandbox](https://vercel.com/docs/sandbox) that owns the WebSocket simulation and SQLite save. It sleeps after inactivity and keeps two snapshots. Players can briefly reconnect on session rotation. Availability depends on the hosting plan's limits. This is a single shared server. Connected browsers check for releases every 20 seconds and apply gameplay updates in place.
 
 ## Smooth movement
 
-The browser draws at the display’s refresh rate. It caches the scenery for the current stretch of road and loads additional fighters as they appear. On supported browsers a worker prepares the sprite sheets in the background. The world canvas is capped at 1620 × 1080 pixels to limit rendering cost on high-density screens. The HUD uses the screen’s native resolution.
+The browser draws on each animation frame. It caches up to eight nearby scenery tiles and reuses them as you cross a regional boundary or turn back. The cave palette is applied once per source texture. The camera follows the path between consecutive player positions to handle uneven frame intervals. On supported browsers a worker prepares the sprite sheets in the background. The world canvas is capped at 1620 × 1080 pixels to limit rendering cost on high-density screens. The HUD uses the screen’s native resolution.
 
 Movement, jumps, dashes and attacks begin locally using the same 60 Hz rules as the server. Each server update confirms which inputs it has processed. The browser replays only the remaining inputs and smooths small position corrections. Other fighters and projectiles use the server timeline. The server decides hits, damage, knockouts, rewards and persistent world changes.
 

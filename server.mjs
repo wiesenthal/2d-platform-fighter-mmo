@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { watch, readdirSync, statSync } from 'node:fs'
+import { watch, readdirSync, statSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
@@ -12,6 +12,8 @@ const root = new URL('./', import.meta.url)
 const server = createServer((req, res) => runtime.api.http(req, res))
 const ws = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false })
 const runtime = { server, ws, build: 0 }
+const cloud = !!process.env.PUBLIC_ORIGIN
+const release = () => Number(readFileSync('release', 'utf8'))
 registerHooks({
   resolve(specifier, context, next) {
     const result = next(specifier, context)
@@ -28,7 +30,7 @@ registerHooks({
 })
 
 async function deploy(files) {
-  const build = Date.now()
+  const build = cloud ? release() : Date.now()
   const client = files.some((f) => f.startsWith('public/'))
   const backend = files.some(
     (f) =>
@@ -85,7 +87,15 @@ function version(path) {
 const source = (file) =>
   /^[\w-]+\.(js|mjs|css|html|webp|png|swift|svg)$/.test(file) &&
   !['server.mjs', 'launch.mjs', 'live.js'].includes(file)
-for (const prefix of ['', 'public/', 'public/art/']) {
+if (cloud) {
+  setInterval(() => {
+    if (release() <= runtime.build) return
+    chain = chain
+      .then(() => deploy(['game.mjs', 'public/client.js', 'public/index.html', 'public/style.css']))
+      .catch((error) => console.error('Kept previous world.', error.message))
+  }, 1000)
+}
+for (const prefix of cloud ? [] : ['', 'public/', 'public/art/']) {
   const dir = new URL(prefix || './', root)
   const stamps = new Map(
     readdirSync(dir)

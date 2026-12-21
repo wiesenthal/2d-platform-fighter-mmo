@@ -274,7 +274,11 @@ export function openMap(stage, send, mark, previous) {
     list(filter === 'all' ? players : filter === 'places' ? places : visible)
     const current = selected ?? { x: center, y: view === 'all' ? here.y : centerY }
     $('mapTarget').textContent = selected
-      ? selected.name + (selected.level ? ' · Lv. ' + selected.level : '') + '  ·  ' + selected.role
+      ? selected.name +
+        (selected.level ? ' · Lv. ' + selected.level : '') +
+        '  ·  ' +
+        selected.role +
+        (selected.activity ? ' · ' + selected.activity : '')
       : here.name + (view === 'all' ? '' : ' · ' + levelName(centerY))
     $('targetDist').textContent = range(current) + ' from you'
     $('markHere').textContent = selected?.key && !selected.home ? 'Track' : 'Mark'

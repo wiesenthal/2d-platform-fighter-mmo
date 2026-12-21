@@ -374,7 +374,9 @@ svg {
   display: block;
   width: 100%;
   margin: 9rem 0 15rem;
-  font: max(14px, 17rem)/1.35 ui-monospace, monospace;
+  font:
+    max(14px, 17rem) / 1.35 ui-monospace,
+    monospace;
   -webkit-user-select: text;
 }
 #shareHelp {
@@ -2308,5 +2310,82 @@ canvas.portrait {
   }
   #mapPosition {
     display: none;
+  }
+}
+
+.chronicle {
+  margin: 20px 0 10px;
+  padding-top: 16px;
+  border-top: 2px solid #624055;
+}
+.chronicle h2 {
+  color: #ffda70;
+}
+.chapter {
+  --tint: #ffca5a;
+  margin-top: 11px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--tint);
+  background: #1c1226;
+}
+.chapter.lilies {
+  --tint: #fea0b7;
+}
+.chapter.road {
+  --tint: #80e9d9;
+}
+.chapter > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--tint);
+}
+.chapter strong,
+.chapter b {
+  color: var(--tint);
+}
+.chapter p {
+  margin: 6px 0 0;
+}
+.chapter .lights {
+  gap: 5px;
+  margin-top: 7px;
+}
+.chapter i {
+  flex: 1;
+  height: 5px;
+  background: #553249;
+}
+.chapter .lit {
+  background: var(--tint);
+}
+.villageEvent {
+  border-left: 3px solid #f38e6a;
+  padding: 2px 13px;
+}
+#news {
+  white-space: nowrap;
+}
+@media (max-width: 530px) {
+  #content:has(#talkForm) > .row:first-child {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  #content:has(#talkForm) > .row:first-child > div {
+    flex: 1;
+    min-width: 100px;
+  }
+  #content:has(#talkForm) h2 {
+    font-size: 20px;
+    line-height: 1;
+  }
+  #news {
+    padding: 8px 9px;
+    font-size: 17px;
+  }
+  #content:has(#talkForm) #face,
+  #content:has(#talkForm) .portrait {
+    width: 54px;
+    height: 54px;
   }
 }

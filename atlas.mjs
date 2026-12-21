@@ -1,3 +1,4 @@
+import { activity } from './routines.mjs'
 import { indexOf, peoples } from './public/world.js'
 
 export function mapView(road, center) {
@@ -14,6 +15,7 @@ export function mapView(road, center) {
       kind: f.kind,
       skin: f.skin,
       role: f.bot ? (f.boss ? 'Boss' : f.beast ? 'Spirit' : peoples[f.role][0]) : 'Player',
+      activity: f.bot ? activity(f) : undefined,
       face: f.face,
       dead: !!f.dead,
     })

@@ -1,3 +1,4 @@
+import { destination, partner } from './routines.mjs'
 import { smashes } from './public/commands.js'
 import { Movement, stateOf, timers } from './public/movement.js'
 import { contact } from './public/motion.js'
@@ -122,14 +123,20 @@ export class Battle extends Movement {
     for (const i of wanted)
       for (const data of this.map.get(i).residents) {
         if (this.fighters.has(data.id)) continue
-        const life = this.store.loadLife?.(data.id) || {
-          goal: 'patrol',
-          thought: '',
-          memory: [],
-          ties: {},
-          goods: 0,
-          wins: 0,
-        }
+        const saved = this.store.loadLife?.(data.id)
+        const identity = data.name + '|' + data.role
+        const life =
+          saved && (!saved.identity || saved.identity === identity)
+            ? saved
+            : {
+                goal: 'patrol',
+                thought: '',
+                memory: [],
+                ties: {},
+                goods: 0,
+                wins: 0,
+              }
+        life.identity = identity
         settleAway(life, Date.now())
         const f = {
           ...data,
@@ -198,11 +205,11 @@ export class Battle extends Movement {
     let target =
       last && !last.dead && this.time - f.lastTime < 8 && Math.abs(f.x - last.x) < 790 ? last : null
     if (f.calm) return 0
-    if (!target && f.beast) {
+    if (!target && f.beast && Math.abs(f.x - f.home) < 450) {
       let range = f.boss ? 540 : 320
       for (const p of players) {
         const d = Math.hypot(p.x - f.x, p.y - f.y)
-        if (!p.dead && d < range) {
+        if (!p.dead && d < range && Math.abs(p.y - f.homeY) < 220 && Math.abs(p.x - f.home) < 510) {
           target = p
           range = d
         }
@@ -251,22 +258,7 @@ export class Battle extends Movement {
     const life = f.life
     const home = this.map.get(f.region)
     const phase = (this.time + Math.abs(f.id) * 4) % 16
-    let dest = f.home
-    if (life.goal === 'gather')
-      dest =
-        home.nodes.find((n) => n.type === ['herb', 'wood', 'ore'][Math.abs(f.id) % 3])?.x ??
-        home.nodes.find((n) => n.type === 'wood')?.x ??
-        dest
-    else if (life.goal === 'visit') dest = home.residents.find((n) => n.id !== f.id)?.home ?? dest
-    else if (life.goal === 'guard')
-      dest = home.i * 1080 + (f.id % 2 === 0 ? -1 : 1) * (100 + Math.abs(f.id % 5) * 44)
-    else if (life.goal === 'trade')
-      dest =
-        home.nodes.find((n) => n.type === 'shop')?.x ??
-        home.residents.find((n) => n.id !== f.id)?.home ??
-        dest
-    else if (life.goal === 'hunt') dest = home.i * 1080 + Math.sin(this.time * 0.28) * 266
-    else if (life.goal !== 'rest') dest += phase < 6 ? -44 : phase < 12 ? 44 : 0
+    let dest = limit(destination(f, home, phase, this.fighters), home.a + 70, home.b - 70)
     if (high || deep) {
       const shelf = high ? home.upper : home.lower
       dest = limit(dest, shelf[0] + 60, shelf[1] - 60)
@@ -288,16 +280,20 @@ export class Battle extends Movement {
         life.sold = Date.now()
       }
       if (life.goal === 'visit' && Date.now() - (life.visited || 0) > 40000) {
-        const friend = home.residents.find((n) => n.id !== f.id)
+        const friend = partner(f, home)
         const other = this.fighters.get(friend?.id)
-        if (other && !other.dead && Math.abs(f.x - other.x) < 175) {
+        if (other && !other.dead && Math.abs(f.y - other.y) < 100 && Math.abs(f.x - other.x) < 175) {
           life.memory.push('I visited ' + friend.name + ' on the road.')
           life.memory = life.memory.slice(-8)
           other.life.memory.push(f.name + ' came to see me.')
           other.life.memory = other.life.memory.slice(-8)
+          life.social = 'I went to see ' + friend.name + ' in ' + home.name + '.'
+          other.life.social = f.name + ' visited me in ' + home.name + '.'
           if (life.goods > other.life.goods + 1) {
             life.goods--
             other.life.goods++
+            life.social += ' I gave them some of my supplies.'
+            other.life.social += ' They brought me supplies.'
           }
         }
         life.visited = Date.now()
@@ -585,6 +581,7 @@ export class Battle extends Movement {
     }
     const xp = b.boss ? 135 : !b.bot ? 60 : b.beast ? 45 : 22
     const coins = b.boss ? 85 : !b.bot ? 30 : b.beast ? 18 : 9
+    if (b.boss && winners.length) this.store.bossFell?.(b)
     for (const winner of winners) {
       const p = winner.profile
       p.kos++
