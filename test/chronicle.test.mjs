@@ -60,6 +60,28 @@ test('personal notes and nicknames outlast the recent turns, but only topics rea
   assert.equal(detail(f, other).history.length, 1)
   assert(!JSON.stringify(minds.archive.chapters).match(/Finch|guest1|mandolin/))
 })
+test('a written greeting still keeps the private note from the introduction', async (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  const b = new Battle(298174),
+    p = { ...newProfile('Reed'), uid: 'v1' }
+  b.add(1, p, () => {})
+  const smith = b.fighters.get(-3)
+  const archive = new Chronicle(db)
+  const cloud = {
+    speak: async () => ({
+      answer: 'Good to meet you, Finch.',
+      memory: 'Finch carves wooden birds.',
+      subject: 'bell',
+    }),
+  }
+  const minds = Object.assign(Object.create(Minds.prototype), { archive, cloud })
+  const reply = await minds.reply(smith, p, 'Call me Finch. I carve wooden birds.')
+  assert.equal(reply.generated, false)
+  assert.match(archive.recall(smith, p).context, /wooden birds/)
+  assert.doesNotMatch(archive.recall(smith, { uid: 'other' }).context, /Finch|birds/)
+  assert.equal(archive.effects.bell, 0)
+})
 test('news distinguishes a topic of conversation from a new event', () => {
   const f = new Landscape(298174).get(0).residents[2]
   const p = newProfile('Pine')

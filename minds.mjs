@@ -332,7 +332,10 @@ export class Minds {
       life.intent = reflection.goal
       life.intentUntil = Date.now() + 55000
     }
-    this.archive?.record(f, p, text, hint.topic, result.generated ? reflection : undefined)
+    // A model can repeat the written greeting exactly while extracting a useful
+    // introduction. Keep that visitor's note even if the spoken line was replaced.
+    const note = !text.includes('?') && /\b(?:I|my|me)\b/i.test(text) ? reflection?.memory : undefined
+    this.archive?.record(f, p, text, hint.topic, result.generated ? reflection : { memory: note })
     life.chats ??= {}
     const thread = life.chats[p.uid] ?? []
     life.chats[p.uid] = [...thread, { q: text, a: result.answer, topic: hint.topic }].slice(-6)
