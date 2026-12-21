@@ -183,7 +183,9 @@ During network stalls, the browser predicts up to 30 simulation steps for your f
 
 ## Live updates
 
-Run the game normally. Saving gameplay modules, dialogue, the AI bridge, browser code, CSS or art triggers a local file watcher. Connected clients receive a version over the existing WebSocket. The server retains the world and sessions. The client keeps the camera, open map, keyboard focus and chat drafts. A stale tab from before live updates were installed needs one refresh. Changes to the watcher itself, the browser bootstrap, launch commands or dependencies require restarting their respective processes.
+The [public game](https://2d-platform-fighter-mmo.vercel.app/) is linked to the main branch of the GitHub repository. Pushing to main starts a Vercel production build. After it succeeds, an active tab checks the release number, the game server loads the update and connected browsers receive the new code over their existing session. Keep using the same link. The website build number is in [version.json](https://2d-platform-fighter-mmo.vercel.app/version.json). The [server status](https://2d-platform-fighter-mmo.vercel.app/health) shows the active world build or a sleeping server.
+
+For a local game, saving gameplay modules, dialogue, the AI bridge, browser code, CSS or art triggers a file watcher. Connected clients receive a version over the existing WebSocket. The server retains the world and sessions. The client keeps the camera, open map, keyboard focus and chat drafts. A stale tab from before live updates were installed needs one refresh. Changes to the watcher itself, the browser bootstrap, launch commands or dependencies require restarting their respective processes.
 
 The browser preloads public/art/arrival.webp with the standing poses for all 36 fighters, residents, scenery and platforms. It downloads animation sheets for visible fighters and the selected preview before adding sharper scenery. The loader retries failed image requests and can read the original sheets if a compact file is unavailable or an animation source has changed.
 
