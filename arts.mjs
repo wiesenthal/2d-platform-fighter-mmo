@@ -1,4 +1,3 @@
-import { aerials } from './public/commands.js'
 import { travelOnCast } from './public/movement.js'
 import { actionFrame, contact, intersects, shotGeometry } from './public/motion.js'
 import { keys, limit, step } from './public/world.js'
@@ -409,8 +408,7 @@ export function impact(effect, f, b, face, force, damage) {
       b.vx = limit((f.x + face * 68 - b.x) / 0.28, -1840, 1840)
       b.vy = -212
       b.stun = 0.325
-      if (!aerials.has(f.attack?.move) && (f.attack?.move !== 'attack' || f.combo !== 3))
-        f.lock = Math.min(0.108, f.lock)
+      if (f.attack?.move === 'attack' && f.combo !== 3) f.lock = Math.min(0.108, f.lock)
       break
     case 'chase':
       f.vx = face * 1430

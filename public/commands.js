@@ -77,6 +77,22 @@ export function gamepadMask(pad) {
   return mask
 }
 
+// First contact, active span and recovery in 60 Hz frames. A charged attack
+// starts this clock on release. A dash keeps its own velocity and pivot.
+// prettier-ignore
+export const groundedFrames = [
+ {tilt:[9,5,8],upTilt:[5,9,10],sweep:[4,9,10],dashAttack:[4,12,9],power:[5,9,15],upPower:[6,11,16],downPower:[6,14,15]},
+ {tilt:[6,10,11],upTilt:[7,13,13],sweep:[5,8,12],dashAttack:[4,13,12],power:[11,11,19],upPower:[10,15,18],downPower:[6,15,16]},
+ {tilt:[8,12,14],upTilt:[7,11,16],sweep:[7,9,13],dashAttack:[5,14,16],power:[12,10,22],upPower:[9,14,17],downPower:[11,12,18]},
+ {tilt:[3,10,8],upTilt:[4,10,7],sweep:[4,9,7],dashAttack:[3,10,9],power:[8,10,15],upPower:[7,12,13],downPower:[6,14,15]},
+ {tilt:[5,10,14],upTilt:[6,9,12],sweep:[6,8,13],dashAttack:[4,9,14],power:[11,12,18],upPower:[10,13,17],downPower:[9,15,21]},
+ {tilt:[5,15,15],upTilt:[9,13,18],sweep:[7,9,14],dashAttack:[4,14,13],power:[15,12,23],upPower:[13,14,21],downPower:[10,20,22]},
+ {tilt:[4,15,9],upTilt:[4,11,10],sweep:[3,7,8],dashAttack:[3,12,11],power:[8,13,16],upPower:[7,13,17],downPower:[7,18,16]},
+ {tilt:[3,9,9],upTilt:[5,11,8],sweep:[4,7,9],dashAttack:[3,11,10],power:[9,11,14],upPower:[7,13,12],downPower:[6,13,15]},
+]
+export function totalFrames([start, active, recovery]) {
+  return start + active + recovery
+}
 // Aerial commitment in simulation frames at 60 Hz. The third column
 // starts after the last active frame. A clean landing skips the penalty.
 // prettier-ignore

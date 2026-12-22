@@ -1,4 +1,5 @@
 import { hasGear, gearShot, equipment } from './arsenal.js'
+import { strikeArt } from './strike-art.js'
 import { drawLizard, drawLizardShot } from './lizard-art.js'
 import { fighterSprite } from './fighter-art.js'
 import { sprites } from './sprites.js'
@@ -2149,7 +2150,9 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
     c.translate(Math.sin((f.y * Math.PI) / 48) * 4, 0)
     c.rotate(0.048 * Math.cos((f.y * Math.PI) / 48))
   }
-  if (sample && !sample.lizard) drawStrokes(c, sample, f.kind)
+  const parts = sample?.parts?.length
+  if (parts) strikeArt(c, sample, f.kind, false)
+  else if (sample && !sample.lizard) drawStrokes(c, sample, f.kind)
   if (f.inv > 0 && Math.floor(time / 77) % 2) c.globalAlpha = 0.62
   if (f.flash > time) c.filter = 'brightness(3.6)'
   else if (f.warn > 0) c.filter = 'brightness(1.44) saturate(1.7)'
@@ -2159,11 +2162,14 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
     sprite = fighterSprite(k - heroArt, pose, sample.step, sample)
   else if (stride && k >= heroArt) sprite = fighterSprite(k - heroArt, 'run', Math.floor(cycle * 1.33) % 8)
   else if (stride && Math.sin(cycle) < -0.28) sprite = frames.step?.[k] || frames.wind?.[k] || tex
-  if (sprite === tex || k >= heroArt) c.drawImage(sprite, dx, dy, dw, round(h))
-  else {
-    const sw = round((h * sprite.width) / sprite.height)
-    c.drawImage(sprite, round(-sw * 0.53), dy, sw, round(h))
+  if (!sample?.roll) {
+    if (sprite === tex || k >= heroArt) c.drawImage(sprite, dx, dy, dw, round(h))
+    else {
+      const sw = round((h * sprite.width) / sprite.height)
+      c.drawImage(sprite, round(-sw * 0.53), dy, sw, round(h))
+    }
   }
+  if (parts) strikeArt(c, sample, f.kind, true)
   if (k === heroArt) drawLizard(c, f, posed, time, dy)
   else if (k > heroArt && sample) equipment(c, f.kind, posed, f, time)
   c.filter = 'none'
@@ -2278,7 +2284,7 @@ export function movePreview(canvas, kind, move, settings, sequence, toggleRival)
     const i = paused ? Number(slider.value) : Math.min(sequence.length - 1, tick)
     if (last !== i || debug !== settings.hitboxes) {
       debug = settings.hitboxes
-      const [entry, shots, target] = sequence[i]
+      const [entry, shots, target, lock, landing] = sequence[i]
       const f = stage.receive({ frames: target ? [entry, target] : [entry], events: [], shots }, 1)
       const rival = stage.fighters.get(2)
       f.drawX = f.x
@@ -2298,9 +2304,12 @@ export function movePreview(canvas, kind, move, settings, sequence, toggleRival)
             : action || shots.length
               ? 'Recovery'
               : 'Ready'
+      if (landing) timing.textContent = 'Landing ' + landing + 'f'
+      else if (lock && !live && (!action || action.part === 3)) timing.textContent = 'Recovery ' + lock + 'f'
+      if (f.attack?.grip) timing.textContent = f.attack.grip === 'pummel' ? 'Pummel' : 'Throw'
       if (rival) {
         rivalButton.textContent = 'Rival ' + rival.damage + '%'
-        if (rival.state === 'hurt') timing.textContent = 'Hit'
+        if (rival.damage > (sequence[i - 1]?.[2]?.[7] ?? 0)) timing.textContent = 'Hit'
       }
       timing.classList.toggle('activeHit', live)
       show.setAttribute('aria-pressed', String(debug))

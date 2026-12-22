@@ -1,4 +1,4 @@
-import { airFrames } from './commands.js'
+import { airFrames, groundedFrames } from './commands.js'
 import { roster } from './fighters.js'
 import { moveRows } from './disciplines.js'
 import { comparisonPlayer } from './stage.js'
@@ -18,6 +18,11 @@ const labels = {
   low: 'Down + B',
   attack: 'Jab string',
   grab: 'Grab and throw',
+  pummel: 'Pummel',
+  throwForward: 'Forward throw',
+  throwBack: 'Back throw',
+  throwUp: 'Up throw',
+  throwDown: 'Down throw',
   tilt: 'Side tilt',
   upTilt: 'Up tilt',
   sweep: 'Down tilt',
@@ -38,20 +43,14 @@ for (const [section, rows] of Object.entries(moveRows(roster[0]))) {
     group.append(new Option(labels[name] + (section === 'Specials' ? '' : '  ·  ' + key), name))
   select.append(group)
 }
-const throwRows = [
-  ['U →', 'Forward throw', 'Throw the rival in front of you.', 'throwForward'],
-  ['U ←', 'Back throw', 'Send them over your shoulder.', 'throwBack'],
-  ['U ↑', 'Up throw', 'Launch a rival overhead for an aerial.', 'throwUp'],
-  ['U ↓', 'Down throw', 'Slam the rival down to set up a follow-up.', 'throwDown'],
-]
 const categories = {
   Featured: ['tilt', 'side', 'special', 'held', 'rise', 'low'],
   ...Object.fromEntries(
     Object.entries(moveRows(roster[0])).map(([group, rows]) => [group, rows.map((r) => r[3])]),
   ),
-  Throws: throwRows.map((row) => row[3]),
 }
 categories.Air.push('rise')
+categories.Throws.unshift('grab')
 const byFighter = document.createElement('optgroup')
 byFighter.label = 'One fighter'
 roster.forEach((f, i) => byFighter.append(new Option(f.name, 'fighter-' + i)))
@@ -86,7 +85,7 @@ const cards = roster.map((f) => {
     ctx: canvas.getContext('2d'),
     damage: el.querySelector('.damage'),
     phase: el.querySelector('.phase'),
-    rows: [...Object.values(moveRows(f)).flat(), ...throwRows],
+    rows: Object.values(moveRows(f)).flat(),
   }
 })
 let step = 0,
@@ -117,17 +116,20 @@ const draw = () => {
       const [row, , , remaining, landing] = card.clip[Math.min(step, card.clip.length - 1)]
       const age = row[25]?.[1]
       const [wind, active] = card.timing
-      const state = landing
-        ? 'Landing'
-        : !remaining
-          ? 'Ready'
-          : age == null
-            ? 'Recovery'
-            : age < wind
-              ? 'Windup'
-              : age < wind + active
-                ? 'Active'
-                : 'Recovery'
+      const state =
+        row[6] === 'charge'
+          ? 'Charging'
+          : landing
+            ? 'Landing'
+            : !remaining
+              ? 'Ready'
+              : age == null
+                ? 'Recovery'
+                : age < wind
+                  ? 'Windup'
+                  : age < wind + active
+                    ? 'Active'
+                    : 'Recovery'
       const label = state + (landing || state === 'Recovery' ? ' ' + remaining + 'f' : '')
       if (card.phase.textContent !== label) {
         card.phase.textContent = label
@@ -157,7 +159,6 @@ async function loadMove(i = 0) {
     $('groups').hidden = !solo
     for (const tab of $('groups').children)
       tab.setAttribute('aria-pressed', String(group === tab.textContent))
-    $('fighters').classList.toggle('four', solo && group === 'Throws')
     const get = async (move) => {
       const r = await fetch('/moves-' + move + '.json' + version)
       if (!r.ok) throw Error(r.status)
@@ -170,7 +171,7 @@ async function loadMove(i = 0) {
     size = Math.max(...clips.map((s) => s.length))
     slider.max = size - 1
     step = Math.min(size - 1, Math.max(0, i))
-    const headline = solo ? roster[focus].name + ' moves' : 'Compare fighters'
+    const headline = solo ? roster[focus].name + ' moves' : labels[name] + ' · All fighters'
     document.querySelector('h1').textContent = headline
     document.title = headline + ' · 2D Platform Fighter MMO'
     $('fighters').classList.toggle('solo', solo)
@@ -184,7 +185,7 @@ async function loadMove(i = 0) {
       card.el.style.setProperty('--tint', roster[kind].color)
       card.el.querySelector('h2').textContent = solo
         ? group === 'Throws'
-          ? input
+          ? labels[move] + ' · ' + input
           : labels[move] +
             (group === 'Featured' || group === 'Specials' || move === 'rise'
               ? move === 'tilt'
@@ -192,9 +193,25 @@ async function loadMove(i = 0) {
                 : ''
               : ' · ' + input)
         : roster[kind].name
+      const heading = card.el.querySelector('h2')
+      const text = heading.textContent
+      const jump = document.createElement('button')
+      jump.type = 'button'
+      jump.textContent = text
+      jump.title = solo ? 'Compare this move across all fighters' : 'See ' + roster[kind].name + '’s moves'
+      jump.setAttribute('aria-label', text + ' · ' + jump.title)
+      jump.onclick = () => {
+        if (!solo)
+          group =
+            Object.keys(categories).find((key) => key !== 'Featured' && categories[key].includes(move)) ||
+            'Featured'
+        select.value = solo ? move : 'fighter-' + kind
+        loadMove(paused ? step : 0)
+      }
+      heading.replaceChildren(jump)
       card.el.querySelector('strong').textContent = title
       card.el.querySelector('p').textContent = hint
-      const timing = airFrames[kind][move]
+      const timing = airFrames[kind][move] ?? groundedFrames[kind][move]
       card.timing = timing
       card.clip = clips[k]
       const details = card.el.querySelector('.frames')
@@ -208,12 +225,16 @@ async function loadMove(i = 0) {
           (wind + active - 1) +
           '  ·  Total ' +
           (wind + active + recover) +
-          'f  ·  Landing ' +
-          land +
-          'f'
+          'f' +
+          (land ? '  ·  Landing ' + land + 'f' : '')
       }
       card.el.querySelector('canvas').setAttribute('aria-label', roster[kind].name + ' · ' + title)
-      card.render = comparisonPlayer(card.ctx, clips[k], solo && group === 'Throws' ? 'grab' : move, kind)
+      card.render = comparisonPlayer(
+        card.ctx,
+        clips[k],
+        move.startsWith('throw') || move === 'pummel' ? 'grab' : move,
+        kind,
+      )
     })
     ready = true
     reset()

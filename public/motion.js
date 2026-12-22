@@ -1,3 +1,4 @@
+import { strike, shellRoll } from './attacks.js'
 import { gripPose } from './grips.js'
 import { lizardPose } from './lizard.js'
 import { roster } from './world.js'
@@ -228,8 +229,13 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
     : part === 3
       ? Math.round(12 + recoil * 4)
       : Math.round(4 + 8 * t)
+  if (strong && wind && charge > 0) sample.step = 3
   if (artIndex(f) >= heroArt) {
     sample.h = h * (move === 'sweep' ? 0.86 : move === 'low' && style === 'skid' ? 0.78 : 1)
+  }
+  if (artIndex(f) === heroArt + 2 && live) {
+    sample.power = charge
+    sample.roll = shellRoll(sample)
   }
   if (move === 'side') {
     sample.sideStep = wind
@@ -244,7 +250,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
     if (artIndex(f) >= heroArt) sample.h = h
   }
   if (move === 'grab' && a.grip) {
-    gripPose(sample, f.kind, a)
+    gripPose(sample, f.kind, a, d.weapon)
     return sample
   }
   if (artIndex(f) === heroArt && lizardPose(sample, a, age, poseOnly, f.ground < 0)) return sample
@@ -283,6 +289,15 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
     return sample
   }
   if (move === 'rise' && spec.style.path === 'piston') sample.beat = t < 0.51 ? 1 : 2
+  if (
+    artIndex(f) > heroArt &&
+    move !== 'special' &&
+    move !== 'follow' &&
+    (move !== 'side' || art.melee) &&
+    (move !== 'low' || art.melee || art.plunge) &&
+    strike(sample, d.weapon, charge)
+  )
+    return sample
   if (traceWeapon(sample, spec, y, reach, charge, size)) return sample
   switch (move) {
     case 'rise': {
@@ -343,6 +358,10 @@ export function neutralPose(f) {
 }
 export function body(f, sample = actionFrame(f, f.attack, true)) {
   const { h, dx, dy, pose } = sample || poseInfo(f, neutralPose(f))
+  if (sample?.roll) {
+    const [x, y, , , r] = sample.roll
+    return [x, y, x, y, r * 0.86]
+  }
   const k = artIndex(f)
   const x = dx + (pose === 'reel' ? -h * 0.09 : pose === 'run' ? h * 0.08 : 0)
   if (k === 10 || k === 11 || k === 12 || k === 15)

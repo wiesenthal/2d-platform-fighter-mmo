@@ -77,6 +77,20 @@ const castCues=[
   [[0,-12,12,49,-11,49,16,4,-18,4],[-7,0,41,71,39,22,22,11,-10,16]],
   [[22,-24,-19,24,29,29,21,4,-49,4],[30,-12,64,58,-35,38,42,12,-42,6]]
 ]
+// Shoulder, hands and feet at the deep point of each charge. During
+// contact the wrist or foot follows the actual edge in the attack sample.
+// prettier-ignore
+const chargeCues=[
+ null,
+ [[-14,-3,-22,91,-13,81,31,4,-27,5],[-6,-18,44,18,33,19,36,4,-28,5],[7,-16,29,35,14,31,39,4,-22,4]],
+ [[-18,-8,5,94,-30,20,34,4,-26,4],[3,-23,24,23,-34,31,22,14,-30,15],[-6,-17,-29,66,38,60,17,4,-24,5]],
+ [[-14,2,5,100,-38,61,25,32,-21,4],[1,-15,35,16,-33,17,30,5,-18,4],[7,-21,50,37,29,36,36,4,-17,4]],
+ [[-16,-12,20,56,-38,48,35,5,-23,5],[-11,-9,-31,60,-12,74,22,4,-26,4],[-3,5,16,94,7,77,28,4,-30,4]],
+ [[-15,-7,-32,82,-12,76,39,4,-25,4],[8,-21,19,16,-38,28,26,4,-21,4],[5,0,28,99,-26,92,30,4,-26,4]],
+ [[-12,-11,17,62,21,26,21,4,-17,4],[1,-20,40,17,-35,17,19,7,-19,7],[4,-4,58,66,-56,68,16,4,-16,4]],
+ [[-18,-7,20,72,-55,39,-29,28,22,4],[4,-20,34,12,-30,55,31,42,-15,4],[-11,-18,21,47,-26,27,-13,29,22,4]]
+]
+const chargeIndex = { power: 0, upPower: 1, downPower: 2 }
 const clampJoint = (x, min, max) => Math.round(Math.max(min, Math.min(max, x)))
 const blendJoints = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
 export function actionJoints(k, s) {
@@ -90,17 +104,20 @@ export function actionJoints(k, s) {
   const twist = s.move === 'backAir'
   const casting = s.move === 'special' || s.move === 'follow'
   const rest = inAir ? poses.air : poses.idle
-  const prepare = casting
-    ? castCues[k][0]
-    : s.move === 'low' && k === 4
-      ? castCues[1][0]
-      : low
-        ? poses.guard
-        : high
-          ? poses.low
-          : twist
-            ? poses.kick
-            : poses.wind
+  const charged = chargeCues[k]?.[chargeIndex[s.move]]
+  const prepare =
+    charged ??
+    (casting
+      ? castCues[k][0]
+      : s.move === 'low' && k === 4
+        ? castCues[1][0]
+        : low
+          ? poses.guard
+          : high
+            ? poses.low
+            : twist
+              ? poses.kick
+              : poses.wind)
   if (step < 4) return blendJoints(rest, prepare, step / 3)
   const pulse = Math.sin(Math.PI * t),
     turn = Math.cos(Math.PI * t)
@@ -155,7 +172,10 @@ export function actionJoints(k, s) {
               : poses.strike
     p = blendJoints(prepare, track, 0.63 + 0.37 * pulse)
     const stroke = s.strokes.find(([x, y, u, v]) => Math.abs(x - u) + Math.abs(y - v) > 7)
-    const kick = (k === 7 || k === 3) && !['jab1', 'jab2', 'upTilt'].includes(s.move)
+    const part = s.parts?.[0]
+    const kick = part
+      ? ['greave', 'heel', 'boot'].includes(part)
+      : (k === 7 || k === 3) && !['jab1', 'jab2', 'upTilt'].includes(s.move)
     if (stroke) {
       const [x, y, u, v] = stroke
       const a = Math.atan2(v - y, u - x)
@@ -186,6 +206,22 @@ export function actionJoints(k, s) {
       }
     }
     p[8] = Math.round(-17 - (s.move === 'dashAttack' ? 28 : 11) * pulse)
+    if (part === 'strut' && s.parts?.[3] === 'strut') {
+      const [, , x, y] = s.strokes[3]
+      p[4] = clampJoint((x - s.dx) * 0.57, -59, 59)
+      p[5] = clampJoint(-y * 0.72, 11, 91)
+    }
+    if (part === 'blade' || part === 'hilt') {
+      p[2] = clampJoint(((s.strokes[0][0] - s.dx) * 116) / s.h, -60, 60)
+      p[3] = clampJoint(((-s.strokes[0][1] + s.dy) * 116) / s.h, 8, 97)
+      p[4] = p[2] - 10
+      p[5] = p[3] - 3
+    }
+    if (part === 'stone' && s.move === 'dive') {
+      p[2] = 41 - 25 * pulse
+      p[4] = -p[2]
+      p[3] = p[5] = 32 - 29 * pulse
+    }
     if (inAir) {
       if (!kick) p[7] = Math.round((s.move === 'dive' ? 7 : 19) + 11 * turn)
       p[9] = Math.round(14 - 8 * turn)
@@ -308,7 +344,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     box(x - 1, y, 2, 2, '#ffffff')
   }
   const bulky = [0, 2, 5].includes(k)
-  const runner = pose === 'run'
+  const runner = pose === 'run' && !action
   const wave = Math.sin((step * Math.PI) / 4),
     lift = Math.cos((step * Math.PI) / 4)
   let [x, y, fx, fy, bx, by, toe, ty, heel, hy] = action
@@ -327,8 +363,8 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     by -= 7 * lift
     y += Math.abs(lift) * 5
   }
-  if (pose === 'reverse') c.scale(-1, 1)
-  if (pose === 'reverse') {
+  if (pose === 'reverse' && !action?.parts?.length && !action?.joints) {
+    c.scale(-1, 1)
     fx = 59
     bx = -18
     toe = 19
@@ -391,7 +427,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     if (
       front &&
       k === 1 &&
-      !['special', 'follow', 'low'].includes(action?.move) &&
+      !['special', 'follow', 'low', 'grab'].includes(action?.move) &&
       !action?.strokes.length &&
       !(pose === 'side' && step >= 4 && step <= 12)
     ) {
@@ -419,7 +455,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
       gem(10, 0, 5, '#e23f33', gold)
       c.restore()
     }
-    if (front && k === 4 && action?.move !== 'special' && !action?.strokes.length) {
+    if (front && k === 4 && !['special', 'grab'].includes(action?.move) && !action?.strokes.length) {
       c.save()
       c.translate(u, v)
       c.rotate(pose === 'upper' ? 1.1 : -0.16)

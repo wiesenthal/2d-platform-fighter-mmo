@@ -2,9 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Battle, newProfile } from '../battle.mjs'
 import { keys as k, roster } from '../public/world.js'
-import { airFrames, landingFrames } from '../public/commands.js'
+import { airFrames, landingFrames, groundedFrames, totalFrames } from '../public/commands.js'
 import { preview } from '../preview.mjs'
-import { actionFrame } from '../public/motion.js'
+import { clinches } from '../public/throws.js'
+import { actionFrame, body } from '../public/motion.js'
 
 function scene(kind = 0, range = 980) {
   const game = new Battle(298174)
@@ -185,4 +186,123 @@ test('Archera vaults on a high target, Troll breaks a guard, Robutt reflects a s
   const captain = scene(7, 210)
   captain.play(k.special | k.right, 6)
   assert(captain.hero.vy < 0 && captain.hero.ground < 0)
+})
+
+test('a hit never makes any of the 56 directional ground strikes ready during contact', () => {
+  for (const i of roster.keys()) {
+    for (const [move, frames] of Object.entries(groundedFrames[i])) {
+      const name = roster[i].name + ' ' + move
+      const rows = preview(i, move, true)
+      const first = rows.find(([, , rival]) => rival[7])
+      assert(first, name)
+      const [start, length] = frames
+      assert(first[3] + first[0][25][1] >= totalFrames(frames), name)
+      for (const [actor, , , lock] of rows) {
+        const age = actor[25]?.[1]
+        if (age >= start && age < start + length) assert(lock > 0, name + ' became ready while active')
+      }
+      assert.equal(rows.at(-1)[3], 0, name)
+    }
+  }
+})
+test('a single extra tap pummels once before a directed release. Further taps cannot prolong the grip', () => {
+  for (const i of roster.keys()) {
+    for (const dir of [k.left, k.right, k.up, k.down]) {
+      const { play, hero, enemy } = scene(i, 73)
+      play(k.grab)
+      play(0, 9)
+      assert(enemy.carried)
+      const values = new Set()
+      let count = 0
+      for (; count < 29 && enemy.carried; count++) {
+        play(dir | (count % 2 ? 0 : k.attack))
+        if (enemy.damage) values.add(enemy.damage)
+      }
+      const [pummel, final] = values
+      const spec = roster[i]
+      assert.equal(pummel, clinches[spec.discipline.weapon][1], spec.name)
+      assert.equal(values.size, 2)
+      assert.equal(enemy.carried, null)
+      assert(final > pummel && final === hero.profile.damage)
+      if (dir === k.left) assert(enemy.vx < 0)
+      if (dir === k.right) assert(enemy.vx > 0)
+      if (dir === k.up) assert(enemy.vy < -500)
+      if (dir === k.down) assert(enemy.stun > 0.2)
+    }
+  }
+})
+test('an interrupted pummel has no delayed impact or phantom throw', () => {
+  const { play, hero, game, enemy } = scene(3, 67)
+  const outsider = game.add(3, { ...newProfile('Third'), fighter: 2, position: -72 }, () => {})
+  play(k.grab)
+  play(0, 9)
+  play(k.attack, 2)
+  assert.equal(hero.attack.grip, 'pummel')
+  game.hit(outsider, hero, 'tilt', 1)
+  play(0, 41)
+  assert(!enemy.carried && !enemy.damage)
+})
+test('a rolling shell has a round hurtbox. One light strike is absorbed during a roll, including from behind', () => {
+  const { game, hero, enemy } = scene(2, -40)
+  game.start(hero, 'dashAttack')
+  hero.attack.age = 0.12
+  const sample = actionFrame(hero)
+  const [x, y, u, v, r] = body(hero)
+  assert.deepEqual([x, y, u, v], sample.roll.slice(0, 4))
+  assert(r > 35 && r < sample.roll[4])
+  game.hit(enemy, hero, 'tilt', 1)
+  assert(!hero.damage && hero.attack.armored)
+  game.hit(enemy, hero, 'tilt', 1)
+  assert(hero.damage > 0)
+})
+test('an outer blade contact and an early knee hit harder than the inside and late windows', () => {
+  const measure = (i, move, t, range) => {
+    const { game, hero, enemy } = scene(i, range)
+    game.start(hero, move)
+    hero.attack.charging = false
+    const [first, active] = (groundedFrames[i][move] ? groundedFrames : airFrames)[i][move]
+    hero.attack.age = (first + Math.round((active - 1) * t)) / 60
+    const sample = actionFrame(hero)
+    game.melee(hero, hero.attack, sample)
+    assert(enemy.damage, roster[i].name + ' missed')
+    return [enemy.damage, Math.abs(enemy.vx)]
+  }
+  const outer = measure(1, 'power', 0.9, 209),
+    inside = measure(1, 'power', 0.9, 92)
+  const knee = measure(7, 'forwardAir', 0, 85),
+    late = measure(7, 'forwardAir', 0.8, 85)
+  for (const [a, b] of [
+    [outer, inside],
+    [knee, late],
+  ]) {
+    assert(a[0] > b[0])
+    assert(a[1] > b[1])
+  }
+})
+test('the second heel, cleaver guard break and centered jet reward their own hit conditions', () => {
+  const dancer = scene(3, 88)
+  dancer.air()
+  dancer.enemy.ground = -1
+  dancer.enemy.y = dancer.hero.y
+  dancer.hero.sideCd = 0.94
+  dancer.play(k.right | k.attack)
+  dancer.play(0, 19)
+  assert.equal(dancer.hero.sideCd, 0)
+  for (const [kind, charge, breaks] of [
+    [1, 0.56, false],
+    [5, 0.46, false],
+    [5, 0.51, true],
+  ]) {
+    const { game, hero, enemy } = scene(kind, 106)
+    enemy.guardTime = 0.6
+    game.hit(hero, enemy, 'power', 1, charge)
+    assert.equal(enemy.damage > 0, breaks)
+  }
+  const robot = scene(6, 12)
+  robot.air()
+  robot.enemy.ground = -1
+  robot.enemy.y = robot.hero.y + 115
+  robot.play(k.down | k.attack)
+  robot.play(0, 9)
+  assert(robot.enemy.damage > 0 && robot.hero.vy < 0 && robot.enemy.vy > 1000)
 })

@@ -52,6 +52,7 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Neutral, forward, back, up or down air | Press J in the air alone or with a direction. Forward and back use your facing when you jump. |
 | Side, up or down smash | Flick the direction and press J together, or aim and press I. Hold to charge and release to fire. |
 | Neutral special | Tap B or K with no direction. Hold for the second technique in the move list. |
+| Pummel | Press J once after catching someone with U. It adds a short hit to the grab. Aim during the extra nine frames to choose your throw. |
 | Grab and throw | U, or Shield + Attack together on the ground. Aim during the grab to throw forward, back, up or down. |
 | Fighter follow-up | Let go and press B or K again within 1.2 seconds. Leave the direction neutral. |
 | Side special | A or D + B |
@@ -76,11 +77,11 @@ On a touch screen, use the arrows and action buttons. Landscape provides the lar
 
 [Compare all eight fighters](https://2d-platform-fighter-mmo.vercel.app/compare.html) on the same timeline. Select an input or a single fighter, pause or scrub to a frame and copy the address to share it. For one fighter, switch between Featured, Specials, Ground, Air, Smash and Throws. The hitbox switch shows which shapes can connect.
 
-Press F to see all eight fighters and their moves. Click or tap a portrait, or move the selection with the arrow keys. Press Enter, double-click the portrait or use the gold button to equip. The check mark shows your current fighter. Your player name, position, progress and items carry over. Switching removes your active projectiles and preserves cooldowns.
+Press F to see all eight fighters. Each has 25 playable entries including tap, hold and follow-up variants. In the [comparison viewer](https://2d-platform-fighter-mmo.vercel.app/compare.html?move=power), tap a name to open a fighter or a move title to compare that input across all eight. Click or tap a portrait, or move the selection with the arrow keys. Press Enter, double-click the portrait or use the gold button to equip. The check mark shows your current fighter. Your player name, position, progress and items carry over. Switching removes your active projectiles and preserves cooldowns.
 
 ![Eight fighters and the move viewer](docs/eight-fighters.jpg)
 
-Select Specials, Ground, Air or Smash in the fighter menu and click any move to watch it at 40% speed. Select another portrait to compare the same input. The Rival button toggles a practice opponent and shows the damage you deal. This simulation has no effect on your world. Drag the slider to freeze a frame. Press V or click Hitboxes. Red shows where an attack can connect and cyan shows where the fighter can be hit. The animation and the server evaluate the same moving shapes each simulation step. A glow or spark outside these shapes deals no damage.
+Select Specials, Ground, Air, Smash or Throws in the fighter menu and click any move to watch it at 40% speed. Select another portrait to compare the same input. The Rival button toggles a practice opponent and shows the damage you deal. This simulation has no effect on your world. Drag the slider to freeze a frame. Press V or click Hitboxes. Red shows where an attack can connect and cyan shows where the fighter can be hit. The animation and the server evaluate the same moving shapes each simulation step. A glow or spark outside these shapes deals no damage.
 
 Hold J on the ground with no direction for one three-hit chain. Release and press again to attack after the finisher. Aerials, tilts and smashes each need a fresh press. The finisher can carry, pull, throw, stun or launch the opponent, depending on your fighter. Double-tap a direction and press J for a running attack.
 
@@ -100,7 +101,7 @@ All four directions of B have separate cooldowns. K also works for every special
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | King Lizard | Palm, Hook, Boot | Shoulder Sled | Siege Cannon | Vacuum Barrel | Shattershot | Sun Crown | Fault Stomp | Belly Bump | Twin Jetpack | Ram Gauntlet |
 | Mike | Forged in Three | Drawbridge | Forge Strike | Kiln Break | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
-| Turtle Lord | Reef Breaker | Undertow | Cinder Spit | Furnace Breath | Pearl Drop | Reef Toss | Reef Crash | Island Drop | Spouting Reef | Breaker |
+| Turtle Lord | Reef Breaker | Undertow | Cinder Spit | Furnace Breath | Pearl Drop | Reef Toss | Reef Crash | Reef Spin | Spouting Reef | Breaker |
 | Sexa | Silk Reels | Quickstep | Twin Needles | Crossfire | Encore | Air Partner | Silk Slip | Moon Dance | Night Waltz | Unravel |
 | Archera | Grove Keeper | Switchback | Heartwood | Canopy Shot | Branch Point | Thorn Harpoon | Taproot | Fletching | Canopy Line | Longthorn |
 | Troll | Crag Splitter | Rockslide | Quarry Fist | Deep Fault | Loose Boulder | Basalt Break | Ravine | Avalanche | Uproot | Mountain Fall |
@@ -130,7 +131,7 @@ With Side + B, each fighter has a different way to control space. King Lizard ca
 
 Down + B gives every fighter a different way to deal with pressure. King Lizard lifts a foot for a stomp that hits on landing. Mike retaliates immediately with a stronger ring. Sexa moves through her attacker and slows them. Turtle Lord dives and only makes waves on landing. Archera commits to a long overhead strike, Troll slides low, Robutt rolls a mine along the ground and Captain Man dives diagonally from the air.
 
-To practice throws, get close and press U. Aim after making contact. A back throw sends your opponent past your shoulder. Try it with Troll or Turtle Lord. For a follow-up in the air, throw upward with Sexa or Captain Man. King Lizard's down throw keeps the rival close, and Robutt's slows them. A hit on either fighter breaks the grip.
+To practice throws, get close and press U. A fresh attack while holding your rival adds one pummel for 2–5% damage and keeps you committed nine frames longer. A third fighter can still interrupt. Aim after making contact. A back throw sends your opponent past your shoulder. Try it with Troll or Turtle Lord. For a follow-up in the air, throw upward with Sexa or Captain Man. King Lizard's down throw keeps the rival close, and Robutt's slows them. A hit on either fighter breaks the grip.
 
 ## The Silent Bell
 

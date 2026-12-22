@@ -1,3 +1,4 @@
+import { throwRows } from './throws.js'
 import { forms } from './strikes.js'
 export const outcome = {
   reset: 'Refresh your dodge.',
@@ -24,6 +25,16 @@ export const groundPatterns = {
   reverse: 'Sweep behind you before turning forward.',
 }
 
+const overhead = {
+  frill: 'Rise with your frill. The late slam hits in front.',
+  fork: 'Cut in one long arc from the ground over your shoulder.',
+  shell: 'Wind into a rising shell. The spines reach above the roll.',
+  silk: 'Cross both threads. The opening is wider than the finish.',
+  arrow: 'Sweep a broad axe over your head. Catch them at the crest.',
+  stone: 'Punch straight up. A shorter spike guards your back.',
+  magnet: 'Scoop nearby targets into a vertical blast between the clamps.',
+  thruster: 'Kick up from the front and finish behind your head.',
+}
 export function moveRows(f) {
   const form = forms[f.style.form]
   const d = f.discipline
@@ -53,15 +64,9 @@ export function moveRows(f) {
     ],
     Smash: [
       ['← → I', ...f.heavy, 'power'],
-      [
-        '↑ I',
-        d.up,
-        d.weapon === 'frill'
-          ? 'Rise with your frill. The late slam hits in front.'
-          : 'Launch a rival straight upward.',
-        'upPower',
-      ],
+      ['↑ I', d.up, overhead[d.weapon], 'upPower'],
       ['↓ I', d.low, groundPatterns[d.ground], 'downPower'],
     ],
+    Throws: throwRows(d.weapon),
   }
 }

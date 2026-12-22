@@ -182,6 +182,23 @@
         font-size: clamp(23px, 2vw, 34px);
         color: var(--tint);
       }
+      h2 button {
+        font: inherit;
+        text-align: left;
+        padding: 0;
+        color: inherit;
+        border: 0;
+        min-height: 0;
+        background: none;
+      }
+      h2 button::after {
+        content: ' ↗';
+        font-size: 0.67em;
+      }
+      h2 button:hover {
+        background: none;
+        text-decoration: underline;
+      }
       .damage {
         font-size: 26px;
         color: var(--gold);
@@ -236,11 +253,6 @@
         background: var(--gold);
         color: var(--ink);
         border-color: var(--gold);
-      }
-      #fighters.solo.four {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        max-width: 1060px;
-        margin: auto;
       }
       @media (max-width: 530px) {
         #groups:not([hidden]) {
@@ -385,7 +397,7 @@
       <div id="status" role="status">Loading moves…</div>
       <section id="fighters" aria-label="All eight fighters"></section>
       <footer>
-        <span>Damage on the rival is shown in gold. Each move runs in the game’s practice simulator.</span
+        <span>Tap a card title to switch between one fighter and all eight. Gold shows damage.</span
         ><span>Space to pause · Arrow keys to step</span>
       </footer>
     </main>

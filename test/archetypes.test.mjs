@@ -228,10 +228,10 @@ test('a held parry becomes a short guard, can be broken with a charged smash and
   }
 })
 
-test('all twenty menu entries run against a live practice target for every fighter', async () => {
+test('all twenty-five menu entries run against a live practice target for every fighter', async () => {
   const { moveRows } = await import('../public/disciplines.js')
   const { moves } = await import('../preview.mjs')
-  assert.equal(moves.size, 20)
+  assert.equal(moves.size, 25)
   for (const [i, spec] of roster.entries()) {
     const rows = Object.values(moveRows(spec)).flat()
     assert.deepEqual(new Set(rows.map((r) => r[3])), moves)

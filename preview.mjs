@@ -1,10 +1,13 @@
 import { Battle, newProfile } from './battle.mjs'
 import { roster, keys } from './public/world.js'
 import { forms } from './public/strikes.js'
-import { smashes, aerials } from './public/commands.js'
+import { smashes, aerials, groundedFrames } from './public/commands.js'
 
+const throwInputs = { throwForward: keys.right, throwBack: keys.left, throwUp: keys.up, throwDown: keys.down }
 export const moves = new Set([
+  ...Object.keys(throwInputs),
   'grab',
+  'pummel',
   'special',
   'held',
   'follow',
@@ -19,8 +22,7 @@ export const moves = new Set([
   ...smashes,
   ...aerials,
 ])
-const throwInputs = { throwForward: keys.right, throwBack: keys.left, throwUp: keys.up, throwDown: keys.down }
-export const clips = new Set([...moves, ...Object.keys(throwInputs)])
+export const clips = moves
 const cache = new Map()
 // Record the same simulation without joining the shared road.
 export function preview(kind, move, rival = false) {
@@ -28,7 +30,8 @@ export function preview(kind, move, rival = false) {
   const key = kind + '.' + move + (rival ? '.spar' : '')
   if (cache.has(key)) return cache.get(key)
   const aim = throwInputs[move]
-  if (aim) move = 'grab'
+  const clinch = move === 'pummel'
+  if (aim || clinch) move = 'grab'
   const match = new Battle(298174)
   match.populate = () => {}
   // Isolate the move demonstration from ledges above and below the road.
@@ -40,7 +43,7 @@ export function preview(kind, move, rival = false) {
     f.y -= plunges ? 545 : 290
     f.vy = -103
   }
-  if (rival) {
+  if (rival || aim || clinch) {
     const followRange = {
       shell: 135,
       silk: 98,
@@ -98,16 +101,18 @@ export function preview(kind, move, rival = false) {
               : move === 'attack'
                 ? 80
                 : smashes.has(move)
-                  ? 46
+                  ? 84
                   : move === 'low'
                     ? 67
                     : move === 'special'
                       ? 55
                       : aerials.has(move)
                         ? 64
-                        : 32
+                        : 50
   for (let i = 0; i < length; i++) {
-    if (move === 'grab' && i === 11)
+    if (clinch && i === 10) match.input(f, keys.attack)
+    if (clinch && i === 11) match.input(f, keys.right)
+    if (move === 'grab' && i === 11 && !clinch)
       f.mask =
         aim || [keys.down, keys.up, keys.left, keys.up, keys.right, keys.left, keys.down, keys.up][kind]
     if (drawing && i === 21) f.mask = 0
@@ -124,11 +129,14 @@ export function preview(kind, move, rival = false) {
     const { frames, shots } = match.snapshot()
     const frame = rival ? [frames[0], shots, frames[1]] : [frames[0], shots]
     // Preview-only counter. Hitstop pauses this clock just as it does in play.
-    if (rival && aerials.has(move)) frame.push(Math.round(f.lock * 60), Math.round(f.landing * 60) || 0)
+    if (aerials.has(move) || groundedFrames[kind][move]) {
+      if (!rival) frame.push(null)
+      frame.push(Math.round(f.lock * 60), Math.round(f.landing * 60) || 0)
+    }
     sequence.push(frame)
     if (move === 'attack' && f.combo === 3 && !f.attack && !f.lock) break
   }
-  if (cache.size >= 64) cache.delete(cache.keys().next().value)
+  if (cache.size >= 384) cache.delete(cache.keys().next().value)
   cache.set(key, sequence)
   return sequence
 }

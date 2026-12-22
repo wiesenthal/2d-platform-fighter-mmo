@@ -1,3 +1,4 @@
+import { clinches } from './throws.js'
 // Radius of the catch, lifting height, and four release reaches.
 // Coordinates apply equally to a victim's path and the thrower's arms.
 const arcs = [
@@ -12,22 +13,63 @@ const arcs = [
 ]
 export function gripPath(kind, aim, p) {
   const [r, h, f, b, u, d] = arcs[kind]
-  const t = Math.max(0, (p - 0.45) / 0.55)
+  const wind = Math.max(0, (p - 0.45) / 0.55)
+  // Change where the weight lies during the turn, keeping release on frame 16.
+  const t = [
+    wind,
+    wind ** 0.73,
+    wind * wind,
+    1 - (1 - wind) ** 2,
+    wind ** 1.38,
+    wind ** 2.5,
+    0.5 - 0.5 * Math.cos(Math.PI * wind),
+    wind ** 0.84,
+  ][kind]
   const arc = Math.sin(t * Math.PI)
-  const pull = r * p
+  const pull = r * p + [0, -14, 23, 32, 17, -32, 11, 29][kind] * arc
+  const windup = [0, 23, 45, -12, 24, 14, 40, -19][kind] * arc
   switch (aim) {
     case 'back':
-      return [pull - (b + r) * t, h * p + (u - 25) * arc]
+      return [pull - (b + r) * t, h * p + (u - 25) * arc + windup]
     case 'up':
-      return [pull * (1 - 0.73 * t), h * p + (u - h) * t * t]
+      return [pull * (1 - 0.73 * t), h * p + (u - h) * t * t + windup]
     case 'down':
       return [pull + 14 * t, h * p * (1 - t) + d * arc]
     default:
-      return [pull + (f - r) * t * t, h * p + (0.5 * h + 17) * arc]
+      return [pull + (f - r) * t * t, h * p + (0.5 * h + 17) * arc + windup]
   }
 }
 
-export function gripPose(s, kind, a) {
+export function gripPose(s, kind, a, weapon) {
+  if (a.grip === 'pummel') {
+    const [, , part, height] = clinches[weapon]
+    const knee = part === 'heel' || part === 'skate'
+    const phase = Math.sin((Math.PI * a.gripFrame) / 10)
+    const strike = 12 + 45 * phase
+    const fist = knee ? 25 : strike
+    const lift = knee ? height * phase : 5
+    s.joints = [
+      Math.round(-9 + 20 * phase),
+      -9,
+      fist,
+      knee ? 69 : height,
+      41,
+      57,
+      knee ? strike : 24,
+      lift,
+      -23,
+      5,
+    ]
+    s.pose = knee ? 'kick' : 'strike'
+    s.grip = a.grip
+    s.gripFrame = a.gripFrame
+    s.live = a.gripFrame === 5
+    if (s.live) {
+      s.strokes.push([12, knee ? -26 : -49, strike, -height, 17])
+      s.parts = [part]
+    }
+    return
+  }
   const p = a.gripFrame / 16
   const [x, h] = gripPath(kind, a.grip, p)
   const t = Math.min(1, p * 3)
@@ -45,6 +87,48 @@ export function gripPose(s, kind, a) {
     to[4] = -32 * kick
     to[6] = 30 + 38 * kick
     to[7] = 28 + 33 * kick
+  }
+  const turn = Math.sin(p * Math.PI)
+  const shove = Math.max(0, (p - 0.42) / 0.58)
+  if (kind === 1) {
+    to[0] -= turn * 21
+    to[8] -= turn * 22
+    to[5] -= turn * 14
+  }
+  if (kind === 2) {
+    to[1] -= turn * 16
+    to[6] += 13 * shove
+    to[8] -= 17 * shove
+    to[4] -= 19 * turn
+  }
+  if (kind === 3) {
+    to[8] = -38 * turn
+    to[9] += 42 * turn
+    to[4] -= 22 * turn
+  }
+  if (kind === 4) {
+    to[4] -= 35 * turn
+    to[5] -= 19 * turn
+    to[0] += shove * 11
+    to[8] -= 14 * turn
+  }
+  if (kind === 5) {
+    to[0] -= turn * 33
+    to[1] -= turn * 15
+    to[6] += 20 * turn
+  }
+  if (kind === 6) {
+    to[2] = X * 0.75
+    to[4] = X * 0.72
+    to[3] -= turn * 20
+    to[5] += turn * 22
+    to[0] = -turn * 14
+  }
+  if (kind === 7) {
+    to[1] -= turn * 9
+    to[0] += turn * 12
+    to[8] -= turn * 27
+    to[9] += 26 * turn
   }
   if (rear && p > 0.72) to[8] = -37
   const reach = [9, -9, 62, 48, 53, 41, 24, 4, -21, 4]

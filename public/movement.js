@@ -6,6 +6,8 @@ import {
   horizontal,
   smashes,
   aerials,
+  groundedFrames,
+  totalFrames,
   airFrames,
   landingFrames,
   cooldown,
@@ -366,8 +368,7 @@ export class Movement {
           f.vy = 92
           break
         case 'drop':
-          f.vx *= 0.2
-          f.vy = -140
+          f.vx = f.face * 281
           break
         case 'pole':
           f.vy = -102
@@ -404,9 +405,8 @@ export class Movement {
     if (move === 'sweep') {
       f.lock = 0.34
       duration = 0.145
-      f.vx =
-        f.face *
-        { inward: 212, garden: 381, split: 634, fault: 745, reverse: 919, cross: 1050, late: 510 }[pattern]
+      // A low cut plants the leading foot. Only the skater slides through the target.
+      f.vx = f.face * [91, 53, 136, -54, 69, 142, 14, 783][f.kind]
     }
     if (move === 'low' || move === 'side') {
       const timer = cooldownKey[move]
@@ -497,13 +497,14 @@ export class Movement {
     const pace = setPace(f, move, kind)
     if (pace) [delay, duration] = pace
     if (!smashes.has(move) && pace) f.lock = Math.max(f.lock, delay + duration + 0.04)
-    if (!f.bot && aerials.has(move)) {
-      const [wind, active, recovery] = airFrames[f.kind][move]
+    const timing = airFrames[f.kind][move] ?? groundedFrames[f.kind][move]
+    if (!f.bot && timing) {
+      const [wind, active] = timing
       // Use the same millisecond bounds as the wire format. An active
       // span includes its first and last frame.
       delay = Math.floor((wind * 1000) / 60) / 1000
       duration = (Math.ceil(((wind + active - 1) * 1000) / 60) - Math.floor((wind * 1000) / 60)) / 1000
-      f.lock = (wind + active + recovery) / 60
+      if (!smashes.has(move)) f.lock = totalFrames(timing) / 60
     }
     f.jabHeld = move === 'attack' && f.combo < 3 && !!(f.mask & keys.attack)
     f.attack = {
@@ -570,7 +571,8 @@ export class Movement {
         f.face = atk.face = horizontal(f.mask) || atk.face
       }
       atk.charging = false
-      if (!draw?.hold) f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
+      if (smashes.has(atk.move) && !f.bot) f.lock = totalFrames(groundedFrames[f.kind][atk.move]) / 60
+      else if (!draw?.hold) f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
       f.vx = atk.move === 'power' ? atk.face * (360 + atk.charge * 460) : 0
     }
     atk.age += dt
@@ -862,7 +864,6 @@ export class Movement {
       const { flight } = spec.discipline
       const elapsed = Math.round((f.attack.age - f.attack.delay) * 60)
       if (flight === 'float' && elapsed < 9) f.vy = -1900 * dt
-      if (flight === 'drop' && elapsed === 2) f.vy = 1075
       if (flight === 'swoop' && elapsed === 3) f.vy = 580
       if (flight === 'pole' && elapsed === 4) f.vy = -510
     }

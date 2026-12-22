@@ -1,3 +1,4 @@
+import { throws, launchThrow, clinches } from './public/throws.js'
 import { gripPath } from './public/grips.js'
 import { destination, partner } from './routines.mjs'
 import { smashes, horizontal, vertical } from './public/commands.js'
@@ -389,6 +390,34 @@ export class Battle extends Movement {
       const y = vertical(f.mask),
         x = horizontal(f.mask)
       if (y || x) d.direction = y < 0 ? 'up' : y > 0 ? 'down' : x === atk.face ? 'forward' : 'back'
+      if (f.queue & keys.attack) {
+        f.queue = f.buffer = 0
+        if (!d.pummeled && p < 1) {
+          d.pummeled = true
+          d.clinch = 1
+        }
+      }
+      if (d.clinch) {
+        // Pause the throw clock. A third-party hit still breaks the hold.
+        const n = d.clinch++
+        const arc = Math.sin((n * Math.PI) / 10)
+        d.age++
+        atk.age -= dt
+        f.lock += dt
+        atk.grip = 'pummel'
+        atk.gripFrame = n
+        const [base, high] = gripPath(f.kind, d.direction || 'forward', p)
+        b.x = f.x + (dx * (1 - p) + atk.face * base) * (1 - arc) + atk.face * 56 * arc
+        b.y = f.y + (dy * (1 - p) - high) * (1 - arc) - arc * 8
+        b.stun = 0.083
+        if (n === 5 && contact(actionFrame(f).strokes, f.x, f.y, atk.face, b)) {
+          const damage = clinches[roster[f.kind].discipline.weapon][1]
+          this.recordHit(f, b, 'pummel', damage)
+          this.emit('hit', f.id, b.id, r(b.x), r(b.y - 52), damage, atk.face, false)
+        }
+        if (n === 9) d.clinch = 0
+        return
+      }
       const direction = d.direction || 'forward'
       atk.grip = direction
       atk.gripFrame = Math.round(p * 16)
@@ -440,6 +469,32 @@ export class Battle extends Movement {
     const type = roster[b.kind].kit.low.guard
     return type
   }
+  recordHit(f, b, move, damage) {
+    b.chain = null
+    b.jabHeld = 0
+    b.damage = Math.min(999, b.damage + damage)
+    b.lastHit = f.id
+    b.lastTime = this.time
+    b.contributors.add(f.id)
+    if (b.bot && !f.bot && b.life.grudge !== f.profile.uid) {
+      b.life.grudge = f.profile.uid
+      b.life.memory.push(f.name + ' struck me on the road.')
+      b.life.memory = b.life.memory.slice(-8)
+    }
+    if (!f.bot) {
+      const p = f.profile
+      if (f.chain?.target !== b.id || this.time - f.chain.time > 0.76)
+        f.chain = { target: b.id, hits: 0, damage: 0 }
+      f.chain.hits++
+      f.chain.damage += damage
+      f.chain.time = this.time
+      if (f.chain.hits >= 2) this.emit('combo', f.id, f.chain.hits, f.chain.damage)
+      p.damage += damage
+      progress(p, move)
+      progress(p, 'damage', damage)
+      f.changed()
+    }
+  }
   hit(f, b, move, face, charge = 0, ranged = false, art, animation) {
     const guard = this.guard(b, f)
     if (guard) {
@@ -472,7 +527,8 @@ export class Battle extends Movement {
     if (b.parry) return this.parry(f, b, !ranged)
     if (art?.pattern === 'quarry') b.guardTime = 0
     if (b.guardTime && move !== 'grab' && art?.pattern !== 'quarry') {
-      if (!smashes.has(move) || charge < 0.72) {
+      const guardBreak = f.kind === 5 && move === 'power' ? 0.5 : 0.72
+      if (!smashes.has(move) || charge < guardBreak) {
         b.guardTime = Math.max(0, b.guardTime - 0.218)
         b.vx = face * 147
         b.lock = Math.max(b.lock, 0.095)
@@ -485,10 +541,11 @@ export class Battle extends Movement {
     if (
       ((b.kind === 0 &&
         (b.attack?.move === 'dashAttack' || (b.attack?.move === 'aerial' && actionFrame(b).live))) ||
+        (b.kind === 2 && b.attack?.move === 'dashAttack' && actionFrame(b).roll) ||
         (b.kind === 4 && b.attack?.move === 'low' && !b.attack.fired && b.attack.age >= 0.2)) &&
       !b.bot &&
       !ranged &&
-      (f.x - b.x) * b.face >= 0 &&
+      (b.kind === 2 || (f.x - b.x) * b.face >= 0) &&
       !b.attack.armored &&
       ['attack', 'tilt', 'sweep', 'upTilt'].includes(move)
     ) {
@@ -516,7 +573,7 @@ export class Battle extends Movement {
         aerial: pow + 4,
         side: kit.side.damage + charge * 15,
         low: kit.low.plunge ? 12 : kit.low.damage,
-        grab: pow + (art?.direction === 'back' ? 3 : art?.direction === 'down' ? -2 : 0),
+        grab: pow + throws[discipline.weapon][art?.direction ?? 'forward'][4],
         power: pow + 5 + charge * 23,
         sweep: pow + 1,
         mine: 27,
@@ -530,10 +587,20 @@ export class Battle extends Movement {
       ? (f.boss ? 1.12 : 0.65) + Math.min(0.65, f.level * 0.022)
       : 1 + Math.min(0.2, (f.profile.level - 1) * 0.01) + 0.03 * f.profile.bag.shard
     const { form } = roster[f.kind].style
+    // Evaluate the actual striking edge separately for each rival. A large target
+    // might touch both ends in a single tick. The edge wins in that case.
+    const touches = (part) =>
+      animation?.parts?.some((p, i) => p === part && contact([animation.strokes[i]], f.x, f.y, f.face, b))
     const tip =
       form === 'lance' &&
-      ['tilt', 'forwardAir', 'power', 'backAir', 'low'].includes(move) &&
-      Math.abs(b.x - f.x) > roster[f.kind].reach * 1.18
+      ['tilt', 'forwardAir', 'power', 'backAir', 'low', 'upAir'].includes(move) &&
+      (touches('point') || touches('axe'))
+    let precision = 1
+    if (form === 'blade' && move === 'power' && animation?.parts?.[0] === 'blade') {
+      const [x, y, u, v, r] = animation.strokes[0]
+      if (contact([[x + (u - x) * 0.73, y + (v - y) * 0.73, u, v, r]], f.x, f.y, f.face, b)) precision = 1.23
+    }
+    if (form === 'talon' && move === 'forwardAir') precision = animation?.t <= 0.23 ? 1.38 : 0.76
     const comboHit = animation?.beat
     // Only connected strikes count. Multiple active frames, two contacts
     // on one move and hitting a crowd all share the same adjustment.
@@ -570,39 +637,17 @@ export class Battle extends Movement {
     const damage = r(
       base *
         multiplier *
+        precision *
         freshness *
         (late ? 0.6 : tip ? 1.42 : comboHit === 1 ? 0.43 : comboHit === 2 ? 0.79 : 1),
     )
-    b.chain = null
-    b.jabHeld = 0
-    b.damage = Math.min(999, b.damage + damage)
-    b.lastHit = f.id
-    b.lastTime = this.time
-    b.contributors.add(f.id)
-    if (b.bot && !f.bot && b.life.grudge !== f.profile.uid) {
-      b.life.grudge = f.profile.uid
-      b.life.memory.push(f.name + ' struck me on the road.')
-      b.life.memory = b.life.memory.slice(-8)
-    }
-    if (!f.bot) {
-      const p = f.profile
-      if (f.chain?.target !== b.id || this.time - f.chain.time > 0.76)
-        f.chain = { target: b.id, hits: 0, damage: 0 }
-      f.chain.hits++
-      f.chain.damage += damage
-      f.chain.time = this.time
-      if (f.chain.hits >= 2) this.emit('combo', f.id, f.chain.hits, f.chain.damage)
-      p.damage += damage
-      progress(p, move)
-      progress(p, 'damage', damage)
-      f.changed()
-    }
+    this.recordHit(f, b, move, damage)
     let force =
       (finisher ? 490 : special ? 391 : move === 'rise' ? 430 : 155) +
       b.damage * (finisher ? 9.35 : special || move === 'rise' ? 8.4 : 5.1)
     force = (force * (f.boss ? 1.18 : f.bot ? 0.84 : 1)) / roster[b.kind].mass
     if (move === 'attack' && !finisher) force = Math.min(force * 0.68, 246)
-    force *= freshness
+    force *= freshness * precision
     if (smashes.has(move)) force *= 0.84 + charge * 0.78
     if (move === 'side' && art?.pattern === 'cleave') force *= 1 + charge * 0.69
     const goal = b.boss ? bossGoal(b.level) : 0
@@ -636,38 +681,7 @@ export class Battle extends Movement {
       f.lock = 0.085
       b.vx = -face * 175
     }
-    if (move === 'grab') {
-      switch (art.direction) {
-        case 'up':
-          b.vy = -(568 + force * 0.79)
-          b.vx = face * force * 0.25
-          if (form === 'claw') {
-            f.vy = -311
-            f.ground = -1
-            b.vy -= 241
-          }
-          if (form === 'ribbon' || form === 'talon') {
-            f.ground = -1
-            f.vy = -703
-            f.lock = 0.08
-            f.sideCd = 0
-          }
-          break
-        case 'down':
-          b.vx = face * 175
-          b.vy = form === 'claw' ? -109 : -423
-          b.stun = form === 'claw' ? 0.432 : 0.294
-          if (form === 'orbit') b.slow = 0.89
-          f.lock = 0.097
-          break
-        case 'back':
-          b.vx *= form === 'claw' ? 1.91 : form === 'maul' || form === 'fist' ? 1.67 : 1.28
-          break
-        default:
-          b.vx *= form === 'claw' ? 1.69 : form === 'lance' || form === 'blade' ? 1.48 : 1.18
-          break
-      }
-    }
+    if (move === 'grab') launchThrow(f, b, face, art?.direction ?? 'forward', force, discipline.weapon)
     if (move === 'low') {
       if (art?.plunge && !b.boss && b.ground < 0) b.vy = 1230
       if (art?.pattern === 'rebound') {
@@ -786,14 +800,17 @@ export class Battle extends Movement {
           if (form === 'talon') {
             f.ground = -1
             f.vy = -509
-            f.lock = 0.11
           }
         }
       }
       if (move === 'forwardAir') {
         if (form === 'maul' || (form === 'blade' && animation?.t > 0.55))
           impact('spike', f, b, face, force, damage)
-        if (form === 'talon') impact('spring', f, b, face, force, damage)
+        if (form === 'talon') {
+          impact('spring', f, b, face, force, damage)
+          b.vx *= precision > 1 ? 1.62 : 0.86
+        }
+        if (form === 'ribbon' && comboHit === 2) f.sideCd = 0
         if (form === 'fist') impact('lift', f, b, face, force, damage)
         if (form === 'claw') b.vx *= 1.14
         if (form === 'orbit' || form === 'ribbon') impact('pull', f, b, face, force, damage)
@@ -825,7 +842,6 @@ export class Battle extends Movement {
       if (move === 'upTilt' && form === 'talon') {
         f.vy = -512
         f.ground = -1
-        f.lock = 0.104
       }
       if (move === 'sweep' && form === 'claw') {
         b.vx *= 0.34
@@ -843,6 +859,14 @@ export class Battle extends Movement {
         b.stun = 0.239
       }
       if (move === 'dive') {
+        if (form === 'orbit' && touches('jet')) {
+          f.vy = -422
+          b.vy = b.ground < 0 ? 1204 : -435
+        }
+        if (form === 'blade' && animation?.t > 0.46) {
+          b.vy = -278 - force * 0.42
+          b.vx *= 0.76
+        }
         if (form === 'claw' && (animation?.t > 0.37 || b.ground >= 0)) {
           b.vy = -240 - force * 0.56
           b.vx *= 0.6

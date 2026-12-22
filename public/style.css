@@ -2068,11 +2068,12 @@ canvas.portrait {
 }
 .moveTabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1.22fr 1.1fr .65fr 1fr 1fr;
   gap: 4rem;
   margin: 6rem 0 0;
 }
 .moveTabs button {
+  min-width:0;
   background: #462c47;
   color: #ebcfe0;
   padding: 5rem 4rem;

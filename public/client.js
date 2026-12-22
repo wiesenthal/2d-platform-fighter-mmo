@@ -58,7 +58,7 @@ export function mount(prior, updateBuild) {
       9,
       'Hold to block. Tap a direction while shielding to roll. Dodge or catch in the air.',
     ],
-    ['grab', 'U', 'Grab', 10, 'Grab one nearby opponent. Aim after contact to choose your throw.'],
+    ['grab', 'U', 'Grab', 10, 'Tap Attack during a grab to pummel once. Aim to throw.'],
     ['jump', 'Space', 'Jump', 4, 'Press twice to double jump.'],
   ]
   const menus = [
@@ -952,6 +952,7 @@ export function mount(prior, updateBuild) {
     const tip = {
       Specials: `Tap any move to preview. <a href="/compare.html?fighter=${i}" target="_blank" rel="noopener">Watch ${f.name}’s moves together ↗</a>`,
       Ground: 'Aim then press J to tilt. Press Grab or U, then aim to throw.',
+      Throws:'Grab with U or Shield + Attack. Aim while holding the rival. Forward follows your facing.',
       Air: 'Jump with Space. Drift backward to attack behind you.',
       Smash: 'Flick a direction + J together or use I. Hold to charge, release to fire.',
     }
