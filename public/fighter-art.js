@@ -38,7 +38,7 @@ const poses={
 // joint positions. Keep interpolation in actor space, before rasterizing.
 // prettier-ignore
 const sidePoses = [
-  // Shoulder back, pitch the wheel and open the off hand for the return.
+  // Shoulder back, pitch the crown and open the off hand for the return.
   [[-11,-13,-41,64,22,36,19,4,-28,4],[14,-8,55,46,-26,59,32,4,-24,4],[12,-5,48,65,-24,50,30,4,-21,4],[4,0,32,68,-19,42,17,4,-20,4]],
   // Grip the hilt low with both hands and finish above the lead shoulder.
   [[-14,-16,-31,32,-21,32,30,4,-23,4],[9,-15,36,29,23,31,35,4,-23,4],[15,-6,55,59,31,52,38,4,-21,4],[7,-1,34,93,14,78,27,4,-16,6]],
@@ -80,6 +80,7 @@ const castCues=[
 const clampJoint = (x, min, max) => Math.round(Math.max(min, Math.min(max, x)))
 const blendJoints = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
 export function actionJoints(k, s) {
+  if (s.joints) return s.joints
   if (s.move === 'side') return sideJoints(k, s.sideStep)
   const step = s.step,
     t = s.t

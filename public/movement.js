@@ -16,6 +16,7 @@ import {
   keys,
   limit,
   step as dt,
+  inputMask,
   tetherLength,
   tetherSeconds,
   catchDistance,
@@ -223,7 +224,7 @@ export class Movement {
     return options.sort((a, b) => Math.abs(a[2] - y) - Math.abs(b[2] - y))
   }
   input(f, mask) {
-    if (!Number.isInteger(mask) || mask < 0 || mask > 2047 || f.dead) return
+    if (!Number.isInteger(mask) || mask < 0 || mask > inputMask || f.dead) return
     const edge = mask & ~f.mask
     // Preserve the exact chord even when key releases arrive before the next tick.
     if (edge & buttons) f.queuedInput = mask & directions
@@ -265,6 +266,16 @@ export class Movement {
       f.lock = delay + duration + 0.085
       f.vx = 0
       f.guardTime = f.parry = 0
+    }
+    if (move === 'shield') {
+      if (!ground || f.dashCd > 0) return false
+      f.attack = null
+      f.guardTime = 1.45
+      f.lock = 0.062
+      f.vx *= 0.2
+      f.inv = 0
+      this.emit('guard', f.id, r(f.x), r(f.y - 51))
+      return true
     }
     if (move === 'parry') {
       if (f.dashCd) return false
@@ -397,6 +408,10 @@ export class Movement {
           f.ground = -1
         } else f.vy = -133
       }
+      if (art.pattern === 'stomp') {
+        f.vx *= 0.15
+        if (!ground) f.vy = -91
+      }
       if (art.melee) {
         delay = art.windup
         duration = art.life
@@ -448,7 +463,7 @@ export class Movement {
       f.riseCd = riseTime
       f.vy = -kind.style.vy
       f.vx = f.face * kind.style.vx
-      if (kind.style.path === 'spring') f.jumps = Math.max(1, f.jumps)
+      if (kind.style.path === 'jets') f.jumps = 0
       if (kind.style.path === 'vault') {
         // Pick an overhead platform from the same deterministic terrain on both peers.
         const target = this.floor(f.x + f.face * 103, f.y - 275).find(
@@ -485,10 +500,21 @@ export class Movement {
   act(f) {
     const atk = f.attack
     if (!atk) return
+    const spec = roster[f.kind]
     if (atk.charging) {
       const draw = roster[f.kind].kit[atk.move]
       const neutral = atk.move === 'special'
+      const before = atk.charge
       if (!neutral || f.mask & keys.special) atk.charge = Math.min(1, atk.charge + dt / (draw?.hold || 0.87))
+      if (
+        neutral &&
+        spec.discipline.weapon === 'frill' &&
+        before < 0.23 &&
+        atk.charge >= 0.23 &&
+        atk.primed
+      ) {
+        this.cast(f, { ...atk, move: 'intake' })
+      }
       if (draw?.hold) f.lock = atk.delay + atk.duration + (draw.recovery ?? 0.154)
       if (neutral && atk.charge > 0.55 && draw.pattern === 'orbit') f.inv = dt * 2
       if (atk.charge < 1 && f.mask & (atk.heldBy ?? keys.power)) {
@@ -511,6 +537,14 @@ export class Movement {
       f.vx = atk.move === 'power' ? atk.face * (360 + atk.charge * 460) : 0
     }
     atk.age += dt
+    if (atk.move === 'rise' && spec.style.path === 'jets') {
+      // Thrust lasts at least a short tap. The release remains committed to the landing.
+      const on = atk.age < 0.8 && f.mask & (keys.special | keys.rise)
+      if (on && atk.age > 0.21) {
+        atk.duration = atk.age + 0.086
+        f.lock = 0.26
+      }
+    }
     if (
       atk.move === 'rise' &&
       roster[f.kind].style.path === 'float' &&
@@ -531,6 +565,13 @@ export class Movement {
     const art = roster[f.kind].kit[move]
     const strike = art?.melee
     const projectile = move === 'follow' || special || ((move === 'low' || move === 'side') && !strike)
+    if (art?.pattern === 'stomp' && f.ground < 0 && atk.age < 1.3) {
+      f.vy = 1355
+      atk.duration = Math.max(atk.duration, atk.age - atk.delay + 0.16)
+      f.lock = 0.44
+      if (animation.live) this.melee(f, atk, animation)
+      return
+    }
     if (art?.plunge) {
       if (!atk.fired) {
         f.vy = 1320
@@ -555,6 +596,7 @@ export class Movement {
       if (projectile && (!atk.primed || atk.charge >= 0.99)) this.cast(f, atk)
       if (strike) {
         const pattern = art.pattern
+        if (pattern === 'stomp') this.emit('land', f.id, r(f.x), r(f.y))
         if (pattern === 'rebound') {
           f.vx = face * 1380
           f.vy = -135
@@ -601,8 +643,12 @@ export class Movement {
     f.pressed = 0
     if (tap & buttons) {
       f.queue = (tap & buttons) | (ai ? mask & directions : (f.queuedInput ?? mask & directions))
-      if (!ai && mask & keys.dash && mask & keys.attack && f.ground >= 0) {
-        f.queue |= keys.attack | keys.dash
+      if (
+        !ai &&
+        f.ground >= 0 &&
+        (tap & keys.grab || (mask & (keys.shield | keys.dash) && mask & keys.attack))
+      ) {
+        f.queue = keys.grab | (mask & directions)
         if (f.dash || f.guardTime) {
           f.lock = f.dash = f.inv = f.parry = f.guardTime = 0
         }
@@ -615,10 +661,16 @@ export class Movement {
     }
     f.buffer -= dt
     if (f.buffer <= 0) f.queue = 0
-    const grabInput = !!(f.queue & keys.attack && f.queue & keys.dash)
+    const grabInput = !!(f.queue & keys.grab || (f.queue & keys.attack && f.queue & keys.dash))
     if (f.guardTime) {
-      if (!(mask & keys.dash) || !(mask & keys.down) || f.stun || f.ground < 0) f.guardTime = 0
-      else if (!f.parry) {
+      const guarding = mask & keys.shield || (mask & keys.dash && mask & keys.down)
+      if (!guarding || f.stun || f.ground < 0) f.guardTime = 0
+      else if (mask & keys.shield && horizontal(tap) && !f.parry && !f.dashCd) {
+        f.face = horizontal(tap)
+        f.guardTime = f.lock = 0
+        f.queue = keys.dash | (tap & directions)
+        f.buffer = 0.1
+      } else if (!f.parry) {
         f.lock = Math.max(f.lock, dt * 2)
         f.vx *= 0.7
       }
@@ -633,7 +685,7 @@ export class Movement {
       const span = Math.hypot(dx, dy)
       // Spending Dodge once the line goes gold cancels outward momentum.
       // Burning it early as an approach leaves only drift and recovery.
-      if (f.queue & keys.dash && !f.dashCd && span >= catchDistance) {
+      if (f.queue & (keys.dash | keys.shield) && !f.dashCd && span >= catchDistance) {
         f.stun = f.launchTime = f.queue = 0
         f.attack = null
         f.inv = 0.15
@@ -664,7 +716,7 @@ export class Movement {
     ) {
       if (
         (f.queue & keys.rise && !f.riseCd) ||
-        (f.queue & keys.dash && !f.dashCd) ||
+        (f.queue & (keys.dash | keys.shield) && !f.dashCd) ||
         (f.queue & keys.special && !f[cooldownKey[command(f.queue, true, f.face)]]) ||
         (f.queue & keys.jump && f.jumps)
       ) {
@@ -710,7 +762,8 @@ export class Movement {
         f.vy = 150
       }
       const action =
-        f.queue || (mask & keys.attack && !(mask & keys.dash) ? keys.attack | (mask & directions) : 0)
+        f.queue ||
+        (mask & keys.attack && !(mask & (keys.dash | keys.shield)) ? keys.attack | (mask & directions) : 0)
       const rush = !!f.queue && f.queuedDash
       const move = command(action, f.ground < 0, f.face, !!f.queue && f.queuedFlick && !rush, rush)
       if (move) {

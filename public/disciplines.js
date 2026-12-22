@@ -38,7 +38,7 @@ export function moveRows(f) {
     ],
     Ground: [
       ['J', d.combo, 'Hold for three hits. ' + outcome[d.finish], 'attack'],
-      ['U', 'Grab', 'Aim during the grab to throw. On touch press Dodge and Attack together.', 'grab'],
+      ['U', 'Grab', 'Press Grab or U at close range. Aim during the grab to throw.', 'grab'],
       ['← → J', ...form.tilt, 'tilt'],
       ['↑ J', ...d.upper, 'upTilt'],
       ['↓ J', ...d.sweep, 'sweep'],

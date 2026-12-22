@@ -31,7 +31,7 @@ Follow side ladders and ropes to reach high chests and crystal deposits. Look fo
 There are no stage edges. A hard hit draws a line from the point of impact. Crossing its **36 m** arc during the launch means a knockout. Damage, weight, the move and its charge determine how fast you fly. A light jab can leave you standing at 200%.
 
 - **Hold back** against a horizontal hit. Hold down to brake an upward launch. Reach a platform or turn your momentum around to break the line.
-- **Catch** when the line turns gold. Press Shift, a gamepad bumper or the lit Catch button. The pull spends your dodge, so a dash used to approach can leave you vulnerable.
+- **Catch** when the line turns gold. Press Shift, a gamepad bumper or the lit Catch button. A roll or air dodge spends the same cooldown as Catch.
 - **Recover** with Up + B once the initial launch eases. Each recovery takes a different path. Falling into a ravine can still knock you out.
 
 ![One hit at 134% with and without a timed catch](docs/launch.jpg)
@@ -52,14 +52,14 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Neutral, forward, back, up or down air | Press J in the air alone or with a direction. Forward and back use your facing when you jump. |
 | Side, up or down smash | Flick the direction and press J together, or aim and press I. Hold to charge and release to fire. |
 | Neutral special | Tap B or K with no direction. Hold for the second technique in the move list. |
-| Grab and throw | U, or Dodge + Attack together on the ground. Aim during the grab to throw forward, back, up or down. |
+| Grab and throw | U, or Shield + Attack together on the ground. Aim during the grab to throw forward, back, up or down. |
 | Fighter follow-up | Let go and press B or K again within 1.2 seconds. Leave the direction neutral. |
 | Side special | A or D + B |
 | Down special | S + B |
 | Up special and midair recovery | W + B, ↑ + B or L |
 | Show strike and body hitboxes | V |
 | Parry and guard | S + Shift just before a hit. Hold to guard for a moment on the ground. A grab or a strongly charged smash can break through. |
-| Dash or catch a gold launch line | Shift |
+| Shield, roll, air dodge or catch | Hold Shift to block. Tap left or right while blocking to roll. Shift in the air dodges or catches a gold launch line. |
 | Talk, trade, loot, gather and interact | E or the visible action button |
 | Fighters and player name | F |
 | Bag, crafting, construction and trails | G |
@@ -70,7 +70,7 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Knockout rankings | R |
 | Settings, controls and fullscreen | Esc or H |
 
-On a touch screen, use the arrows and action buttons. Landscape provides the largest view. On a standard gamepad, aim with the left stick or D-pad. A jumps, X attacks and B uses your directional special. Up + B or Y recovers. Use a bumper to dodge, left trigger to grab and the right stick or right trigger to smash. Menus open over live gameplay. A hit closes the menu.
+On a touch screen, use the arrows and action buttons. Landscape provides the largest view. On a standard gamepad, aim with the left stick or D-pad. A jumps, X attacks and B uses your directional special. Up + B or Y recovers. Use a bumper to shield or air dodge, left trigger to grab and the right stick or right trigger to smash. Menus open over live gameplay. A hit closes the menu.
 
 ## Fighters
 
@@ -84,15 +84,17 @@ Select Specials, Ground, Air or Smash in the fighter menu and click any move to 
 
 Hold J with no direction for a three-hit chain. The finisher can carry, pull, throw, stun or launch the opponent, depending on your fighter. Double-tap a direction and press J for a running attack.
 
+For [King Lizard](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=0), hold left or right briefly, then press J to clap. Side + B throws a crown that steers back to you and can connect a second time. Tap B for a bouncing cannonball or keep B held after the shot to draw a rival in front of the barrel. Release to launch them forward, or hold up before release to launch them skyward. Up + B fires the jetpack. Hold for more height and steer sideways. Down + B stomps the ground or dives feet first in midair.
+
 Tap B for the quick neutral special. Hold B until the meter fills for the other technique. For Archera, start with B, then aim up or down while drawing the bow. If you press the direction first you get a directional special instead.
 
-Press B twice for a follow-up. King Lizard erupts pillars at his seed. Archera splits a bolt into five thorns. Captain Man reverses his sprint into a kick. The Special button lights up while the second input is available.
+Press B twice for a follow-up. King Lizard shatters the cannonball into rising shards. Archera splits a bolt into five thorns. Captain Man reverses his sprint into a kick. The Special button lights up while the second input is available.
 
-All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. After a jab, sweep or aerial strike connects, you can interrupt the recovery with a jump, dash, L or a special. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
+All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. After a jab, sweep or aerial strike connects, you can interrupt the recovery with a jump, shield, air dodge, L or a special. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
 
 | Fighter | Hold J | Double-tap side + J | B | Hold B | B B | Side + B | Down + B | Neutral air | Up + B | Side smash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| King Lizard | Sunset Coil | Gilded Slide | Amber Seed | Sand Siphon | Break the Seed | Sun Wheel | Sinking Sand | Dust Devil | Sand Throne | Sunken Gate |
+| King Lizard | Sunset Coil | Gilded Slide | Siege Cannon | Vacuum Barrel | Shattershot | Sun Crown | Fault Stomp | Dust Devil | Twin Jetpack | Sunken Gate |
 | Mike | Forged in Three | Drawbridge | Bell Stroke | Kiln Line | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
 | Turtle Lord | Reef Breaker | Undertow | Riptide Grip | Brine Breath | Pearl Drop | Reef Toss | Reef Crash | Island Drop | Spouting Reef | Breaker |
 | Sexa | Silk Reels | Quickstep | Silk Steps | Needle Rain | Encore | Air Partner | Silk Slip | Moon Dance | Night Waltz | Unravel |
@@ -109,7 +111,7 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 
 | Fighter | Role reference | Speed | Mass | Reach | How to play |
 | --- | --- | ---: | ---: | ---: | --- |
-| King Lizard | [King K. Rool](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29) | 385 | 1.29 | 148 | Stand behind a bouncing seed and threaten a pillar under the opponent. Move after throwing Sun Wheel to bend its return path. |
+| King Lizard | [King K. Rool](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29) | 385 | 1.29 | 148 | Fire a cannonball, draw the opponent into the barrel, then launch them upward. Chase with the jetpack or stomp when they land. |
 | Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 407 | 1.07 | 180 | Hold Side + B to charge a longer cleave, then release B. Turn a ground wave into an upward strike when the opponent jumps. |
 | Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Pull in a rival with B. Side + B grabs one opponent and throws them behind you. The heaviest fighter in the roster. |
 | Sexa | [Bayonetta](https://www.ssbwiki.com/Bayonetta_%28SSBU%29) | 482 | 0.86 | 121 | Chain small hits in the air. Rebound off the opponent and weave sideways on recovery. |

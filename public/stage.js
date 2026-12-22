@@ -1,3 +1,4 @@
+import { drawLizard, drawLizardShot } from './lizard-art.js'
 import { fighterSprite } from './fighter-art.js'
 import { sprites } from './sprites.js'
 import { Scenery, FrameBudget } from './scenery.js'
@@ -1293,20 +1294,23 @@ export class Stage {
     const color = colorOf(kind)
     const live = shotTrace(type, radius, life, delay, kind, vx, vy)
     if (!live.length) c.globalAlpha = 0.53
-    for (const stroke of live) {
-      const weight = ['mine', 'trap', 'pulse', 'well', 'vortex'].includes(type)
-      capsule(c, stroke, color + (weight ? '31' : '78'))
-      if (weight) {
-        c.beginPath()
-        c.arc(0, 0, stroke[4] - 1, 0, TAU)
-        c.strokeStyle = color
-        c.lineWidth = 2
-        c.stroke()
+    const gear = type === 'intake' || type === 'return' || (type === 'bounce' && kind === 0)
+    if (!gear)
+      for (const stroke of live) {
+        const weight = ['mine', 'trap', 'pulse', 'well', 'vortex'].includes(type)
+        capsule(c, stroke, color + (weight ? '31' : '78'))
+        if (weight) {
+          c.beginPath()
+          c.arc(0, 0, stroke[4] - 1, 0, TAU)
+          c.strokeStyle = color
+          c.lineWidth = 2
+          c.stroke()
+        }
       }
-    }
     c.save()
     light(c, 0, 0, 57, color)
-    if (type === 'storm') {
+    if (gear) drawLizardShot(c, type, time, life, vy, vx)
+    else if (type === 'storm') {
       if (delay > 0) {
         const q = 1 - Math.min(delay / 530, 1)
         light(c, 0, 40, 54 * q, color)
@@ -1466,19 +1470,6 @@ export class Stage {
         path(c, [q - 12, 23, q + 32, -h, q + 10, 2], color)
         path(c, [q + 7, -h * 0.53, q + 32, -h, q + 17, -h * 0.27], '#fff2ac')
       }
-    } else if (type === 'return') {
-      c.rotate(time * 0.021)
-      for (let i = 0; i < 8; i++) {
-        c.rotate(TAU / 8)
-        path(c, [0, 14, 18, 25, 6, 33, -13, 21], i % 2 ? color : '#ce6929')
-        path(c, [1, 26, 6, 33, 12, 26], '#fff7b4')
-      }
-      c.beginPath()
-      c.arc(0, 0, 16, 0, TAU)
-      c.strokeStyle = '#ffefa1'
-      c.lineWidth = 6
-      c.stroke()
-      rect(c, -5, -5, 10, 10, '#ff8552')
     } else if (kind === 3) {
       path(c, [-36, -4, 19, -5, 30, 0, -14, 6, -8, 1], '#89eaff')
       rect(c, -17, 0, 35, 2, '#fffefa')
@@ -2153,7 +2144,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
     c.translate(Math.sin((f.y * Math.PI) / 48) * 4, 0)
     c.rotate(0.048 * Math.cos((f.y * Math.PI) / 48))
   }
-  if (sample) drawStrokes(c, sample, f.kind)
+  if (sample && !sample.lizard) drawStrokes(c, sample, f.kind)
   if (f.inv > 0 && Math.floor(time / 77) % 2) c.globalAlpha = 0.62
   if (f.flash > time) c.filter = 'brightness(3.6)'
   else if (f.warn > 0) c.filter = 'brightness(1.44) saturate(1.7)'
@@ -2168,6 +2159,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
     const sw = round((h * sprite.width) / sprite.height)
     c.drawImage(sprite, round(-sw * 0.53), dy, sw, round(h))
   }
+  if (k === heroArt) drawLizard(c, f, posed, time, dy)
   c.filter = 'none'
   c.globalAlpha = 1
   if (debug) {
@@ -2364,7 +2356,7 @@ export function comparisonPlayer(ctx, clip, move, kind) {
   const color = roster[kind].color
   const scale =
     {
-      rise: 0.62,
+      rise: kind === 0 ? 0.72 : 0.62,
       held: 0.76,
       side: 0.82,
       follow: 0.64,
@@ -2378,21 +2370,23 @@ export function comparisonPlayer(ctx, clip, move, kind) {
     }[move] ?? 0.93
   const initial = clip[0][0][4]
   const start =
-    move === 'side'
-      ? [109, 104, 269, 126, 77, 117, 89, 85][kind]
-      : move === 'backAir'
-        ? 278
-        : move === 'held'
-          ? 99
-          : move === 'rise'
-            ? 183
-            : move === 'low' && kind === 7
-              ? 230
-              : move === 'follow'
-                ? 72
-                : move === 'power'
-                  ? 115
-                  : 151
+    move === 'special' && kind === 0
+      ? 94
+      : move === 'side'
+        ? [109, 104, 269, 126, 77, 117, 89, 85][kind]
+        : move === 'backAir'
+          ? 278
+          : move === 'held'
+            ? 99
+            : move === 'rise'
+              ? 183
+              : move === 'low' && kind === 7
+                ? 230
+                : move === 'follow'
+                  ? 72
+                  : move === 'power'
+                    ? 115
+                    : 151
   ctx.imageSmoothingEnabled = false
   return (index, debug) => {
     const i = Math.min(index, clip.length - 1)

@@ -20,11 +20,12 @@ export function fly(f, style) {
       if (age === turn) f.vy = -322
       if (age > turn && age < turn + 9) f.vy = Math.min(f.vy, -210)
       break
-    case 'spring':
-      f.vx = age < turn ? speed : Math.abs(vx) * f.attack.face * 0.61
-      if (age >= turn) f.vx += dir * 413
-      if (age === turn) f.vy = -838
+    case 'jets': {
+      const target = dir * 384
+      f.vx += Math.max(-44, Math.min(44, target - f.vx))
+      if (age < turn || (age < 48 && f.mask & (keys.rise | keys.special))) f.vy = age < 4 ? -style.vy : -626
       break
+    }
     case 'swing':
       f.vx = speed * Math.cos((phase * Math.PI) / 2)
       if (age >= turn && f.mask & keys.down) {

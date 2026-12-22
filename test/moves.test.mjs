@@ -63,7 +63,7 @@ test('side inputs can toss behind, spring into the air, grapple or blink', () =>
 })
 test('down specials connect as guards, landing waves, melee or a delayed mine', () => {
   for (const [kind, shape] of [
-    'well',
+    'stomp',
     'pulse',
     'wave',
     'orbit',

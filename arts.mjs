@@ -1,6 +1,6 @@
 import { travelOnCast } from './public/movement.js'
 import { contact, shotGeometry } from './public/motion.js'
-import { limit, step } from './public/world.js'
+import { keys, limit, step } from './public/world.js'
 
 const tau = Math.PI * 2
 const reflectable = new Set(['fan', 'slug', 'seek', 'bounce', 'lance', 'snake', 'return'])
@@ -51,6 +51,10 @@ export function castArt(battle, f, attack, art) {
         s.x = x + 23 * s.face
         break
       case 'bounce':
+        if (f.kind === 0) {
+          s.x = x + face * 76
+          s.y = f.y - 58
+        }
         s.vy = -210 - i * 272
         s.ground = f.y
         break
@@ -193,7 +197,53 @@ function moveArt(battle, f, s) {
   }
   return true
 }
+// Each intake follows its muzzle. Only a fighter pulled as far as the barrel
+// can be fired. An interrupted attack loses its field without a free hit.
+function vacuum(battle, f, s) {
+  const a = f.attack,
+    face = s.face
+  if (!a || a.move !== 'special' || f.stun || a.face !== face) return false
+  s.x = f.x + face * 82
+  s.y = f.y - 58
+  const field = shotGeometry(s)
+  let caught,
+    distance = 455
+  for (const b of battle.fighters.values()) {
+    const d = (b.x - f.x) * face
+    if (
+      d <= 15 ||
+      d >= distance ||
+      b.inv ||
+      b.boss ||
+      b.carried ||
+      b.guardTime ||
+      b.parry ||
+      !battle.enemy(f, b)
+    )
+      continue
+    if (!contact(field, s.x, s.y, face, b)) continue
+    caught = b
+    distance = d
+  }
+  if (!a.charging || s.life <= 0) {
+    if (caught && distance < 156)
+      battle.hit(f, caught, 'special', face, 0, true, { ...s.art, effect: f.mask & keys.up ? 'sky' : 'push' })
+    return false
+  }
+  if (caught) {
+    caught.ground = -1
+    caught.launchTime = 0
+    caught.vx = face * limit((100 - distance) * 11, -1040, 240)
+    caught.vy = limit((f.y - 20 - caught.y) * 11 - 36, -640, 640)
+    caught.stun = Math.max(caught.stun, 0.058)
+    caught.attack = null
+    caught.dash = caught.lock = 0
+  }
+  return true
+}
+
 export function advanceArt(battle, f, s) {
+  if (s.art.pattern === 'intake') return vacuum(battle, f, s)
   const { pattern } = s.art
   if (!moveArt(battle, f, s)) return false
   const strokes = shotGeometry(s)

@@ -154,6 +154,17 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: clamp(10px, 1.1vw, 22px);
       }
+      article[hidden] {
+        display: none;
+      }
+      @media (min-width: 1021px) {
+        #fighters.solo {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        #fighters.solo h2 {
+          font-size: clamp(23px, 1.9vw, 32px);
+        }
+      }
       article {
         background: linear-gradient(132deg, color-mix(in srgb, var(--tint) 9%, #21142b), #271830 70%);
         border: 2px solid #58384e;
@@ -304,7 +315,7 @@
         <a href="/">Play game ↗</a>
       </header>
       <nav aria-label="Playback">
-        <select id="move" aria-label="Input"></select>
+        <select id="move" aria-label="Fighter or input"></select>
         <button id="play">Pause</button>
         <div class="time">
           <input type="range" id="frame" min="0" max="1" value="0" aria-label="Frame" /><output

@@ -37,8 +37,16 @@ for (const [section, rows] of Object.entries(moveRows(roster[0]))) {
     group.append(new Option(labels[name] + (section === 'Specials' ? '' : '  ·  ' + key), name))
   select.append(group)
 }
+const focusMoves = ['tilt', 'side', 'special', 'held', 'rise', 'low']
+const byFighter = document.createElement('optgroup')
+byFighter.label = 'One fighter'
+roster.forEach((f, i) => byFighter.append(new Option(f.name, 'fighter-' + i)))
+select.prepend(byFighter)
 const params = new URLSearchParams(location.search)
 select.value = Object.hasOwn(labels, params.get('move')) ? params.get('move') : 'side'
+if (params.has('fighter') && roster.some((_, i) => String(i) === params.get('fighter')))
+  select.value = 'fighter-' + params.get('fighter')
+const focusIndex = () => (select.value.startsWith('fighter-') ? Number(select.value.slice(8)) : -1)
 boxes.checked = params.has('boxes')
 const cards = roster.map((f) => {
   const el = document.createElement('article')
@@ -65,7 +73,7 @@ let step = 0,
   ready = false
 let paused = params.has('frame') || matchMedia('(prefers-reduced-motion: reduce)').matches
 const updateURL = () => {
-  const q = new URLSearchParams({ move: select.value })
+  const q = new URLSearchParams(focusIndex() < 0 ? { move: select.value } : { fighter: focusIndex() })
   if (boxes.checked) q.set('boxes', '1')
   if (paused) q.set('frame', String(step + 1))
   history.replaceState(null, '', '?' + q)
@@ -75,6 +83,7 @@ const draw = () => {
   counter.value = step + 1 + ' / ' + size
   slider.value = step
   for (const card of cards) {
+    if (card.el.hidden) continue
     const damage = card.render(step, boxes.checked)
     if (damage !== card.value) card.damage.textContent = damage + '%'
     card.value = damage
@@ -95,19 +104,41 @@ async function loadMove(i = 0) {
   $('status').textContent = 'Loading moves…'
   try {
     const version = new URL(import.meta.url).search
-    const r = await fetch('/moves-' + name + '.json' + version)
-    if (!r.ok) throw Error(r.status)
-    const clips = await r.json()
+    const focus = focusIndex()
+    const solo = focus >= 0
+    const get = async (move) => {
+      const r = await fetch('/moves-' + move + '.json' + version)
+      if (!r.ok) throw Error(r.status)
+      return r.json()
+    }
+    const clips = solo
+      ? await Promise.all(focusMoves.map(async (move) => (await get(move))[focus]))
+      : await get(name)
     if (request !== token) return
     size = Math.max(...clips.map((s) => s.length))
     slider.max = size - 1
     step = Math.min(size - 1, Math.max(0, i))
+    const headline = solo ? roster[focus].name + ' moves' : 'Compare fighters'
+    document.querySelector('h1').textContent = headline
+    document.title = headline + ' · 2D Platform Fighter MMO'
+    $('fighters').classList.toggle('solo', solo)
+    $('fighters').setAttribute('aria-label', headline)
     cards.forEach((card, k) => {
-      const [, title, hint] = card.rows.find((row) => row[3] === name)
+      card.el.hidden = !clips[k]
+      if (card.el.hidden) return
+      const kind = solo ? focus : k,
+        move = solo ? focusMoves[k] : name
+      const [, title, hint] = cards[kind].rows.find((row) => row[3] === move)
+      card.el.style.setProperty('--tint', roster[kind].color)
+      card.el.querySelector('h2').textContent = solo
+        ? move === 'tilt'
+          ? 'Side tilt · ← / → J'
+          : labels[move]
+        : roster[kind].name
       card.el.querySelector('strong').textContent = title
       card.el.querySelector('p').textContent = hint
-      card.el.querySelector('canvas').setAttribute('aria-label', roster[k].name + ' · ' + title)
-      card.render = comparisonPlayer(card.ctx, clips[k], name, k)
+      card.el.querySelector('canvas').setAttribute('aria-label', roster[kind].name + ' · ' + title)
+      card.render = comparisonPlayer(card.ctx, clips[k], move, kind)
     })
     ready = true
     reset()

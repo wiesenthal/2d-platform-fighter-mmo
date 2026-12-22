@@ -1,0 +1,272 @@
+import { actionJoints, sideJoints } from './fighter-art.js'
+
+const ink = '#281634',
+  bronze = '#a4472c',
+  gold = '#ffc34d',
+  pale = '#fff6c2',
+  mint = '#63f8e2',
+  deep = '#137285'
+const tau = Math.PI * 2
+function poly(c, fill, xy, stroke, width = 3) {
+  c.beginPath()
+  for (let i = 0; i < xy.length; i += 2) c.lineTo(xy[i], xy[i + 1])
+  c.closePath()
+  if (stroke) {
+    c.lineJoin = 'round'
+    c.strokeStyle = stroke
+    c.lineWidth = width
+    c.stroke()
+  }
+  c.fillStyle = fill
+  c.fill()
+}
+function disk(c, x, y, r, col) {
+  c.fillStyle = col
+  c.beginPath()
+  c.arc(x, y, r, 0, tau)
+  c.fill()
+}
+function box(c, x, y, w, h, col) {
+  c.fillStyle = col
+  c.fillRect(x, y, w, h)
+}
+function spark(c, x, y, r, col) {
+  poly(c, col, [
+    x - r,
+    y,
+    x - r * 0.24,
+    y - r * 0.22,
+    x,
+    y - r,
+    x + r * 0.18,
+    y - r * 0.22,
+    x + r,
+    y,
+    x + r * 0.24,
+    y + r * 0.22,
+    x,
+    y + r,
+    x - r * 0.24,
+    y + r * 0.22,
+  ])
+}
+function crown(c, x, y, scale, turn = 0) {
+  c.save()
+  c.translate(x, y)
+  c.rotate(turn)
+  c.scale(scale, scale)
+  poly(c, bronze, [-21, 16, -28, -15, -12, -5, 0, -24, 12, -5, 28, -15, 21, 16, 0, 22], ink, 6)
+  poly(c, gold, [-21, 6, -28, -15, -12, -5, 0, -24, 12, -5, 28, -15, 21, 6, 0, 12])
+  poly(c, pale, [-20, -6, -28, -15, -12, -5, 0, -24, 0, -16, -11, 1])
+  poly(c, '#e87a29', [0, -15, 10, 0, 19, -4, 17, 4, 0, 9])
+  poly(c, gold, [-20, 9, 0, 14, 20, 9, 20, 15, 0, 20, -20, 15])
+  poly(c, deep, [0, -10, 9, 2, 0, 15, -9, 2], ink, 4)
+  poly(c, mint, [0, -10, 8, 2, 0, 8, -8, 2])
+  poly(c, pale, [0, -10, 0, 2, -8, 2])
+  for (const d of [-1, 1]) box(c, d * 16 - 2, 0, 4, 5, pale)
+  c.restore()
+}
+function cannon(c, s) {
+  c.save()
+  const fire =
+    (s.live && s.step < 8 && s.charge < 0.23) || (s.part === 0 && s.charge >= 0.11 && s.charge < 0.2)
+  const recoil = fire ? -8 : 0
+  c.translate(recoil, -58)
+  c.rotate(s.part === 3 ? 0.09 * (s.step - 12) : 0)
+  poly(c, '#504463', [12, -10, 27, -16, 74, -14, 81, -9, 81, 10, 68, 14, 21, 18, 11, 12], ink, 6)
+  poly(c, '#312447', [13, 4, 72, 1, 73, 12, 20, 17, 12, 11])
+  poly(c, '#afa4c9', [16, -9, 35, -14, 74, -11, 74, -8, 20, -4])
+  for (const x of [21, 56, 73]) {
+    const h = x === 73 ? 20 : 16
+    poly(c, bronze, [x - 4, -h, x + 5, -h, x + 8, 0, x + 5, h, x - 4, h, x - 1, 0], ink, 4)
+    box(c, x - 3, -h, 8, 16, gold)
+    box(c, x - 2, -h, 6, 4, pale)
+    box(c, x, 6, 6, 6, '#e78b3e')
+  }
+  disk(c, 39, 0, 11, ink)
+  disk(c, 39, 0, 8, bronze)
+  disk(c, 38, -1, 7, s.sucking ? mint : gold)
+  spark(c, 38, -2, 6, pale)
+  poly(c, ink, [79, -17, 85, -12, 87, 0, 85, 12, 79, 17, 76, 0])
+  box(c, 80, -12, 3, 23, s.sucking ? mint : '#965365')
+  if (fire) {
+    poly(c, '#ff983ada', [83, 0, 103, -34, 100, -11, 135, -18, 115, -3, 145, 3, 105, 10, 111, 27])
+    spark(c, 98, 0, 20, pale)
+  }
+  c.restore()
+}
+function jets(c, s, time) {
+  const heat = s.live ? 1 : 0.28
+  for (const [x, y] of [
+    [-45, -42],
+    [-24, -34],
+  ]) {
+    const len = heat * (60 + 12 * Math.sin(time * 0.053 + x))
+    c.save()
+    c.translate(x, y)
+    c.rotate(0.18)
+    poly(c, '#fa692ec9', [-13, 0, -7, len * 0.66, -3, len * 0.48, 2, len, 12, len * 0.42, 14, 0])
+    poly(c, gold, [-10, 0, 2, len * 0.73, 10, 0])
+    poly(c, pale, [-7, 0, 2, len * 0.42, 7, 0])
+    for (let i = 0; i < 4; i++) {
+      const t = (time / 242 + i / 4) % 1
+      box(c, Math.sin(i * 3.6 + x) * 10, len * t + 17, 3, 6, i % 2 ? pale : gold)
+    }
+    poly(c, '#62517e', [-13, -4, -11, -42, -4, -52, 5, -52, 12, -43, 13, -4], ink, 6)
+    box(c, -9, -41, 6, 28, '#b5bbdc')
+    box(c, 2, -44, 8, 32, '#3a3156')
+    box(c, -11, -36, 22, 5, bronze)
+    box(c, -11, -38, 19, 4, gold)
+    box(c, -9, -28, 8, 11, deep)
+    box(c, -8, -28, 6, 8, mint)
+    poly(c, bronze, [-12, -13, 11, -13, 15, 0, -15, 0], ink, 4)
+    box(c, -12, -11, 22, 6, gold)
+    box(c, -12, -9, 13, 3, pale)
+    box(c, -10, 0, 20, 3, mint)
+    c.restore()
+  }
+}
+
+function clap(c, s) {
+  const [, , x, y, bx, by] = s.joints
+  const unit = s.h / 116
+  for (const [u, v, d] of [
+    [x, y, 1],
+    [bx, by, -1],
+  ]) {
+    const X = s.dx + unit * u,
+      Y = -unit * v
+    if (s.live || s.step === 3) {
+      const t = 1 - s.t
+      poly(c, '#ffe880aa', [
+        X - 39 * t,
+        Y - d * 36 * t,
+        X - 2,
+        Y - d * 15 * t,
+        X + 13,
+        Y + 3 * d,
+        X - 12,
+        Y - d * 11 * t,
+      ])
+    }
+    // Four extended digits. Mirror the lower hand toward the upper one.
+    c.save()
+    c.translate(X, Y)
+    c.scale(1, d)
+    poly(c, '#ee8551', [-10, -5, 4, -11, 20, -7, 21, 7, 1, 9, -9, 5], ink, 4)
+    for (let j = 0; j < 3; j++) {
+      box(c, 3, -8 + 5 * j, 18 - 2 * Math.abs(j - 1), 4, '#ffbd62')
+      box(c, 16, -8 + 5 * j, 5, 3, pale)
+    }
+    c.restore()
+  }
+  if (!s.live) return
+  const [ax, ay, , ey] = s.strokes[0]
+  c.save()
+  c.translate(ax + 21, (ay + ey) * 0.5)
+  const radius = 1.15 - 0.56 * s.t
+  c.scale(radius, radius)
+  for (let i = 0; i < 8; i++) {
+    c.rotate(tau / 8)
+    poly(c, i % 2 ? gold : pale, [11, -4, i % 2 ? 32 : 42, 0, 13, 3])
+  }
+  spark(c, 0, 0, 24, '#fffde8')
+  c.restore()
+}
+function stamp(c, s) {
+  if (!s.live) return
+  const [, , foot, y] = s.strokes[0]
+  if (s.falling) {
+    for (let j = 0; j < 4; j++)
+      poly(c, j % 2 ? gold : pale, [
+        foot - 9 * j,
+        y,
+        foot - 6 * j - 8,
+        y - 72 + j * 5,
+        foot - 9 * j - 6,
+        y - 6,
+      ])
+    return
+  }
+  const t = s.t
+  const [left, , right] = s.strokes[1]
+  for (const end of [left, right]) {
+    const d = end - foot
+    poly(c, '#e97c39', [foot, 2, foot + 0.24 * d, -12, foot + d * 0.53, -6, foot + 0.69 * d, -16, end, 1])
+    poly(c, pale, [foot, -4, foot + 0.28 * d, -8, foot + d * 0.52, -3, end, 1, foot, 1])
+    for (let j = 0; j < 4; j++) {
+      const x = foot + (j + 0.5) * d * (0.14 + t * 0.13)
+      const height = (j % 2 ? 44 : 27) * (1 - t * 0.8)
+      poly(c, j % 2 ? gold : '#fc8d45', [x - 9, -2, x + 0.14 * d, -height, x + 8, -1])
+      box(c, Math.round(x), -height - 9 - 12 * t, 6, 6, pale)
+    }
+  }
+  spark(c, foot, y, 25 - 13 * t, pale)
+}
+export function drawLizard(c, f, s, time, dy) {
+  const side = s.move === 'side'
+  const joints = side ? sideJoints(0, s.sideStep) : s.move ? actionJoints(0, s) : null
+  const [x, y] = joints ?? [0, 0]
+  const unit = s.h / 116
+  const headX = s.dx + (x + 1) * unit,
+    headY = dy + (14 - y) * unit
+  if (side && s.part === 0) {
+    const t = s.sideStep / 3
+    crown(
+      c,
+      headX * (1 - t) + joints[2] * unit * t,
+      headY * (1 - t) - (joints[3] + 12) * unit * t,
+      0.61 + 0.3 * t,
+      -t * 0.4,
+    )
+  } else if (!f.sideCd && !side) crown(c, headX, headY, unit * 0.52, -0.08)
+  if (!s.lizard) return
+  if (s.move === 'tilt') clap(c, s)
+  if (s.move === 'special') cannon(c, s)
+  if (s.move === 'rise') jets(c, s, time)
+  if (s.move === 'low') stamp(c, s)
+}
+export function drawLizardShot(c, type, time, life, vy, vx) {
+  if (type === 'intake') {
+    // Bands travel toward the barrel. Their envelope follows the suction field.
+    poly(c, '#60f5de20', [0, -15, 204, -70, 267, -56, 304, 0, 267, 56, 204, 70, 0, 15])
+    for (let i = 0; i < 6; i++) {
+      const t = ((i + life / 80) % 6) / 6
+      const x = 266 * t,
+        h = 14 + 55 * t
+      c.beginPath()
+      c.ellipse(x, 0, 10 + 12 * t, h, 0.11, -1.7, 1.64)
+      c.strokeStyle = i % 2 ? '#affff4df' : '#4ce4d6d1'
+      c.lineWidth = 4 - 2 * t
+      c.stroke()
+    }
+    for (let i = 0; i < 14; i++) {
+      const t = ((i * 3.77 + life / 43) % 14) / 14
+      const x = 13 + t * 268,
+        y = Math.sin(i * 2.9 + t) * (14 + t * 61)
+      poly(c, i % 2 ? mint : pale, [x - 8, y, x + 20, y * (1 + 0.17 * t) - 2, x + 6, y + 2])
+    }
+    return
+  }
+  if (type === 'return') {
+    for (let i = 0; i < 5; i++)
+      box(c, -49 - (i % 3) * 9, i * 8 - 15, 28 + i * 4, 3, i % 2 ? '#ffb539b0' : '#fff5b1cd')
+    crown(c, 0, 0, 1.06, 0.29 * Math.sin(life * 0.024))
+    spark(c, 17, -16, 8 + Math.sin(life * 0.018) * 4, pale)
+    return
+  }
+  c.rotate(Math.atan2(vy, Math.abs(vx)))
+  poly(c, '#ff79269a', [-90, 0, -14, -19, 0, -17, 0, 17, -14, 19])
+  poly(c, gold, [-55, -3, -11, -17, -4, 11])
+  disk(c, 0, 0, 24, ink)
+  disk(c, 0, 0, 21, '#372942')
+  disk(c, -3, -4, 17, '#685b85')
+  disk(c, -1, 0, 14, '#443853')
+  poly(c, '#b6b6db', [-17, -6, -13, -14, -6, -17, 1, -15, -9, -10])
+  box(c, -13, -13, 6, 4, '#fff6de')
+  c.rotate(-life * 0.014)
+  poly(c, bronze, [-21, -3, 21, -3, 21, 4, -21, 4])
+  box(c, -20, -3, 40, 4, gold)
+  disk(c, 0, 0, 7, ink)
+  disk(c, 0, 0, 5, mint)
+}

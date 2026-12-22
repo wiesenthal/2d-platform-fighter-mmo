@@ -19,7 +19,10 @@ export const keys = {
   power: 256,
   up: 512,
   soft: 1024,
+  shield: 2048,
+  grab: 4096,
 }
+export const inputMask = Object.values(keys).reduce((mask, key) => mask | key, 0)
 export const xpGoal = (level) => 100 + (level - 1) * 35
 export const limit = (value, min, max) => Math.max(min, Math.min(max, value))
 export const dashTime = 0.82

@@ -4,11 +4,12 @@ import { castArt, advanceArt } from './arts.mjs'
 import { roster, step } from './public/world.js'
 
 export function cast(battle, f, a) {
+  if (a.move === 'intake')
+    return castArt(battle, f, a, { pattern: 'intake', damage: 15, speed: 0, life: 0.91, effect: 'push' })
   if (a.move === 'follow') return castFollow(battle, f, a)
   const art = roster[f.kind].kit[a.move]
   if (!art) return
   if (a.move === 'low' && a.reacted) {
-    if (art.guard === 'absorb') return castArt(battle, f, a, { ...art, radius: 237, life: 0.41, damage: 25 })
     if (art.guard === 'reply')
       return castArt(battle, f, a, { ...art, damage: 26, effect: 'sky', count: 1, radius: 252 })
     if (art.guard === 'weave') return castArt(battle, f, a, { ...art, count: 3, damage: 6, ring: 71 })
@@ -24,9 +25,8 @@ export function cast(battle, f, a) {
   }
   switch (roster[f.kind].discipline.weapon) {
     case 'frill':
-      if (full) extra('well', 7, 'pull', 0, 0.44, { offset: 246 })
       if (a.primed) return
-      return castArt(battle, f, a, { ...art, speed: art.speed + power * 244 })
+      return castArt(battle, f, a, art)
     case 'fork':
       castArt(battle, f, a, { ...art, damage: art.damage + power * 6 })
       if (full) extra('spout', 8, 'sky', 519, 0.375, { count: 4, spacing: 87 })

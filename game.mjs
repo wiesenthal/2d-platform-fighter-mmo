@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { Battle, newProfile, claim, witness } from './battle.mjs'
 import { ownerState } from './public/movement.js'
-import { roster, trails, step, indexOf } from './public/world.js'
+import { roster, trails, step, indexOf, inputMask } from './public/world.js'
 import { mapView } from './atlas.mjs'
 import { invite, shareStatus, startShare } from './share.mjs'
 import { offer, personality } from './stories.mjs'
@@ -415,7 +415,7 @@ export function install(runtime, restartModel = false) {
           m.seq > 0 &&
           Number.isInteger(m.mask) &&
           m.mask >= 0 &&
-          m.mask <= 2047
+          m.mask <= inputMask
         ) {
           s.inputSeq = m.seq
           s.inputAt = road.age + 1

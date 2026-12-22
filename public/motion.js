@@ -1,3 +1,4 @@
+import { lizardPose } from './lizard.js'
 import { roster } from './world.js'
 import { smashes } from './commands.js'
 import { traceWeapon } from './weapons.js'
@@ -240,6 +241,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
     if (live && style === 'throw') sample.sideStep = 4 + Math.round(8 * clamp((age - first) / art.liftFrames))
     if (artIndex(f) >= heroArt) sample.h = h
   }
+  if (artIndex(f) === heroArt && lizardPose(sample, a, age, poseOnly, f.ground < 0)) return sample
   if (!live || poseOnly) return sample
   if (move === 'grab') {
     sample.live = t <= 0.24
@@ -382,6 +384,11 @@ export function shotTrace(type, radius, life, delay, kind, vx = 0, vy = 0) {
       return [[0, -360, 0, 27, 25]]
     case 'blink':
       return [[-radius, 0, radius, 0, 26]]
+    case 'intake':
+      return [
+        [-28, 0, 111, 0, 47],
+        [111, 0, 244, 0, 72],
+      ]
     case 'trap':
       return disk(67)
     case 'mine':

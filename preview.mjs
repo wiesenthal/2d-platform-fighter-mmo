@@ -60,10 +60,11 @@ export function preview(kind, move, rival = false) {
           ] ?? 132,
         low: 100,
         held: [242, 238, 168, 195, 365, 148, 361, 211][kind],
-        special: 157,
+        special: kind === 0 ? 303 : 157,
+        tilt: kind === 0 ? 101 : 85,
         attack: 91,
       }[move] ?? 85
-    const target = match.add(2, { ...newProfile('Rival'), fighter: 0, position }, () => {})
+    const target = match.add(2, { ...newProfile('Rival'), fighter: kind === 0 ? 1 : 0, position }, () => {})
     target.face = position < 0 ? 1 : -1
     if (aerials.has(move)) {
       target.ground = -1
@@ -103,6 +104,8 @@ export function preview(kind, move, rival = false) {
     if (move === 'grab' && i === 11)
       f.mask = [keys.down, keys.up, keys.left, keys.up, keys.right, keys.left, keys.down, keys.up][kind]
     if (drawing && i === 21) f.mask = 0
+    if (move === 'rise' && roster[kind].style.path === 'jets')
+      f.mask = i < 44 ? keys.rise | (i > 12 ? keys.right : 0) : 0
     if (move === 'rise' && roster[kind].style.path === 'float') f.mask = keys.rise
     if (move === 'held' && i === Math.ceil(roster[kind].kit.special.hold * 60) + 1) f.mask = 0
     if ((i === 17 && smashes.has(move)) || (move === 'attack' && f.combo === 3)) f.mask = 0

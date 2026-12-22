@@ -514,6 +514,16 @@ svg {
   background: #29162f;
   inset: 5rem;
 }
+.moveTip a {
+  color: var(--gold, #ffdb75);
+}
+.handKey {
+  position: relative;
+  width: 47rem;
+  height: 47rem;
+  filter: drop-shadow(0 2rem 0 #100919);
+  pointer-events: none;
+}
 .icon {
   display: inline-block;
   background: url('/art/icons.png') 0 0/300% 300%;
@@ -996,7 +1006,7 @@ input:focus {
   }
   #links {
     bottom: 0;
-    right: 47%;
+    right: max(47%, 560rem);
     gap: 0;
   }
   #links .caption,
@@ -1138,8 +1148,8 @@ input:focus {
   #abilities {
     right: 50%;
     transform: translateX(50%);
-    bottom: 114rem;
-    gap: 20rem;
+    bottom: 145rem;
+    gap: 7rem;
   }
   #movement {
     left: 0;
@@ -1150,7 +1160,7 @@ input:focus {
     gap: 15rem;
   }
   #chat {
-    bottom: 221rem;
+    bottom: 246rem;
     width: 85vw;
   }
   #chatbtn span {

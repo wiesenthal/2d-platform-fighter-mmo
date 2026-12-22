@@ -438,7 +438,6 @@ export class Battle extends Movement {
     const a = b.attack
     if (a?.move !== 'low' || a.fired || a.reacted || b.stun || b.bot) return
     const type = roster[b.kind].kit.low.guard
-    if (type === 'absorb' && (source.x - b.x) * b.face < 0) return
     return type
   }
   hit(f, b, move, face, charge = 0, ranged = false, art, animation) {
@@ -466,7 +465,7 @@ export class Battle extends Movement {
         }
         b.riseCd = 0
         a.age = a.delay
-      } else b.sideCd = 0
+      }
       this.emit('guard', b.id, r(b.x), r(b.y - 48))
       return
     }
@@ -481,6 +480,19 @@ export class Battle extends Movement {
         return
       }
       b.guardTime = 0
+    }
+    if (
+      b.kind === 0 &&
+      !b.bot &&
+      !ranged &&
+      (f.x - b.x) * b.face >= 0 &&
+      ['dashAttack', 'aerial'].includes(b.attack?.move) &&
+      !b.attack.armored &&
+      ['attack', 'tilt', 'sweep', 'upTilt'].includes(move)
+    ) {
+      b.attack.armored = true
+      this.emit('guard', b.id, r(b.x), r(b.y - 48))
+      return
     }
     b.carried = null
     const special = ['special', 'side', 'mine', 'vortex', 'quake', 'return', 'rain', 'mist'].includes(move)
@@ -694,7 +706,7 @@ export class Battle extends Movement {
       if (comboHit === 1) impact('hold', f, b, face, force, damage)
       else if (move === 'tilt') {
         if (form === 'blade') f.dashCd = 0
-        if (form === 'claw') impact('carry', f, b, face, force, damage)
+        if (form === 'claw') impact('push', f, b, face, force, damage)
         if (form === 'ribbon') {
           b.vx = -face * (743 + force * 0.64)
           b.vy = -428

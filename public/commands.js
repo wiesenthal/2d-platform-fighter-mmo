@@ -1,7 +1,7 @@
 import { keys as k } from './world.js'
 
 export const directions = k.left | k.right | k.up | k.down
-export const buttons = k.jump | k.attack | k.special | k.dash | k.rise | k.power
+export const buttons = k.jump | k.attack | k.special | k.dash | k.rise | k.power | k.shield | k.grab
 export const smashes = new Set(['power', 'upPower', 'downPower'])
 export const aerials = new Set(['aerial', 'forwardAir', 'backAir', 'upAir', 'dive'])
 export const horizontal = (mask) => Number(!!(mask & k.right)) - Number(!!(mask & k.left))
@@ -20,7 +20,8 @@ export const cooldown = (kind, name) =>
 export function command(mask, airborne, face, flick = false, running = false) {
   const x = horizontal(mask),
     y = vertical(mask)
-  if (!airborne && mask & k.dash && mask & k.attack) return 'grab'
+  if (mask & k.grab || (mask & (k.shield | k.dash) && mask & k.attack)) return airborne ? null : 'grab'
+  if (mask & k.shield) return airborne ? 'dash' : y > 0 ? 'parry' : 'shield'
   if (mask & k.dash) return y > 0 ? 'parry' : 'dash'
   if (mask & k.rise) return 'rise'
   if (mask & k.special) return specialFor(mask)
@@ -41,9 +42,9 @@ export function gamepadMask(pad) {
     (button(2) ? k.attack : 0) |
     (button(1) ? k.special : 0) |
     (button(3) ? k.rise : 0) |
-    (button(4) || button(5) ? k.dash : 0) |
+    (button(4) || button(5) ? k.shield : 0) |
     (button(7) ? k.power : 0) |
-    (button(6) ? k.dash | k.attack : 0)
+    (button(6) ? k.grab : 0)
   if (Math.max(Math.abs(rx), Math.abs(ry)) > 0.67) {
     const direction = Math.abs(ry) > Math.abs(rx) ? (ry < 0 ? k.up : k.down) : rx < 0 ? k.left : k.right
     return mask | direction | k.power

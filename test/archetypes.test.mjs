@@ -50,8 +50,8 @@ test('aiming a drawn bolt is different from starting the recovery input', () => 
     assert(sign * game.shots[0].vy > 760)
   }
 })
-test('a timed low stance absorbs, retaliates, or changes sides depending on the fighter', () => {
-  for (const kind of [0, 1, 3]) {
+test('a timed low stance retaliates or changes sides depending on the fighter', () => {
+  for (const kind of [1, 3]) {
     const { game, a, target, play } = fight(kind)
     a.sideCd = 0.85
     play(k.down | k.special)
@@ -60,12 +60,7 @@ test('a timed low stance absorbs, retaliates, or changes sides depending on the 
     game.input(target, 0)
     play(0, 15)
     assert.equal(a.damage, 0)
-    if (kind === 0) {
-      assert.equal(a.sideCd, 0)
-      assert.equal(game.shots[0].radius, 237)
-      play(0, 28)
-      assert(target.damage >= 25)
-    } else if (kind === 1) assert.equal(target.damage, 26)
+    if (kind === 1) assert.equal(target.damage, 26)
     else assert(a.x > target.x && target.slow > 1)
   }
   const { game, a, target, play } = fight(0, -100)

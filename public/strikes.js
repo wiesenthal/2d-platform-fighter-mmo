@@ -5,7 +5,7 @@ function form(tilt, fair, dive, start, active, step, fall, pose) {
 }
 export const forms = {
   blade: form(
-    ['Draw cut', 'Step through a long cut. Contact refreshes your dash.'],
+    ['Draw cut', 'Step through a long cut. Contact refreshes your dodge.'],
     ['Falling edge', 'Cut down at the end of the swing to spike.'],
     ['Point first', 'Descend behind your blade.'],
     42,
@@ -55,7 +55,7 @@ export const forms = {
     ['wind', 'strike', 'run', 'wind'],
   ),
   claw: form(
-    ['Three talons', 'Rake forward and carry your prey.'],
+    ['Thunder Clap', 'Hold a direction, then press J. Hit as the palms meet.'],
     ['Pounce', 'Lunge far forward, dragging your rival along.'],
     ['Rending fall', 'Dive diagonally and rake below.'],
     43,
@@ -89,6 +89,11 @@ export const forms = {
 export function setPace(f, move, spec) {
   const form = spec.style.form
   const style = forms[form]
+  if (move === 'tilt' && form === 'claw') {
+    f.lock = 0.341
+    f.vx = f.face * 90
+    return [0.149, 0.084]
+  }
   if (move === 'tilt') {
     f.lock = (style.start + style.active) / 1000 + 0.084 * spec.mass
     f.vx = f.face * style.step
