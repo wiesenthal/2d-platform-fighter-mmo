@@ -1,3 +1,4 @@
+import { gripPose } from './grips.js'
 import { lizardPose } from './lizard.js'
 import { roster } from './world.js'
 import { smashes } from './commands.js'
@@ -240,6 +241,10 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
     if (art.hold && charge > 0 && wind) sample.sideStep = 3
     if (live && style === 'throw') sample.sideStep = 4 + Math.round(8 * clamp((age - first) / art.liftFrames))
     if (artIndex(f) >= heroArt) sample.h = h
+  }
+  if (move === 'grab' && a.grip) {
+    gripPose(sample, f.kind, a)
+    return sample
   }
   if (artIndex(f) === heroArt && lizardPose(sample, a, age, poseOnly, f.ground < 0)) return sample
   if (!live || poseOnly) return sample

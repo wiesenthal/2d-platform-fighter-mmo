@@ -1,3 +1,4 @@
+import { gripPath } from './public/grips.js'
 import { destination, partner } from './routines.mjs'
 import { smashes, horizontal, vertical } from './public/commands.js'
 import { Movement, stateOf, timers } from './public/movement.js'
@@ -389,21 +390,12 @@ export class Battle extends Movement {
         x = horizontal(f.mask)
       if (y || x) d.direction = y < 0 ? 'up' : y > 0 ? 'down' : x === atk.face ? 'forward' : 'back'
       const direction = d.direction || 'forward'
-      const finish = Math.min(1, Math.max(0, (p - 0.55) / 0.45))
-      const near = atk.face * 68
+      atk.grip = direction
+      atk.gripFrame = Math.round(p * 16)
+      const [across, lift] = gripPath(f.kind, direction, p)
       const behind = direction === 'back'
-      b.x = f.x + dx * (1 - p) + near * p * (1 - (behind ? 2 : 0) * finish)
-      b.y =
-        f.y +
-        dy * (1 - p) -
-        17 * p -
-        (direction === 'up'
-          ? 102 * finish
-          : behind
-            ? 98 * Math.sin(Math.PI * finish)
-            : direction === 'down'
-              ? 67 * Math.sin(Math.PI * finish)
-              : 0)
+      b.x = f.x + dx * (1 - p) + atk.face * across
+      b.y = f.y + dy * (1 - p) - lift
       b.stun = 0.083
       if (p === 1) {
         b.carried = null
@@ -594,6 +586,11 @@ export class Battle extends Movement {
         case 'up':
           b.vy = -(568 + force * 0.79)
           b.vx = face * force * 0.25
+          if (form === 'claw') {
+            f.vy = -311
+            f.ground = -1
+            b.vy -= 241
+          }
           if (form === 'ribbon' || form === 'talon') {
             f.ground = -1
             f.vy = -703
@@ -609,10 +606,10 @@ export class Battle extends Movement {
           f.lock = 0.097
           break
         case 'back':
-          b.vx *= form === 'maul' || form === 'fist' ? 1.67 : 1.28
+          b.vx *= form === 'claw' ? 1.91 : form === 'maul' || form === 'fist' ? 1.67 : 1.28
           break
         default:
-          b.vx *= form === 'lance' || form === 'blade' ? 1.48 : 1.18
+          b.vx *= form === 'claw' ? 1.69 : form === 'lance' || form === 'blade' ? 1.48 : 1.18
           break
       }
     }
@@ -690,6 +687,10 @@ export class Battle extends Movement {
       if (move === 'sweep' || move === 'quake' || move === 'vortex' || move === 'mine') {
         b.vx *= 0.39
         b.vy = -580 - force * 0.42
+      }
+      if (form === 'claw' && move === 'upPower' && animation?.t >= 0.68) {
+        b.vx = face * force * 1.22
+        b.vy = b.ground < 0 ? 1140 : -450
       }
       if (move === 'aerial' && discipline.weapon === 'fork') {
         f.vy = -381
@@ -771,7 +772,7 @@ export class Battle extends Movement {
         b.stun = 0.36
       }
       if (move === 'dive') {
-        if (['talon', 'lance'].includes(form)) {
+        if (['claw', 'talon', 'lance'].includes(form)) {
           f.vy = -675
           f.lock = 0.09
           f.ground = -1
@@ -908,6 +909,7 @@ export class Battle extends Movement {
               ms(f.attack.delay),
               ms(f.attack.duration),
               f.attack.combo || f.combo,
+              ...(f.attack.grip ? [f.attack.grip, f.attack.gripFrame] : []),
             ]
           : null,
         f.ground,

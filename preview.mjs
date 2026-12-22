@@ -18,12 +18,16 @@ export const moves = new Set([
   ...smashes,
   ...aerials,
 ])
+const throwInputs = { throwForward: keys.right, throwBack: keys.left, throwUp: keys.up, throwDown: keys.down }
+export const clips = new Set([...moves, ...Object.keys(throwInputs)])
 const cache = new Map()
 // Record the same simulation without joining the shared road.
 export function preview(kind, move, rival = false) {
-  if (!Number.isInteger(kind) || !roster[kind] || !moves.has(move)) return
+  if (!Number.isInteger(kind) || !roster[kind] || !clips.has(move)) return
   const key = kind + '.' + move + (rival ? '.spar' : '')
   if (cache.has(key)) return cache.get(key)
+  const aim = throwInputs[move]
+  if (aim) move = 'grab'
   const match = new Battle(298174)
   match.populate = () => {}
   // Isolate the move demonstration from ledges above and below the road.
@@ -102,7 +106,8 @@ export function preview(kind, move, rival = false) {
                         : 32
   for (let i = 0; i < length; i++) {
     if (move === 'grab' && i === 11)
-      f.mask = [keys.down, keys.up, keys.left, keys.up, keys.right, keys.left, keys.down, keys.up][kind]
+      f.mask =
+        aim || [keys.down, keys.up, keys.left, keys.up, keys.right, keys.left, keys.down, keys.up][kind]
     if (drawing && i === 21) f.mask = 0
     if (move === 'rise' && roster[kind].style.path === 'jets')
       f.mask = i < 44 ? keys.rise | (i > 12 ? keys.right : 0) : 0

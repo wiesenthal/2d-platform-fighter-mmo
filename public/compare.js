@@ -37,12 +37,35 @@ for (const [section, rows] of Object.entries(moveRows(roster[0]))) {
     group.append(new Option(labels[name] + (section === 'Specials' ? '' : '  ·  ' + key), name))
   select.append(group)
 }
-const focusMoves = ['tilt', 'side', 'special', 'held', 'rise', 'low']
+const throwRows = [
+  ['U →', 'Forward throw', 'Throw the rival in front of you.', 'throwForward'],
+  ['U ←', 'Back throw', 'Send them over your shoulder.', 'throwBack'],
+  ['U ↑', 'Up throw', 'Launch a rival overhead for an aerial.', 'throwUp'],
+  ['U ↓', 'Down throw', 'Slam the rival down to set up a follow-up.', 'throwDown'],
+]
+const categories = {
+  Featured: ['tilt', 'side', 'special', 'held', 'rise', 'low'],
+  ...Object.fromEntries(
+    Object.entries(moveRows(roster[0])).map(([group, rows]) => [group, rows.map((r) => r[3])]),
+  ),
+  Throws: throwRows.map((row) => row[3]),
+}
+categories.Air.push('rise')
 const byFighter = document.createElement('optgroup')
 byFighter.label = 'One fighter'
 roster.forEach((f, i) => byFighter.append(new Option(f.name, 'fighter-' + i)))
 select.prepend(byFighter)
 const params = new URLSearchParams(location.search)
+let group = Object.hasOwn(categories, params.get('group')) ? params.get('group') : 'Featured'
+for (const key of Object.keys(categories)) {
+  const tab = document.createElement('button')
+  tab.textContent = key
+  tab.onclick = () => {
+    group = key
+    loadMove()
+  }
+  $('groups').append(tab)
+}
 select.value = Object.hasOwn(labels, params.get('move')) ? params.get('move') : 'side'
 if (params.has('fighter') && roster.some((_, i) => String(i) === params.get('fighter')))
   select.value = 'fighter-' + params.get('fighter')
@@ -61,7 +84,7 @@ const cards = roster.map((f) => {
     el,
     ctx: canvas.getContext('2d'),
     damage: el.querySelector('.damage'),
-    rows: Object.values(moveRows(f)).flat(),
+    rows: [...Object.values(moveRows(f)).flat(), ...throwRows],
   }
 })
 let step = 0,
@@ -74,6 +97,7 @@ let step = 0,
 let paused = params.has('frame') || matchMedia('(prefers-reduced-motion: reduce)').matches
 const updateURL = () => {
   const q = new URLSearchParams(focusIndex() < 0 ? { move: select.value } : { fighter: focusIndex() })
+  if (focusIndex() >= 0 && group !== 'Featured') q.set('group', group)
   if (boxes.checked) q.set('boxes', '1')
   if (paused) q.set('frame', String(step + 1))
   history.replaceState(null, '', '?' + q)
@@ -106,6 +130,11 @@ async function loadMove(i = 0) {
     const version = new URL(import.meta.url).search
     const focus = focusIndex()
     const solo = focus >= 0
+    const focusMoves = categories[group]
+    $('groups').hidden = !solo
+    for (const tab of $('groups').children)
+      tab.setAttribute('aria-pressed', String(group === tab.textContent))
+    $('fighters').classList.toggle('four', solo && group === 'Throws')
     const get = async (move) => {
       const r = await fetch('/moves-' + move + '.json' + version)
       if (!r.ok) throw Error(r.status)
@@ -128,17 +157,17 @@ async function loadMove(i = 0) {
       if (card.el.hidden) return
       const kind = solo ? focus : k,
         move = solo ? focusMoves[k] : name
-      const [, title, hint] = cards[kind].rows.find((row) => row[3] === move)
+      const [input, title, hint] = cards[kind].rows.find((row) => row[3] === move)
       card.el.style.setProperty('--tint', roster[kind].color)
       card.el.querySelector('h2').textContent = solo
-        ? move === 'tilt'
-          ? 'Side tilt · ← / → J'
-          : labels[move]
+        ? group === 'Throws'
+          ? input
+          : labels[move] + (group === 'Featured' ? (move === 'tilt' ? ' · ← / → J' : '') : ' · ' + input)
         : roster[kind].name
       card.el.querySelector('strong').textContent = title
       card.el.querySelector('p').textContent = hint
       card.el.querySelector('canvas').setAttribute('aria-label', roster[kind].name + ' · ' + title)
-      card.render = comparisonPlayer(card.ctx, clips[k], move, kind)
+      card.render = comparisonPlayer(card.ctx, clips[k], solo && group === 'Throws' ? 'grab' : move, kind)
     })
     ready = true
     reset()

@@ -1,6 +1,24 @@
 import { keys as k } from './world.js'
 
 export const directions = k.left | k.right | k.up | k.down
+// Judge a tilt vs a flick at the device. Several direction and button
+// packets can arrive in one server step, especially on a phone.
+export const flickMs = 75
+export function aimTiming() {
+  let previous = 0,
+    lastAim = 0,
+    pressedAt = -Infinity
+  return (mask, now) => {
+    const pressed = mask & ~previous
+    previous = mask
+    if (pressed & directions) {
+      lastAim = pressed & directions
+      pressedAt = mask & k.soft ? -Infinity : now
+    }
+    if (pressed & k.attack && mask & directions)
+      return !!(lastAim & mask) && !(mask & k.soft) && now - pressedAt < flickMs
+  }
+}
 export const buttons = k.jump | k.attack | k.special | k.dash | k.rise | k.power | k.shield | k.grab
 export const smashes = new Set(['power', 'upPower', 'downPower'])
 export const aerials = new Set(['aerial', 'forwardAir', 'backAir', 'upAir', 'dive'])

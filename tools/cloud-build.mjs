@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, mkdirSync, writeFileSync, cpSync, rmSync } f
 import { basename, extname } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
-import { moves, preview } from '../preview.mjs'
+import { clips, preview } from '../preview.mjs'
 import { roster } from '../public/fighters.js'
 const build = Date.now()
 const files = {}
@@ -53,7 +53,7 @@ for (const name of readdirSync('public')) {
     })
   writeFileSync('dist/' + name, code)
 }
-for (const move of moves) {
+for (const move of clips) {
   const rows = roster.map((_, i) => preview(i, move, true))
   writeFileSync('dist/moves-' + move + '.json', JSON.stringify(rows))
 }

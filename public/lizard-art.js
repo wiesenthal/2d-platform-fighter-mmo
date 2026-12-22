@@ -221,6 +221,7 @@ export function drawLizard(c, f, s, time, dy) {
     )
   } else if (!f.sideCd && !side) crown(c, headX, headY, unit * 0.52, -0.08)
   if (!s.lizard) return
+  if (!['tilt', 'special', 'rise', 'low'].includes(s.move)) impactGear(c, s)
   if (s.move === 'tilt') clap(c, s)
   if (s.move === 'special') cannon(c, s)
   if (s.move === 'rise') jets(c, s, time)
@@ -269,4 +270,135 @@ export function drawLizardShot(c, type, time, life, vy, vx) {
   box(c, -20, -3, 40, 4, gold)
   disk(c, 0, 0, 7, ink)
   disk(c, 0, 0, 5, mint)
+}
+
+// Local axis follows the live bone, including the long tail and
+// telescoping gauntlet. No second timer for the contact flash.
+function along(c, stroke, draw) {
+  const [x, y, u, v, r] = stroke
+  c.save()
+  c.translate(x, y)
+  c.rotate(Math.atan2(v - y, u - x))
+  draw(Math.hypot(u - x, v - y), r)
+  c.restore()
+}
+function impactGear(c, s) {
+  const { move, t, strokes } = s
+  const bright = '#ff934a'
+  if (move === 'follow') {
+    const [, , x, y] = s.joints
+    spark(c, (x * s.h) / 116, (-y * s.h) / 116, 8 + 16 * Math.sin(t * Math.PI), mint)
+    return
+  }
+  if (move === 'power') {
+    const [, , fx, fy] = s.joints
+    const size = strokes[1]?.[4] ?? 23
+    const offset = strokes[1]?.[2] ?? s.dx + (fx * s.h) / 116
+    c.save()
+    c.translate(offset, (-fy * s.h) / 116)
+    c.scale(size / 34, size / 34)
+    poly(
+      c,
+      '#643b55',
+      [-53, -19, -21, -22, -8, -29, 20, -26, 29, -14, 29, 18, 12, 28, -16, 24, -26, 19, -53, 15],
+      ink,
+      7,
+    )
+    for (let j = 0; j < 3; j++) {
+      const left = -16 + j * 2,
+        top = -25 + j * 15
+      poly(
+        c,
+        j === 0 ? pale : gold,
+        [left, top, 21, top, 29, top + 7, 25, top + 16, left - 2, top + 14],
+        ink,
+        4,
+      )
+      box(c, left, top + 10, 35, 4, bronze)
+    }
+    box(c, -47, -18, 9, 32, gold)
+    poly(c, mint, [-46, 0, -34, -13, -19, 0, -34, 13], ink, 4)
+    if (s.live) spark(c, 31, 0, 30 - 15 * t, pale)
+    c.restore()
+    return
+  }
+  if (!s.live || !strokes.length) return
+  if (move === 'backAir') {
+    for (const seg of strokes)
+      along(c, seg, (len, r) => {
+        const h = r * 0.72
+        poly(c, '#ac3f5a', [-5, -h, len, -h * 0.68, len + 10, 4, len, h * 0.7, -6, h], ink, 5)
+        poly(c, '#fd8850', [-6, 2, len, -4, len + 10, 4, len, h * 0.7, -6, h])
+        for (let i = 9; i < len - 6; i += 16)
+          poly(c, gold, [i, h * 0.66, i + 7, h + 11, i + 14, h * 0.68], ink, 2)
+      })
+    const [, , x, y] = strokes[1]
+    disk(c, x, y, 19, ink)
+    disk(c, x, y, 15, bronze)
+    disk(c, x, y - 5, 11, gold)
+    spark(c, x, y - 5, 9, pale)
+    return
+  }
+  if (move === 'aerial' || move === 'dashAttack') {
+    const [x, y, u, v] = strokes[0]
+    c.save()
+    c.translate((x + u) / 2, (y + v) / 2)
+    const circle = move === 'aerial'
+    const n = circle ? 12 : 5
+    c.scale(circle ? 1 : 1.19, circle ? 1 : 0.84)
+    c.rotate(circle ? t * 1.2 : -1.25)
+    for (let i = 0; i < n; i++) {
+      poly(c, i % 2 ? gold : bright, [48, -14, 69, -11, 76, 0, 66, 12, 48, 13, 55, 0], ink, 3)
+      poly(c, i % 2 ? mint : pale, [63, -7, 74, 0, 64, 8, 68, 0])
+      c.rotate(tau / 12)
+    }
+    c.restore()
+    return
+  }
+  if (move === 'downPower') {
+    for (const seg of strokes.slice(1))
+      along(c, seg, (len) => {
+        poly(c, bright, [0, 1, len * 0.34, -16, len * 0.42, -12, len * 0.67, -24, len + 14, 6, 0, 8])
+        poly(c, pale, [4, 4, len * 0.43, -2, len * 0.55, 2, len + 15, 0, len, 7])
+        for (let j = 0; j < 4; j++) box(c, ((j + 0.3) * len) / 4, -16 - ((j * 41) % 23) * (1 - t), 7, 5, gold)
+      })
+    return
+  }
+  if (move === 'upAir' || move === 'upPower') {
+    const [x, y, u, v, r] = strokes.at(-1)
+    const center = (x + u) / 2,
+      top = Math.min(y, v)
+    for (let i = -2; i <= 2; i++) {
+      const xx = center + i * 14
+      poly(
+        c,
+        i === 0 ? mint : gold,
+        [xx - 9, top + 3, xx + 6 * i, top - r + Math.abs(i) * 5, xx + 10, top + 3],
+        ink,
+        2,
+      )
+    }
+    if (move === 'upAir')
+      for (const side of [-1, 1]) poly(c, '#ffcf5da3', [side * 40, -60, side * 24, 20, side * 25, -50])
+    return
+  }
+  if (move === 'dive') {
+    const [x, y, u] = strokes[0]
+    for (const j of [x, u]) {
+      poly(c, '#ffcc56bc', [j - 8, y, j, -58, j + 8, y])
+      poly(c, pale, [j - 14, y, j, y + 17, j + 12, y])
+    }
+    return
+  }
+  for (const seg of strokes)
+    along(c, seg, (len, r) => {
+      const side = move === 'upTilt' ? -1 : 1
+      c.scale(1, side)
+      poly(c, '#ff8e38b3', [-7, r * 0.5, len * 0.78, r, len + r, 5, len, r * 0.53])
+      poly(c, pale, [len * 0.44, r * 0.9, len + r, 0, len + 1, r * 0.82])
+      if (move === 'sweep' || move === 'jab3' || move === 'forwardAir')
+        for (let i = 0; i < 3; i++)
+          poly(c, gold, [len - 8, -r + i * 10, len + 13, -r + 5 + i * 10, len - 6, -r + 10 + i * 10], ink, 2)
+      else spark(c, len, 0, 13, pale)
+    })
 }

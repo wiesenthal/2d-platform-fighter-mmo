@@ -212,7 +212,8 @@ export function actionJoints(k, s) {
 const sequences = new Map()
 export function fighterSprite(k, pose, step = 0, action = null) {
   const bank = action ? sequences : sheets
-  const code = k + '/' + (action ? action.move : pose) + '/' + step
+  const code =
+    k + '/' + (action ? action.move : pose) + '/' + (action?.grip ? action.grip + action.gripFrame : step)
   if (bank.has(code)) return bank.get(code)
   const image = document.createElement('canvas')
   image.width = 184
@@ -426,7 +427,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     }
   }
   // Tail, silk, wings and packs sit behind the joints.
-  if (k === 0) {
+  if (k === 0 && !(action?.move === 'backAir' && action?.live)) {
     poly('!' + shade, 1, 51 + y, -30, 28, -54, 34, -65, 47, -69, 36, -64, 21, -43, 14, -20, 15, 3, 31 + y)
     poly(skin, -7, 38 + y, -28, 20, -48, 21, -61, 28, -54, 19, -35, 15, -14, 21)
     for (let i = 0; i < 4; i++) poly(gold, -53 + i * 8, 28, -55 + i * 8, 39 + i, -46 + i * 8, 30)

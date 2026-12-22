@@ -74,7 +74,7 @@ On a touch screen, use the arrows and action buttons. Landscape provides the lar
 
 ## Fighters
 
-[Compare all eight fighters](https://2d-platform-fighter-mmo.vercel.app/compare.html) on the same timeline. Select an input, pause or scrub to a frame and copy the address to share it. The hitbox switch shows which shapes can connect.
+[Compare all eight fighters](https://2d-platform-fighter-mmo.vercel.app/compare.html) on the same timeline. Select an input or a single fighter, pause or scrub to a frame and copy the address to share it. For one fighter, switch between Featured, Specials, Ground, Air, Smash and Throws. The hitbox switch shows which shapes can connect.
 
 Press F to see all eight fighters and their moves. Click or tap a portrait, or move the selection with the arrow keys. Press Enter, double-click the portrait or use the gold button to equip. The check mark shows your current fighter. Your player name, position, progress and items carry over. Switching removes your active projectiles and preserves cooldowns.
 
@@ -94,7 +94,7 @@ All four directions of B have separate cooldowns. K also works for every special
 
 | Fighter | Hold J | Double-tap side + J | B | Hold B | B B | Side + B | Down + B | Neutral air | Up + B | Side smash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| King Lizard | Sunset Coil | Gilded Slide | Siege Cannon | Vacuum Barrel | Shattershot | Sun Crown | Fault Stomp | Dust Devil | Twin Jetpack | Sunken Gate |
+| King Lizard | Palm, Hook, Boot | Shoulder Sled | Siege Cannon | Vacuum Barrel | Shattershot | Sun Crown | Fault Stomp | Scale Guard | Twin Jetpack | Ram Gauntlet |
 | Mike | Forged in Three | Drawbridge | Bell Stroke | Kiln Line | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
 | Turtle Lord | Reef Breaker | Undertow | Riptide Grip | Brine Breath | Pearl Drop | Reef Toss | Reef Crash | Island Drop | Spouting Reef | Breaker |
 | Sexa | Silk Reels | Quickstep | Silk Steps | Needle Rain | Encore | Air Partner | Silk Slip | Moon Dance | Night Waltz | Unravel |

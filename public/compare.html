@@ -221,6 +221,33 @@
         gap: 18px;
         flex-wrap: wrap;
       }
+      #groups:not([hidden]) {
+        display: flex;
+        gap: 6px;
+        margin: 0 0 14px;
+      }
+      #groups button {
+        flex: 1;
+        padding: 4px;
+        min-width: 0;
+        font-size: clamp(17px, 1.8vw, 26px);
+      }
+      #groups button[aria-pressed='true'] {
+        background: var(--gold);
+        color: var(--ink);
+        border-color: var(--gold);
+      }
+      #fighters.solo.four {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-width: 1060px;
+        margin: auto;
+      }
+      @media (max-width: 530px) {
+        #groups:not([hidden]) {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
       #status {
         color: var(--gold);
       }
@@ -329,6 +356,7 @@
         </select>
         <label><input type="checkbox" id="boxes" /> Hitboxes</label>
       </nav>
+      <div id="groups" role="group" aria-label="Move group" hidden></div>
       <div id="status" role="status">Loading moves…</div>
       <section id="fighters" aria-label="All eight fighters"></section>
       <footer>

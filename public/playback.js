@@ -152,10 +152,10 @@ export class Prediction extends Movement {
   cast(f, atk) {
     travelOnCast(f, atk)
   }
-  queue(mask, at) {
+  queue(mask, at, flick) {
     this.checkpoint = null
     const seq = ++this.seq
-    this.pending.push({ seq, mask, at })
+    this.pending.push({ seq, mask, at, flick })
     if (this.pending.length > 96) this.pending.shift()
     return seq
   }
@@ -237,7 +237,8 @@ export class Prediction extends Movement {
     for (let i = (cached?.tick ?? this.tick) + 1; i <= last && !f.waiting; i++) {
       this.time = (i - 1) * step
       while (j < this.pending.length && this.timeline(this.pending[j].at) + shift < i) {
-        this.input(f, this.pending[j++].mask)
+        const { mask, flick } = this.pending[j++]
+        this.input(f, mask, flick)
       }
       const px = f.x,
         py = f.y

@@ -2,7 +2,7 @@ import { moveRows } from './disciplines.js'
 import { openMap } from './map.js'
 import { inviteLink, inviteMessage } from './invite.js'
 import { Stage, paintFaces, movePreview } from './stage.js'
-import { directions, gamepadMask, specialFor, cooldown, smashes } from './commands.js'
+import { aimTiming, directions, gamepadMask, specialFor, cooldown, smashes } from './commands.js'
 import {
   Landscape,
   keys,
@@ -718,8 +718,11 @@ export function mount(prior, updateBuild) {
     }
     socket.onclose = reconnect
   }
+  const readAim = aimTiming()
   function transmit(mask) {
-    send({ t: 'i', mask, seq: stage.prediction.queue(mask, performance.now()) })
+    const now = performance.now(),
+      flick = readAim(mask, now)
+    send({ t: 'i', mask, flick, seq: stage.prediction.queue(mask, now, flick) })
   }
   function input(source, mask) {
     if (mask) inputs.set(source, mask)

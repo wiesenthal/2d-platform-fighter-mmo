@@ -1,9 +1,10 @@
+import { preview } from '../preview.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Battle, newProfile } from '../battle.mjs'
 import { actionFrame } from '../public/motion.js'
 import { keys as k } from '../public/world.js'
-import { gamepadMask } from '../public/commands.js'
+import { aimTiming, gamepadMask } from '../public/commands.js'
 
 function duel(range = 100) {
   const game = new Battle(298174)
@@ -176,4 +177,47 @@ test('Shield blocks immediately, rolls on a tap and gives way to a directed grab
   air.input(k.jump, 8)
   air.input(k.shield)
   assert(air.hero.dash > 0 && !air.hero.guardTime)
+})
+
+test('an aimed clap and a flick smash survive delayed or bunched packets', () => {
+  for (const [gap, ticks, move] of [
+    [170, 0, 'tilt'],
+    [34, 10, 'power'],
+  ]) {
+    const { game, hero } = duel()
+    const timing = aimTiming()
+    game.input(hero, k.right, timing(k.right, 0))
+    for (let n = 0; n < ticks; n++) game.tick()
+    game.input(hero, k.right | k.attack, timing(k.right | k.attack, gap))
+    game.tick()
+    assert.equal(hero.attack.move, move)
+  }
+})
+
+test('King Lizard attacks with each boot, raises the frill once and bounces on a down air hit', () => {
+  const { game, hero, rival } = duel(22)
+  hero.y = rival.y = 185
+  hero.ground = rival.ground = -1
+  game.start(hero, 'upAir')
+  assert(hero.vy < -300)
+  hero.vy = 42
+  game.start(hero, 'upAir')
+  assert.equal(hero.vy, 42)
+  const dives = preview(0, 'dive', true)
+  assert(dives.some(([actor, , target]) => target[7] > 0 && actor[22] < -600 && target[22] > 900))
+  const kicks = preview(0, 'forwardAir', true)
+  assert(kicks.some(([, , victim]) => victim[7] > 0 && victim[21] > 500))
+})
+test('every throw shows a different grip and follows its release direction', () => {
+  for (const direction of ['Forward', 'Back', 'Up', 'Down']) {
+    const rows = preview(0, 'throw' + direction, true)
+    const [actor, , victim] = rows.find(([s]) => s[25]?.[6] === 15)
+    assert.equal(actor[25][5], direction.toLowerCase())
+    if (direction === 'Back') assert(victim[3] < actor[3])
+    if (direction === 'Forward') assert(victim[3] > actor[3] + 85)
+    if (direction === 'Up') assert(victim[4] < actor[4] - 95)
+    const hit = rows.find(([, , target]) => target[7] > 0)
+    assert(hit)
+    if (direction === 'Down') assert(Math.abs(hit[2][22]) < 150)
+  }
 })

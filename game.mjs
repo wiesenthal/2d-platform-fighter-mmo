@@ -1,4 +1,4 @@
-import { preview, moves } from './preview.mjs'
+import { preview, clips } from './preview.mjs'
 import { mkdirSync, statSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -63,7 +63,7 @@ export function install(runtime, restartModel = false) {
     const raw = req.url.split('?')[0]
     const path = raw === '/' ? '/index.html' : raw
     const comparison = path.match(/^\/moves-(\w+)\.json$/)
-    if (comparison && moves.has(comparison[1])) {
+    if (comparison && clips.has(comparison[1])) {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
       return res.end(JSON.stringify(roster.map((_, i) => preview(i, comparison[1], true))))
     }
@@ -420,7 +420,7 @@ export function install(runtime, restartModel = false) {
           s.inputSeq = m.seq
           s.inputAt = road.age + 1
         }
-        road.input(s.f, m.mask)
+        road.input(s.f, m.mask, m.flick)
         break
       case 'offer':
       case 'visit':

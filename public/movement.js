@@ -1,6 +1,7 @@
 import {
   command,
   directions,
+  flickMs,
   buttons,
   horizontal,
   smashes,
@@ -170,6 +171,7 @@ export class Movement {
         f.climbCd = 0.23
         f.vy = 0
         f.jumps = 2
+        f.frillUsed = 0
         const ledge = this.floor(f.x, f.y)[0]
         if (ledge && Math.abs(ledge[2] - f.y) < 33) {
           f.y = ledge[2]
@@ -223,20 +225,24 @@ export class Movement {
         options.push([obj.x - 128, obj.x + 128, obj.y - 165, 1])
     return options.sort((a, b) => Math.abs(a[2] - y) - Math.abs(b[2] - y))
   }
-  input(f, mask) {
+  input(f, mask, flick) {
     if (!Number.isInteger(mask) || mask < 0 || mask > inputMask || f.dead) return
     const edge = mask & ~f.mask
     // Preserve the exact chord even when key releases arrive before the next tick.
     if (edge & buttons) f.queuedInput = mask & directions
     if (edge & directions) {
       f.flickDir = edge & directions
-      f.flickTime = mask & keys.soft ? 0 : 0.075
+      f.flickTime = mask & keys.soft ? 0 : flickMs / 1000
       const dir = horizontal(edge)
       if (dir) {
         if (dir === f.lastDirection && this.time - f.lastDirAt < 0.24) f.sprintTime = 0.42
         f.lastDirection = dir
         f.lastDirAt = this.time
       }
+    }
+    if (edge & keys.attack && mask & directions && typeof flick === 'boolean') {
+      f.flickTime = flick && !(mask & keys.soft) ? flickMs / 1000 : 0
+      f.flickDir = mask & directions
     }
     f.pressed |= edge
     f.mask = mask
@@ -329,7 +335,13 @@ export class Movement {
       duration = forward ? 0.177 : 0.145
       delay = 0.016 * (move === 'backAir' ? beats[0] : beats[1] + 1)
       if (forward) f.vx += f.face * 160
-      if (move === 'upAir') f.vy = Math.min(f.vy, 45)
+      if (move === 'upAir') {
+        f.vy = Math.min(f.vy, 45)
+        if (kind.discipline.weapon === 'frill' && !f.frillUsed) {
+          f.vy = Math.min(f.vy, -396)
+          f.frillUsed = 1
+        }
+      }
     }
     if (move === 'aerial') {
       delay = 0.016 * beats[0]
@@ -853,6 +865,7 @@ export class Movement {
           if (f.x >= x1 && f.x <= x2 && old <= y && f.y >= y) {
             if (f.vy > 460) this.emit('land', f.id, r(f.x), y)
             f.y = y
+            f.frillUsed = 0
             f.vy = 0
             f.ground = i
             if (f.launchTime) {
@@ -932,6 +945,7 @@ const carry = [
   'launchTime',
   'followTime',
   'guardTime',
+  'frillUsed',
 ]
 export function ownerState(f, seq = 0, applied = 0) {
   const a = f.attack

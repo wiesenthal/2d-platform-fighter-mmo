@@ -56,8 +56,8 @@ export const forms = {
   ),
   claw: form(
     ['Thunder Clap', 'Hold a direction, then press J. Hit as the palms meet.'],
-    ['Pounce', 'Lunge far forward, dragging your rival along.'],
-    ['Rending fall', 'Dive diagonally and rake below.'],
+    ['Twin Boots', 'Kick both feet forward and carry your rival along.'],
+    ['Pile Stamp', 'Drive both feet straight down. Bounce on a clean hit.'],
     43,
     146,
     827,
@@ -101,7 +101,8 @@ export function setPace(f, move, spec) {
   }
   if (move === 'dive') {
     f.vy = style.fall
-    if (form === 'claw' || form === 'talon') f.vx = f.face * (form === 'claw' ? 638 : 380)
+    if (form === 'claw') f.vx *= 0.12
+    if (form === 'talon') f.vx = f.face * 380
   }
   if (move === 'forwardAir') {
     const speed = { claw: 1070, lance: 725, talon: 588, maul: 0 }[form]

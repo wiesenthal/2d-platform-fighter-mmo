@@ -915,6 +915,8 @@ export class Stage {
               delay: animation[2] / 1000,
               duration: animation[3] / 1000,
               combo: animation[4],
+              grip: animation[5],
+              gripFrame: animation[6],
               charging: state === 'charge',
               charge: charge / 100,
             }
@@ -2397,7 +2399,7 @@ export function comparisonPlayer(ctx, clip, move, kind) {
     const left = start + Math.min(0, 325 - start - f.x * scale) + Math.max(0, 85 - start - f.x * scale)
     const ground =
       (move === 'dive'
-        ? 148
+        ? 142 - Math.max(0, (f.y - initial) * scale)
         : move === 'downPower'
           ? 196
           : move === 'power'

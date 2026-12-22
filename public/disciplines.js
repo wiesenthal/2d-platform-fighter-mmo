@@ -53,7 +53,14 @@ export function moveRows(f) {
     ],
     Smash: [
       ['← → I', ...f.heavy, 'power'],
-      ['↑ I', d.up, 'Launch a rival straight upward.', 'upPower'],
+      [
+        '↑ I',
+        d.up,
+        d.weapon === 'frill'
+          ? 'Rise with your frill. The late slam hits in front.'
+          : 'Launch a rival straight upward.',
+        'upPower',
+      ],
       ['↓ I', d.low, groundPatterns[d.ground], 'downPower'],
     ],
   }
