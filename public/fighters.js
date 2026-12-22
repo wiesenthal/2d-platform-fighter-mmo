@@ -9,13 +9,13 @@ const holds = {
     'Vacuum Barrel',
     'Hold after firing. Pull a rival close, release to launch. Aim up for height.',
   ],
-  fork: [0.65, 'Kiln Line', 'Raise a line of vents behind your wave.'],
-  shell: [0.36, 'Brine Breath', 'Spray a close fan of stinging brine.'],
-  silk: [0.29, 'Needle Rain', 'Stitch a rising volley and drift back.'],
+  fork: [0.72, 'Kiln Break', 'Plant the sword. A longer charge erupts more vents in a line.'],
+  shell: [1.12, 'Furnace Breath', 'Keep breathing fire. Aim up or down, then finish with a flare.'],
+  silk: [0.72, 'Crossfire', 'Hold to alternate wrist shots, then spring back with a volley.'],
   arrow: [0.71, 'Canopy Shot', 'Aim up or down while drawing a piercing shot.'],
-  stone: [0.74, 'Fault Line', 'Brace, then rupture the ground to both sides.'],
-  magnet: [0.5, 'Arc Weld', 'Send out drones, then fire a beam straight ahead.'],
-  thruster: [0.47, 'Breakaway', 'Coil up for an armored launch off the starting line.'],
+  stone: [0.74, 'Deep Fault', 'Charge a stone fist. Aim left or right at release to crack the ground.'],
+  magnet: [0.5, 'Arc Weld', 'Hold to fire a long laser between the drones. Stuns on contact.'],
+  thruster: [0.47, 'Afterburn Punch', 'Wind up a burning fist. Aim either way before launching.'],
 }
 
 // Directions that change timing or reward a particular contact get a specific cue.
@@ -23,14 +23,14 @@ const directions = {
   frill: [
     ['Quarry Uppercut', 'Swing a fist up from the ground and over your head.'],
     ['Heel Pin', 'Stamp their toes. They stay low long enough for a grab.'],
-    ['Tail Hammer', 'The late swing spikes a rival behind you.'],
-    ['Frill Boost', 'Kick upward with your frill. Gain height once per jump.'],
+    ['Back Knuckle', 'Wind up a heavy backhand. The low swing spikes behind you.'],
+    ['Frill Boost', 'Rise into a headbutt. Gain height once before landing.'],
   ],
   fork: [
     ['Keel lift', 'Cut from the front all the way over your shoulder.'],
     ['Shin cut', 'Catch their feet, then lift with the edge.'],
     ['Return blade', 'Swing up and back to clear your landing.'],
-    ['Belfry', 'Cut overhead. Contact lets you jump into the next hit.'],
+    ['Belfry', 'Cut overhead. A hit lifts you alongside your opponent.'],
   ],
   shell: [
     ['Twin breakers', 'Sweep both sides up toward the shell.'],
@@ -42,7 +42,7 @@ const directions = {
     ['Spool', 'Start behind your shoulder and hook forward.'],
     ['Loose thread', 'Drag an opponent back along the floor.'],
     ['Stitch back', 'Rebound and restore Side B on contact.'],
-    ['Silk ladder', 'Follow them up and attack again quickly.'],
+    ['Silk ladder', 'Rise with your target. Connect to chain into a special.'],
   ],
   arrow: [
     ['Shoot tip', 'Plant the haft and thrust straight up.'],
@@ -92,7 +92,7 @@ function fighter(name, role, color, stats, style, special, side, low, heavy, kit
   const [title, info, start, lift, pivot, exitX, exitY, hit] = run
   const [hold, titleHeld, hintHeld] = holds[weapon]
   special.hold = hold
-  special.sustain = ['frill', 'magnet', 'silk'].includes(weapon)
+  special.sustain = ['frill', 'magnet', 'silk', 'shell'].includes(weapon)
   special.held = [titleHeld, hintHeld]
   const dash = { name: title, hint: info, vx: start, vy: lift, turn: pivot, exitX, exitY, hit }
   const [upper, sweep, back, juggle] = directions[weapon]
@@ -192,10 +192,10 @@ export const roster = [
       [4, 4, 6],
       'guard strike low kick',
       'push',
-      'Scale Guard',
-      'wheel',
-      'carry',
-      'Brace in the air. Catch a light hit on your scales and bump a rival away.',
+      'Belly Bump',
+      'belly',
+      'push',
+      'Lead with your belly. Absorb a light hit from the front. Late hits set up a jab.',
       'Quarry Crash',
       'fault',
       'Breach and Fall',
@@ -216,9 +216,9 @@ export const roster = [
       1010,
       13,
       'Counterweight',
-      'Arc up and back. Hold down at the apex to cut straight down.',
+      'Rise with the greatblade. Press down at the top for a second cut.',
     ],
-    shot('Bell Stroke', 'Send a cutting wave across the ground.', 'quake', 18, 'lift', 862, 0.99),
+    shot('Forge Strike', 'Strike the ground to send out a hot cutting wave.', 'quake', 18, 'lift', 862, 0.99),
     shot(
       'Rail Cut',
       'Hold Side B, release to cleave. Charge extends your step and blade.',
@@ -264,13 +264,22 @@ export const roster = [
     '#52e0c0',
     [145, 434, 1.37, 890, 123, 14, 2.26],
     ['maul', 'piston', 697, 903, 12, 'Spouting Reef', 'Steer a spinning shell. Hit twice on the way up.'],
-    shot('Riptide Grip', 'Pull a rival to your shell with a loop of water.', 'hook', 15, 'pull', 1197, 0.37),
-    shot('Reef Toss', 'Grab one enemy and heave them over your shell.', 'throw', 21, 'cross', 0, 0.31, {
-      melee: true,
-      windup: 0.091,
-      recovery: 0.16,
-      liftFrames: 14,
-    }),
+    shot('Cinder Spit', 'Spit a short burst of fire from your jaws.', 'ember', 7, 'tap', 805, 0.38),
+    shot(
+      'Reef Toss',
+      'Catch one rival. Steer the vault and slam them behind your shell.',
+      'throw',
+      21,
+      'cross',
+      0,
+      0.31,
+      {
+        melee: true,
+        windup: 0.091,
+        recovery: 0.16,
+        liftFrames: 14,
+      },
+    ),
     shot(
       'Reef Crash',
       'Rise briefly, then slam down. Landing sends out waves.',
@@ -305,13 +314,30 @@ export const roster = [
     'Aerial dancer • Moth silk',
     '#ff83da',
     [109, 482, 0.86, 1050, 121, 8, 1.72],
-    ['ribbon', 'zigzag', 746, 1102, 6, 'Night Waltz', 'Lift them through a weave. Hit to refresh Side B.'],
-    shot('Silk Steps', 'Send three ribbon loops along curling paths.', 'snake', 7, 'tap', 752, 0.83, {
-      count: 3,
-    }),
+    [
+      'ribbon',
+      'zigzag',
+      746,
+      1102,
+      6,
+      'Night Waltz',
+      'Lift them into a weave. Hit to refill Side B and chain a second rise.',
+    ],
+    shot(
+      'Twin Needles',
+      'Fire a crossing pair of needles from your gauntlets.',
+      'needle',
+      5,
+      'tap',
+      1100,
+      0.49,
+      {
+        count: 2,
+      },
+    ),
     shot(
       'Air Partner',
-      'Sweep low, then vault off a hit into an aerial.',
+      'Vault on a hit. In the air, angle down after launch to dive.',
       'vaultKick',
       10,
       'spring',
@@ -360,7 +386,7 @@ export const roster = [
       1112,
       10,
       'Canopy Line',
-      'Pull to a nearby high ledge. Vault forward in open air.',
+      'Vault to a ledge. Snag airborne rivals above and vault past them.',
     ],
     shot(
       'Heartwood',
@@ -372,10 +398,18 @@ export const roster = [
       0.87,
       { pierce: true },
     ),
-    shot('Grapevine', 'Hook the first enemy and zip toward them.', 'hook', 11, 'chase', 1370, 0.32),
+    shot(
+      'Thorn Harpoon',
+      'Launch a barbed spear. On a hit, reel yourself toward its tip.',
+      'hook',
+      11,
+      'chase',
+      1370,
+      0.32,
+    ),
     shot(
       'Taproot',
-      'Plant your feet for a falling polearm strike. The tip launches higher.',
+      'Plant the axe. The late windup absorbs one light hit. Aim for the edge.',
       'chop',
       25,
       'lift',
@@ -408,12 +442,21 @@ export const roster = [
     '#b3a6ff',
     [149, 318, 1.26, 909, 154, 15, 2.51],
     ['fist', 'uppercut', 245, 1187, 11, 'Uproot', 'Launch from below. A hit slams them down and lifts you.'],
-    shot('Millstone', 'Swing a slow boulder in a wide orbit.', 'orbit', 24, 'push', 0, 0.93, {
-      count: 1,
-      ring: 119,
-      rise: 70,
-      spin: 8.1,
-    }),
+    shot(
+      'Quarry Fist',
+      'Throw a heavy hook with a stone orbiting your wrist.',
+      'orbit',
+      24,
+      'push',
+      0,
+      0.93,
+      {
+        count: 1,
+        ring: 119,
+        rise: 70,
+        spin: 8.1,
+      },
+    ),
     shot(
       'Basalt Break',
       'Brace in place, then crush the ground with both fists.',
@@ -434,7 +477,7 @@ export const roster = [
       0.255,
       { melee: true, windup: 0.145, recovery: 0.26 },
     ),
-    ['Mountain Fall', 'An enormous fist that spikes an airborne rival.', 'spike'],
+    ['Mountain Fall', 'Swing a stone cleaver. Spike an airborne rival.', 'spike'],
     [
       'stone',
       'Crag Splitter',
@@ -463,11 +506,29 @@ export const roster = [
       count: 2,
       pierce: true,
     }),
-    shot('Polarity', 'Reel enemies toward an electromagnet.', 'well', 14, 'pull', 0, 0.51, { offset: 188 }),
-    shot('Spark Fence', 'Plant a delayed electric mine.', 'trap', 16, 'shock', 0, 2.28, {
-      offset: 84,
-      arm: 0.145,
-    }),
+    shot(
+      'Rotor Guard',
+      'Spin both arms. Swat incoming shots back or hit twice in close.',
+      'rotor',
+      14,
+      'push',
+      0,
+      0.39,
+      { melee: true, windup: 0.06, recovery: 0.154 },
+    ),
+    shot(
+      'Rolling Dynamo',
+      'Send a spinning mine across the floor. It stops and shocks on contact.',
+      'trap',
+      16,
+      'shock',
+      0,
+      2.28,
+      {
+        offset: 84,
+        arm: 0.145,
+      },
+    ),
     ['Magnetic Field', 'Pull your opponent back into reach.', 'pull'],
     [
       'magnet',
@@ -493,13 +554,30 @@ export const roster = [
     '#ff6866',
     [114, 558, 0.99, 1018, 119, 10, 1.58],
     ['talon', 'glide', 1091, 910, 8, 'Tailwind', 'Soar forward. A hit springs you up and restores dodge.'],
-    shot('Redline', 'Race forward on skates. Press B again to turn.', 'rush', 16, 'carry', 1472, 0.365),
-    shot('Slipstream', 'Cross the gap in a flash and cut along the path.', 'blink', 13, 'lift', 0, 0.114, {
-      range: 308,
-    }),
+    shot(
+      'Redline',
+      'Drive a fist forward. Press B again to reverse into a kick.',
+      'rush',
+      16,
+      'carry',
+      1472,
+      0.365,
+    ),
+    shot(
+      'Slipstream',
+      'Blitz through your rival. A hit pops you up for an aerial.',
+      'blink',
+      13,
+      'lift',
+      0,
+      0.114,
+      {
+        range: 308,
+      },
+    ),
     shot(
       'Starting Blocks',
-      'Spring back, then kick off the ground. Connect to reset your dodge.',
+      'Kick off the ground or dive on a diagonal. Hit to refill dodge.',
       'rebound',
       14,
       'reset',

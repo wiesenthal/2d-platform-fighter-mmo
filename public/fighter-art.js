@@ -388,7 +388,13 @@ export function fighterSprite(k, pose, step = 0, action = null) {
       plate(u, v, r + 1, r, front ? coat : midnight, ink, front ? trim : honey)
       box(u + 2, v - 4, 4, 6, front ? lit : shade)
     }
-    if (front && k === 1 && !action?.strokes.length && !(pose === 'side' && step >= 4 && step <= 12)) {
+    if (
+      front &&
+      k === 1 &&
+      !['special', 'follow', 'low'].includes(action?.move) &&
+      !action?.strokes.length &&
+      !(pose === 'side' && step >= 4 && step <= 12)
+    ) {
       const ready = pose === 'idle' || pose === 'guard' || runner
       c.save()
       c.translate(u, v)
@@ -413,7 +419,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
       gem(10, 0, 5, '#e23f33', gold)
       c.restore()
     }
-    if (front && k === 4 && !action?.strokes.length) {
+    if (front && k === 4 && action?.move !== 'special' && !action?.strokes.length) {
       c.save()
       c.translate(u, v)
       c.rotate(pose === 'upper' ? 1.1 : -0.16)
@@ -427,7 +433,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     }
   }
   // Tail, silk, wings and packs sit behind the joints.
-  if (k === 0 && !(action?.move === 'backAir' && action?.live)) {
+  if (k === 0) {
     poly('!' + shade, 1, 51 + y, -30, 28, -54, 34, -65, 47, -69, 36, -64, 21, -43, 14, -20, 15, 3, 31 + y)
     poly(skin, -7, 38 + y, -28, 20, -48, 21, -61, 28, -54, 19, -35, 15, -14, 21)
     for (let i = 0; i < 4; i++) poly(gold, -53 + i * 8, 28, -55 + i * 8, 39 + i, -46 + i * 8, 30)

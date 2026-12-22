@@ -1,3 +1,4 @@
+import { hasGear, gearShot, equipment } from './arsenal.js'
 import { drawLizard, drawLizardShot } from './lizard-art.js'
 import { fighterSprite } from './fighter-art.js'
 import { sprites } from './sprites.js'
@@ -7,7 +8,7 @@ import { Landscape, roster, tetherLength, catchDistance, limit, trails, names, l
 
 import { arrivalSheet, actionSheet, sceneryCells } from './sheets.js'
 import { actionFrame, body, shotTrace, artIndex, heroArt, stature, poseInfo, neutralPose } from './motion.js'
-import { smashes } from './commands.js'
+import { smashes, aerials } from './commands.js'
 
 const round = Math.round
 const TAU = 2 * Math.PI
@@ -1297,7 +1298,8 @@ export class Stage {
     const live = shotTrace(type, radius, life, delay, kind, vx, vy)
     if (!live.length) c.globalAlpha = 0.53
     const gear = type === 'intake' || type === 'return' || (type === 'bounce' && kind === 0)
-    if (!gear)
+    const custom = hasGear(type, kind)
+    if (!gear && !custom)
       for (const stroke of live) {
         const weight = ['mine', 'trap', 'pulse', 'well', 'vortex'].includes(type)
         capsule(c, stroke, color + (weight ? '31' : '78'))
@@ -1311,7 +1313,8 @@ export class Stage {
       }
     c.save()
     light(c, 0, 0, 57, color)
-    if (gear) drawLizardShot(c, type, time, life, vy, vx)
+    if (custom) gearShot(c, type, radius, life, time, vx, vy, live)
+    else if (gear) drawLizardShot(c, type, time, life, vy, vx)
     else if (type === 'storm') {
       if (delay > 0) {
         const q = 1 - Math.min(delay / 530, 1)
@@ -2162,6 +2165,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
     c.drawImage(sprite, round(-sw * 0.53), dy, sw, round(h))
   }
   if (k === heroArt) drawLizard(c, f, posed, time, dy)
+  else if (k > heroArt && sample) equipment(c, f.kind, posed, f, time)
   c.filter = 'none'
   c.globalAlpha = 1
   if (debug) {
@@ -2371,6 +2375,8 @@ export function comparisonPlayer(ctx, clip, move, kind) {
       downPower: 0.84,
     }[move] ?? 0.93
   const initial = clip[0][0][4]
+  const inAir = aerials.has(move)
+  const floor = inAir ? clip.at(-1)[0][4] : initial
   const start =
     move === 'special' && kind === 0
       ? 94
@@ -2398,8 +2404,8 @@ export function comparisonPlayer(ctx, clip, move, kind) {
     const rival = stage.fighters.get(2)
     const left = start + Math.min(0, 325 - start - f.x * scale) + Math.max(0, 85 - start - f.x * scale)
     const ground =
-      (move === 'dive'
-        ? 142 - Math.max(0, (f.y - initial) * scale)
+      (inAir
+        ? (move === 'dive' ? 144 : move === 'upAir' ? 220 : 189) - Math.max(0, (f.y - initial) * scale)
         : move === 'downPower'
           ? 196
           : move === 'power'
@@ -2412,9 +2418,9 @@ export function comparisonPlayer(ctx, clip, move, kind) {
     ctx.translate(Math.round(left), Math.round(ground))
     ctx.scale(scale, scale)
     ctx.translate(0, -initial)
-    rect(ctx, -2200, initial + 4, 4400, 2, '#efc89788')
-    for (let x = -14; x < 36; x++) rect(ctx, x * 72, initial + 6, 2, 6, '#e3ae9580')
-    rect(ctx, -8, initial + 3, 16, 5, color)
+    rect(ctx, -2200, floor + 4, 4400, 2, '#efc89788')
+    for (let x = -14; x < 36; x++) rect(ctx, x * 72, floor + 6, 2, 6, '#e3ae9580')
+    rect(ctx, -8, floor + 3, 16, 5, color)
     for (let n = Math.max(0, i - 15); n < i; n += 2) {
       const [a, q] = clip[n]
       rect(ctx, a[3], a[4] - 46, 5, 5, color + '98')
@@ -2429,7 +2435,7 @@ export function comparisonPlayer(ctx, clip, move, kind) {
       if (actor === rival) ctx.globalAlpha = 0.65
       ctx.fillStyle = '#150d20b3'
       ctx.beginPath()
-      ctx.ellipse(0, 4, 41, 6, 0, 0, TAU)
+      ctx.ellipse(0, inAir ? floor - actor.y + 4 : 4, 41, 6, 0, 0, TAU)
       ctx.fill()
       spriteAction(ctx, actor, time, debug)
       ctx.restore()

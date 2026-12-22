@@ -110,6 +110,16 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
       break
     case 'side':
       switch (spec.kit.side.pattern) {
+        case 'rotor': {
+          const phase = t * 4 * Math.PI
+          sample.beat = t < 0.56 ? 1 : 2
+          for (const side of [-1, 1]) {
+            const tip = side * (71 + 79 * Math.cos(phase))
+            const end = y + side * 43 * Math.sin(phase)
+            sample.strokes.push([side * 16, y, tip, end, 20], [tip, end - 20, tip, end + 20, 17])
+          }
+          break
+        }
         case 'cleave':
           swing(0.35 - 1.33 * t, (0.92 + 0.55 * charge) * (0.83 + 0.17 * wave), 1, y + 5, dx)
           break

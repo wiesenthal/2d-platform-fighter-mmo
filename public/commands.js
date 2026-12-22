@@ -76,3 +76,23 @@ export function gamepadMask(pad) {
     mask |= k.soft
   return mask
 }
+
+// Aerial commitment in simulation frames at 60 Hz. The third column
+// starts after the last active frame. A clean landing skips the penalty.
+// prettier-ignore
+export const airFrames = [
+ //             neutral           forward            back               up                 down
+ {aerial:[8,19,13,10],forwardAir:[11,10,21,13],backAir:[13,9,25,17],upAir:[9,8,26,16],dive:[14,10,24,18]},
+ {aerial:[5,13,19,11],forwardAir:[5,12,22,15],backAir:[8,8,16,10],upAir:[7,10,19,13],dive:[7,14,24,18]},
+ {aerial:[6,15,17,13],forwardAir:[8,11,18,13],backAir:[9,7,25,19],upAir:[8,9,22,16],dive:[8,19,25,21]},
+ {aerial:[4,15,10,8],forwardAir:[5,10,10,8],backAir:[6,8,13,11],upAir:[4,11,10,9],dive:[6,15,15,13]},
+ {aerial:[5,17,12,10],forwardAir:[6,11,19,13],backAir:[9,10,22,15],upAir:[6,12,16,12],dive:[9,13,24,20]},
+ {aerial:[5,15,19,14],forwardAir:[5,13,23,17],backAir:[8,9,18,11],upAir:[8,9,21,15],dive:[7,14,26,21]},
+ {aerial:[6,17,14,9],forwardAir:[5,9,11,8],backAir:[8,11,21,14],upAir:[5,14,13,11],dive:[9,14,17,15]},
+ {aerial:[4,14,12,9],forwardAir:[5,11,18,15],backAir:[5,8,15,10],upAir:[4,9,11,8],dive:[6,12,18,13]},
+]
+export function landingFrames(kind, move, age) {
+  const [start, active, recovery, land] = airFrames[kind][move]
+  const frame = Math.round(age * 60)
+  return frame < 3 || frame >= start + active + recovery - 5 ? 3 : land
+}

@@ -1,10 +1,11 @@
+import { aerials } from './public/commands.js'
 import { travelOnCast } from './public/movement.js'
-import { contact, shotGeometry } from './public/motion.js'
+import { actionFrame, contact, intersects, shotGeometry } from './public/motion.js'
 import { keys, limit, step } from './public/world.js'
 
 const tau = Math.PI * 2
-const reflectable = new Set(['fan', 'slug', 'seek', 'bounce', 'lance', 'snake', 'return'])
-const single = new Set(['slug', 'fan', 'seek', 'hook', 'rain'])
+const reflectable = new Set(['fan', 'slug', 'seek', 'bounce', 'lance', 'snake', 'needle', 'return'])
+const single = new Set(['slug', 'fan', 'seek', 'hook', 'rain', 'ember', 'flare', 'needle'])
 
 // Ownership, movement, hit detection and hit effects stay on the server.
 export function castArt(battle, f, attack, art) {
@@ -38,6 +39,29 @@ export function castArt(battle, f, attack, art) {
       radius: 23,
     }
     switch (pattern) {
+      case 'quarry':
+        s.x = x + face * 125
+        s.y = f.y - 63
+        break
+      case 'kiln':
+        s.x = x + face * (77 + i * art.spacing)
+        s.y = (battle.floor(s.x, f.y)[0]?.[2] ?? f.y) - 6
+        s.delay = 0.071 * i
+        s.radius = 51
+        break
+      case 'ember':
+      case 'flare':
+        s.x = x + face * 43
+        s.y = f.y - 77
+        s.vy = (art.vy ?? 85) + offset * 204
+        s.radius = pattern === 'flare' ? 29 : 21
+        break
+      case 'needle':
+        s.x = x + face * 45
+        s.y = f.y - 53 + (art.offset ?? offset * 34)
+        s.vy = art.vy ?? -offset * 174
+        s.radius = 9
+        break
       case 'hook':
         s.radius = 19
         break
@@ -88,6 +112,10 @@ export function castArt(battle, f, attack, art) {
         s.y += 20
         s.delay = art.arm ?? 0.21
         s.radius = 74
+        if (f.kind === 6) {
+          s.vx = face * 426
+          s.ground = f.y
+        }
         break
       case 'spout':
         s.x = x + face * (70 + i * (art.spacing ?? 94))
@@ -122,9 +150,29 @@ function moveArt(battle, f, s) {
   const { pattern, speed, life } = s.art
   const age = life - s.life
   switch (pattern) {
+    case 'trap': {
+      if (!s.vx) return true
+      const target = s.x + step * s.vx
+      const floor = battle.floor(target, s.ground)[0]
+      if (!floor || Math.abs(floor[2] - s.ground) > 24) {
+        s.vx = 0
+        return true
+      }
+      s.y = floor[2] - 28
+      s.ground = floor[2]
+      s.x = target
+      s.vx = age < 0.54 ? s.vx * 0.963 : 0
+      return true
+    }
+    case 'ember':
+    case 'flare':
+      s.vy += 230 * step
+      s.radius = 16 + age * 45
+      break
+    case 'flarePunch':
     case 'rush':
       if (!f.attack || f.stun) return false
-      s.x = f.x + s.face * 54
+      s.x = f.x + s.face * (pattern === 'flarePunch' ? 83 : 54)
       s.y = f.y - 41
       s.radius = 46
       return true
@@ -264,9 +312,24 @@ export function advanceArt(battle, f, s) {
       }
       continue
     }
-    if (!contact(strokes, s.x, s.y, Math.sign(s.vx) || s.face, b)) continue
-    if (b.parry) {
-      battle.parry(f, b, pattern === 'rush')
+    const facing = Math.sign(s.vx) || s.face
+    const rotor =
+      b.kind === 6 &&
+      b.attack?.move === 'side' &&
+      reflectable.has(pattern) &&
+      !s.reflected &&
+      actionFrame(b).strokes.some(([x, y, u, v, r]) =>
+        strokes.some(([a, d, h, j, w]) =>
+          intersects(
+            [b.x + b.face * x, b.y + y, b.x + b.face * u, b.y + v, r],
+            [s.x + facing * a, s.y + d, s.x + facing * h, s.y + j, w],
+          ),
+        ),
+      )
+    if (!rotor && !contact(strokes, s.x, s.y, facing, b)) continue
+    if (b.parry || rotor) {
+      if (!rotor) battle.parry(f, b, pattern === 'rush')
+      else battle.emit('guard', b.id, Math.round(s.x), Math.round(s.y))
       if (!reflectable.has(pattern)) return false
       s.neutral = false
       s.owner = b.id
@@ -346,7 +409,8 @@ export function impact(effect, f, b, face, force, damage) {
       b.vx = limit((f.x + face * 68 - b.x) / 0.28, -1840, 1840)
       b.vy = -212
       b.stun = 0.325
-      if (f.attack?.move !== 'attack' || f.combo !== 3) f.lock = Math.min(0.108, f.lock)
+      if (!aerials.has(f.attack?.move) && (f.attack?.move !== 'attack' || f.combo !== 3))
+        f.lock = Math.min(0.108, f.lock)
       break
     case 'chase':
       f.vx = face * 1430

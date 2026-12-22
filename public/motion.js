@@ -211,6 +211,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
       crush: ['upper', 'strike', 'low', 'reel'],
       hook: ['low', 'strike', 'air', 'wind'],
       well: ['wind', 'upper', 'guard', 'air'],
+      rotor: ['guard', 'upper', 'strike', 'air'],
       blink: ['run', 'reverse', 'kick', 'guard'],
     }[style]
     if (cues) pose = cues[part]
@@ -275,6 +276,12 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
   }
   const y = -h * 0.48
   const { form } = spec.style
+  if (move === 'rise' && spec.style.path === 'swing' && age >= spec.style.turn && f.vy > 600) {
+    sample.beat = 2
+    sample.shape = 'blade'
+    stroke(12, -58, 44, reach * 0.83, 22)
+    return sample
+  }
   if (move === 'rise' && spec.style.path === 'piston') sample.beat = t < 0.51 ? 1 : 2
   if (traceWeapon(sample, spec, y, reach, charge, size)) return sample
   switch (move) {
@@ -385,10 +392,20 @@ export function shotTrace(type, radius, life, delay, kind, vx = 0, vy = 0) {
   if (delay > 0) return []
   const disk = (r) => [[0, 0, 0, 0, r]]
   switch (type) {
+    case 'kiln':
+      return [[0, 0, 0, -34 - 145 * Math.sin(Math.PI * clamp(life / 245)), 43]]
+    case 'needle': {
+      const slope = Math.atan2(vy, Math.abs(vx))
+      return [[-25 * Math.cos(slope), -25 * Math.sin(slope), 12 * Math.cos(slope), 12 * Math.sin(slope), 9]]
+    }
     case 'storm':
       return [[0, -360, 0, 27, 25]]
     case 'blink':
       return [[-radius, 0, radius, 0, 26]]
+    case 'quarry':
+      return [[-58, 0, 44, 0, 43]]
+    case 'flarePunch':
+      return [[-52, 2, 37, -8, 35]]
     case 'intake':
       return [
         [-28, 0, 111, 0, 47],

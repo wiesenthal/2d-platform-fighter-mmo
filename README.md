@@ -82,30 +82,36 @@ Press F to see all eight fighters and their moves. Click or tap a portrait, or m
 
 Select Specials, Ground, Air or Smash in the fighter menu and click any move to watch it at 40% speed. Select another portrait to compare the same input. The Rival button toggles a practice opponent and shows the damage you deal. This simulation has no effect on your world. Drag the slider to freeze a frame. Press V or click Hitboxes. Red shows where an attack can connect and cyan shows where the fighter can be hit. The animation and the server evaluate the same moving shapes each simulation step. A glow or spark outside these shapes deals no damage.
 
-Hold J with no direction for a three-hit chain. The finisher can carry, pull, throw, stun or launch the opponent, depending on your fighter. Double-tap a direction and press J for a running attack.
+Hold J on the ground with no direction for one three-hit chain. Release and press again to attack after the finisher. Aerials, tilts and smashes each need a fresh press. The finisher can carry, pull, throw, stun or launch the opponent, depending on your fighter. Double-tap a direction and press J for a running attack.
 
 For [King Lizard](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=0), hold left or right briefly, then press J to clap. Side + B throws a crown that steers back to you and can connect a second time. Tap B for a bouncing cannonball or keep B held after the shot to draw a rival in front of the barrel. Release to launch them forward, or hold up before release to launch them skyward. Up + B fires the jetpack. Hold for more height and steer sideways. Down + B stomps the ground or dives feet first in midair.
+
+In the air, press J alone for Belly Bump. The chest plates can absorb one light strike from the front during the hit window. Press Down + J to kick both feet below you while continuing along your jump arc. The early kick spikes an airborne rival. [Watch the five aerials together](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=0&group=Air) and toggle Hitboxes to see the reach.
+
+Each aerial has its own windup, active frames, recovery and landing time. Very early and late landings take three frames. Press once in the final part of recovery to queue your next action. The game retains one input for about nine frames. Repeating the same successful tilt, dash attack, aerial or smash reduces its damage and launch by 9% per repeat, up to 27%. Connect with a different move or wait three seconds for full power.
 
 Tap B for the quick neutral special. Hold B until the meter fills for the other technique. For Archera, start with B, then aim up or down while drawing the bow. If you press the direction first you get a directional special instead.
 
 Press B twice for a follow-up. King Lizard shatters the cannonball into rising shards. Archera splits a bolt into five thorns. Captain Man reverses his sprint into a kick. The Special button lights up while the second input is available.
 
-All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. After a jab, sweep or aerial strike connects, you can interrupt the recovery with a jump, shield, air dodge, L or a special. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
+All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. A hit during the first two jabs lets you jump, shield or use a special. Sexa can follow a successful aerial with a jump, dodge or special after the opening hit. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
 
 | Fighter | Hold J | Double-tap side + J | B | Hold B | B B | Side + B | Down + B | Neutral air | Up + B | Side smash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| King Lizard | Palm, Hook, Boot | Shoulder Sled | Siege Cannon | Vacuum Barrel | Shattershot | Sun Crown | Fault Stomp | Scale Guard | Twin Jetpack | Ram Gauntlet |
-| Mike | Forged in Three | Drawbridge | Bell Stroke | Kiln Line | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
-| Turtle Lord | Reef Breaker | Undertow | Riptide Grip | Brine Breath | Pearl Drop | Reef Toss | Reef Crash | Island Drop | Spouting Reef | Breaker |
-| Sexa | Silk Reels | Quickstep | Silk Steps | Needle Rain | Encore | Air Partner | Silk Slip | Moon Dance | Night Waltz | Unravel |
-| Archera | Grove Keeper | Switchback | Heartwood | Canopy Shot | Branch Point | Grapevine | Taproot | Fletching | Canopy Line | Longthorn |
-| Troll | Crag Splitter | Rockslide | Millstone | Fault Line | Loose Boulder | Basalt Break | Ravine | Avalanche | Uproot | Mountain Fall |
-| Robutt | Electrodes | Reverse Gear | Scout Pair | Arc Weld | Scrap Burst | Polarity | Spark Fence | Centrifuge | Altitude Lock | Magnetic Field |
-| Captain Man | Relay Rush | Overtake | Redline | Breakaway | Hairpin | Slipstream | Starting Blocks | Slip Kick | Tailwind | Photo Finish |
+| King Lizard | Palm, Hook, Boot | Shoulder Sled | Siege Cannon | Vacuum Barrel | Shattershot | Sun Crown | Fault Stomp | Belly Bump | Twin Jetpack | Ram Gauntlet |
+| Mike | Forged in Three | Drawbridge | Forge Strike | Kiln Break | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
+| Turtle Lord | Reef Breaker | Undertow | Cinder Spit | Furnace Breath | Pearl Drop | Reef Toss | Reef Crash | Island Drop | Spouting Reef | Breaker |
+| Sexa | Silk Reels | Quickstep | Twin Needles | Crossfire | Encore | Air Partner | Silk Slip | Moon Dance | Night Waltz | Unravel |
+| Archera | Grove Keeper | Switchback | Heartwood | Canopy Shot | Branch Point | Thorn Harpoon | Taproot | Fletching | Canopy Line | Longthorn |
+| Troll | Crag Splitter | Rockslide | Quarry Fist | Deep Fault | Loose Boulder | Basalt Break | Ravine | Avalanche | Uproot | Mountain Fall |
+| Robutt | Electrodes | Reverse Gear | Scout Pair | Arc Weld | Scrap Burst | Rotor Guard | Rolling Dynamo | Centrifuge | Altitude Lock | Magnetic Field |
+| Captain Man | Relay Rush | Overtake | Redline | Afterburn Punch | Hairpin | Slipstream | Starting Blocks | Slip Kick | Tailwind | Photo Finish |
 
 Try Up + B with Mike, Sexa and Captain Man. Mike swings out and back, Sexa weaves up through a narrow space and Captain Man glides across a large gap. Hold a direction for a moment, then press J for a tilt. Archera hits hardest with the tip. Troll hits twice if the rival stays close. Sexa throws them behind her.
 
 ### Matchups and references
+
+The [neutral aerial](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29/Neutral_aerial) and [down aerial](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29/Down_aerial) informed the contact shapes. The [landing windows](https://www.ssbwiki.com/Auto-canceling) and [move repetition](https://www.ssbwiki.com/Stale-move_negation) informed how the game rewards timing and variety. The frame counts and repetition rules here are specific to this game.
 
 The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages informed the broad fighting roles. The numbers below belong to this game. Speed is in world units per second and reach is the base weapon length in world units. Twenty units make one metre. Higher mass reduces launch speed.
 
@@ -113,16 +119,16 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 | --- | --- | ---: | ---: | ---: | --- |
 | King Lizard | [King K. Rool](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29) | 385 | 1.29 | 148 | Fire a cannonball, draw the opponent into the barrel, then launch them upward. Chase with the jetpack or stomp when they land. |
 | Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 407 | 1.07 | 180 | Hold Side + B to charge a longer cleave, then release B. Turn a ground wave into an upward strike when the opponent jumps. |
-| Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Pull in a rival with B. Side + B grabs one opponent and throws them behind you. The heaviest fighter in the roster. |
+| Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Hold B and angle your fire up or down. Steer Side + B during the grab to throw a rival behind you. The heaviest fighter in the roster. |
 | Sexa | [Bayonetta](https://www.ssbwiki.com/Bayonetta_%28SSBU%29) | 482 | 0.86 | 121 | Chain small hits in the air. Rebound off the opponent and weave sideways on recovery. |
 | Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 382 | 1.02 | 175 | Keep opponents at spear-tip distance. Split a bolt in flight, aim a charged arrow, or grapple forward. |
 | Troll | [Ganondorf](https://www.ssbwiki.com/Ganondorf_%28SSBU%29) | 318 | 1.26 | 154 | Wait for a miss. Force a hard choice between the circling stone and an armored overhead blow. |
 | Robutt | [R.O.B.](https://www.ssbwiki.com/R.O.B._%28SSBU%29) | 393 | 1.13 | 127 | Steer in the air and control the ground with two homing drones. Time their detonation at a choke point. |
 | Captain Man | [Captain Falcon](https://www.ssbwiki.com/Captain_Falcon_%28SSBU%29) | 558 | 0.99 | 119 | Close the gap at a sprint and reverse into a kick when the opponent chases. The fastest runner. |
 
-With Side + B, each fighter has a different way to control space. King Lizard can curve a returning disc. Mike holds B to extend his cut. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera chases with a hook. Troll roots in place and can crush an airborne target. Robutt pulls rivals into a field. Captain Man cuts through a gap in a flash.
+With Side + B, each fighter has a different way to control space. King Lizard can curve a returning crown. Mike holds B to extend his cut. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera chases with a hook. Troll roots in place and can crush an airborne target. Robutt spins to reflect incoming shots. Captain Man crosses a gap and vaults on contact.
 
-Try Down + B against an incoming strike. King Lizard can absorb a hit from the front to expand his whirlpool. Mike retaliates immediately with a stronger ring. Sexa moves through her attacker and slows them. Turtle Lord dives and only makes waves on landing. Archera commits to a long overhead strike, Troll slides low, Robutt plants a mine and Captain Man springs back before kicking forward.
+Down + B gives every fighter a different way to deal with pressure. King Lizard lifts a foot for a stomp that hits on landing. Mike retaliates immediately with a stronger ring. Sexa moves through her attacker and slows them. Turtle Lord dives and only makes waves on landing. Archera commits to a long overhead strike, Troll slides low, Robutt rolls a mine along the ground and Captain Man dives diagonally from the air.
 
 To practice throws, get close and press U. Aim after making contact. A back throw sends your opponent past your shoulder. Try it with Troll or Turtle Lord. For a follow-up in the air, throw upward with Sexa or Captain Man. King Lizard's down throw keeps the rival close, and Robutt's slows them. A hit on either fighter breaks the grip.
 

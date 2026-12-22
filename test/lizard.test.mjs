@@ -143,6 +143,7 @@ test('scales can stop one frontal light hit during a slide or a neutral air', ()
   for (const move of ['dashAttack', 'aerial']) {
     const { hero, rival, game } = duel()
     game.start(hero, move)
+    if (move === 'aerial') hero.attack.age = 0.16
     game.hit(rival, hero, 'attack', -1)
     assert(hero.attack.armored && !hero.damage)
     game.hit(rival, hero, 'attack', -1)
@@ -194,7 +195,7 @@ test('an aimed clap and a flick smash survive delayed or bunched packets', () =>
   }
 })
 
-test('King Lizard attacks with each boot, raises the frill once and bounces on a down air hit', () => {
+test('King Lizard raises the frill once and kicks down without a forced plunge or rebound', () => {
   const { game, hero, rival } = duel(22)
   hero.y = rival.y = 185
   hero.ground = rival.ground = -1
@@ -204,9 +205,11 @@ test('King Lizard attacks with each boot, raises the frill once and bounces on a
   game.start(hero, 'upAir')
   assert.equal(hero.vy, 42)
   const dives = preview(0, 'dive', true)
-  assert(dives.some(([actor, , target]) => target[7] > 0 && actor[22] < -600 && target[22] > 900))
+  assert(
+    dives.some(([actor, , target]) => target[7] > 0 && actor[22] > 0 && actor[22] < 650 && target[22] > 900),
+  )
   const kicks = preview(0, 'forwardAir', true)
-  assert(kicks.some(([, , victim]) => victim[7] > 0 && victim[21] > 500))
+  assert(kicks.some(([, , victim]) => victim[7] > 0 && victim[21] > 210))
 })
 test('every throw shows a different grip and follows its release direction', () => {
   for (const direction of ['Forward', 'Back', 'Up', 'Down']) {

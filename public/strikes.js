@@ -11,7 +11,7 @@ export const forms = {
     42,
     138,
     714,
-    1220,
+    0,
     ['wind', 'strike', 'low', 'guard'],
   ),
   maul: form(
@@ -41,7 +41,7 @@ export const forms = {
     66,
     246,
     92,
-    876,
+    0,
     ['guard', 'strike', 'reverse', 'upper'],
   ),
   lance: form(
@@ -56,12 +56,12 @@ export const forms = {
   ),
   claw: form(
     ['Thunder Clap', 'Hold a direction, then press J. Hit as the palms meet.'],
-    ['Twin Boots', 'Kick both feet forward and carry your rival along.'],
-    ['Pile Stamp', 'Drive both feet straight down. Bounce on a clean hit.'],
+    ['Twin Boots', 'Extend both legs forward. The first impact is strongest.'],
+    ['Heel Drop', 'Tuck, then kick down without diving. Spike with the first hit.'],
     43,
     146,
     827,
-    1125,
+    0,
     ['low', 'run', 'strike', 'ready'],
   ),
   fist: form(
@@ -71,7 +71,7 @@ export const forms = {
     34,
     215,
     508,
-    1215,
+    0,
     ['guard', 'strike', 'upper', 'guard'],
   ),
   ribbon: form(
@@ -81,7 +81,7 @@ export const forms = {
     69,
     225,
     42,
-    947,
+    0,
     ['step', 'strike', 'reverse', 'low'],
   ),
 }
@@ -99,13 +99,13 @@ export function setPace(f, move, spec) {
     f.vx = f.face * style.step
     return [style.start / 1000, style.active / 1000]
   }
-  if (move === 'dive') {
+  if (move === 'dive' && style.fall) {
     f.vy = style.fall
-    if (form === 'claw') f.vx *= 0.12
+
     if (form === 'talon') f.vx = f.face * 380
   }
   if (move === 'forwardAir') {
-    const speed = { claw: 1070, lance: 725, talon: 588, maul: 0 }[form]
+    const speed = { claw: 340, lance: 725, talon: 588, maul: 0 }[form]
     if (speed !== undefined) f.vx = speed * f.face
     if (form === 'maul') f.vy = Math.min(0, f.vy)
     const delay = form === 'maul' ? 0.127 : form === 'fist' ? 0.038 : style.start / 1000

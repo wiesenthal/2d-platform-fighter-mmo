@@ -1,5 +1,6 @@
 import { Battle, newProfile } from './battle.mjs'
 import { roster, keys } from './public/world.js'
+import { forms } from './public/strikes.js'
 import { smashes, aerials } from './public/commands.js'
 
 export const moves = new Set([
@@ -33,9 +34,10 @@ export function preview(kind, move, rival = false) {
   // Isolate the move demonstration from ledges above and below the road.
   match.floor = (x) => [match.map.at(x).path]
   const f = match.add(1, { ...newProfile(''), fighter: kind, position: 0 }, () => {})
+  const plunges = move === 'dive' && forms[roster[kind].style.form].fall
   if (aerials.has(move)) {
     f.ground = -1
-    f.y -= move === 'dive' ? 545 : 220
+    f.y -= plunges ? 545 : 290
     f.vy = -103
   }
   if (rival) {
@@ -59,7 +61,7 @@ export function preview(kind, move, rival = false) {
         rise: 42,
         follow: followRange[roster[kind].discipline.weapon] ?? 268,
         side:
-          { hook: 363, well: 305, blink: 212, return: 230, cleave: 231, vaultKick: 208 }[
+          { rotor: 119, hook: 363, well: 305, blink: 212, return: 230, cleave: 231, vaultKick: 208 }[
             roster[kind].kit.side.pattern
           ] ?? 132,
         low: 100,
@@ -72,7 +74,7 @@ export function preview(kind, move, rival = false) {
     target.face = position < 0 ? 1 : -1
     if (aerials.has(move)) {
       target.ground = -1
-      target.y = f.y + (move === 'dive' ? 202 : move === 'upAir' ? -99 : 0)
+      target.y = f.y + (move === 'dive' ? (plunges ? 202 : 108) : move === 'upAir' ? -99 : 0)
       target.vy = f.vy
     }
   }
@@ -101,8 +103,8 @@ export function preview(kind, move, rival = false) {
                     ? 67
                     : move === 'special'
                       ? 55
-                      : move === 'rise'
-                        ? 40
+                      : aerials.has(move)
+                        ? 64
                         : 32
   for (let i = 0; i < length; i++) {
     if (move === 'grab' && i === 11)
@@ -120,7 +122,10 @@ export function preview(kind, move, rival = false) {
     }
     match.tick()
     const { frames, shots } = match.snapshot()
-    sequence.push(rival ? [frames[0], shots, frames[1]] : [frames[0], shots])
+    const frame = rival ? [frames[0], shots, frames[1]] : [frames[0], shots]
+    // Preview-only counter. Hitstop pauses this clock just as it does in play.
+    if (rival && aerials.has(move)) frame.push(Math.round(f.lock * 60), Math.round(f.landing * 60) || 0)
+    sequence.push(frame)
     if (move === 'attack' && f.combo === 3 && !f.attack && !f.lock) break
   }
   if (cache.size >= 64) cache.delete(cache.keys().next().value)

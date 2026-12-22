@@ -6,6 +6,8 @@ import {
   horizontal,
   smashes,
   aerials,
+  airFrames,
+  landingFrames,
   cooldown,
   cooldownKey,
 } from './commands.js'
@@ -53,6 +55,7 @@ export const timers = [
   'launchTime',
   'parry',
   'guardTime',
+  'landing',
   'climbCd',
   'climbPause',
 ]
@@ -65,7 +68,7 @@ export function travelOnCast(f, attack) {
   const art = roster[f.kind].kit?.[move]
   if (!art) return
   const ready = move === 'special' && attack.charge >= 0.99
-  if (ready && art.pattern === 'snake') {
+  if (ready && art.pattern === 'needle') {
     f.vx = -470 * face
     f.vy = -346
     f.ground = -1
@@ -137,25 +140,27 @@ export function stateOf(f) {
       ? 'hurt'
       : f.dash
         ? 'dash'
-        : f.warning
+        : f.landing
           ? 'ready'
-          : f.parry
-            ? 'parry'
-            : f.guardTime
-              ? 'guard'
-              : f.attack?.charging
-                ? 'charge'
-                : f.attack
-                  ? f.attack.fired
-                    ? f.attack.move
-                    : 'ready'
-                  : f.ground < 0
-                    ? 'air'
-                    : Math.abs(f.vx) > 68
-                      ? 'run'
-                      : f.mask & keys.down
-                        ? 'ready'
-                        : 'idle'
+          : f.warning
+            ? 'ready'
+            : f.parry
+              ? 'parry'
+              : f.guardTime
+                ? 'guard'
+                : f.attack?.charging
+                  ? 'charge'
+                  : f.attack
+                    ? f.attack.fired
+                      ? f.attack.move
+                      : 'ready'
+                    : f.ground < 0
+                      ? 'air'
+                      : Math.abs(f.vx) > 68
+                        ? 'run'
+                        : f.mask & keys.down
+                          ? 'ready'
+                          : 'idle'
 }
 
 // Shared 60 Hz input and motion rules. Only Battle resolves contacts, damage and world changes.
@@ -244,6 +249,11 @@ export class Movement {
       f.flickTime = flick && !(mask & keys.soft) ? flickMs / 1000 : 0
       f.flickDir = mask & directions
     }
+    if (
+      !(mask & keys.attack) ||
+      mask & (directions | keys.shield | keys.grab | keys.jump | keys.special | keys.power)
+    )
+      f.jabHeld = 0
     f.pressed |= edge
     f.mask = mask
   }
@@ -386,8 +396,8 @@ export class Movement {
           f.vx = -338 * f.face
           f.vy = -186
           break
-        case 'wheel':
-          f.vx += f.face * 185
+        case 'belly':
+          f.vx += f.face * 88
           break
       }
     }
@@ -449,11 +459,6 @@ export class Movement {
         f.vx = f.face * step * (1.35 - kind.reach / 355)
       }
     }
-    if (move === 'dive') {
-      f.vy = 1180
-      f.lock = 0.33
-      duration = 0.295
-    }
     if (move === 'follow') {
       if (!f.followTime || f.bot) return false
       f.followTime = 0
@@ -492,8 +497,18 @@ export class Movement {
     const pace = setPace(f, move, kind)
     if (pace) [delay, duration] = pace
     if (!smashes.has(move) && pace) f.lock = Math.max(f.lock, delay + duration + 0.04)
+    if (!f.bot && aerials.has(move)) {
+      const [wind, active, recovery] = airFrames[f.kind][move]
+      // Use the same millisecond bounds as the wire format. An active
+      // span includes its first and last frame.
+      delay = Math.floor((wind * 1000) / 60) / 1000
+      duration = (Math.ceil(((wind + active - 1) * 1000) / 60) - Math.floor((wind * 1000) / 60)) / 1000
+      f.lock = (wind + active + recovery) / 60
+    }
+    f.jabHeld = move === 'attack' && f.combo < 3 && !!(f.mask & keys.attack)
     f.attack = {
       move,
+      fromAir: !ground,
       charge: 0,
       charging: smashes.has(move) || !!(kind.kit[move]?.hold && !f.bot && f.mask & keys.special),
       heldBy,
@@ -527,6 +542,13 @@ export class Movement {
       ) {
         this.cast(f, { ...atk, move: 'intake' })
       }
+      // Count the firing beats against charge, since the windup frame is
+      // held fixed and can be replayed after a network correction.
+      if (neutral && atk.primed && atk.charge < 1) {
+        const pulses = draw.pattern === 'ember' ? 7 : draw.pattern === 'needle' ? 6 : 0
+        if (Math.floor(atk.charge * pulses) > Math.floor(before * pulses))
+          this.cast(f, { ...atk, move: 'channel', beat: Math.floor(atk.charge * pulses) })
+      }
       if (draw?.hold) f.lock = atk.delay + atk.duration + (draw.recovery ?? 0.154)
       if (neutral && atk.charge > 0.55 && draw.pattern === 'orbit') f.inv = dt * 2
       if (atk.charge < 1 && f.mask & (atk.heldBy ?? keys.power)) {
@@ -543,6 +565,9 @@ export class Movement {
       if (neutral) {
         f.lock = atk.primed ? 0.054 : atk.duration + 0.082
         if (atk.charge < 0.11) atk.charge = 0
+      }
+      if (neutral && atk.charge >= 0.6 && ['stone', 'thruster'].includes(spec.discipline.weapon)) {
+        f.face = atk.face = horizontal(f.mask) || atk.face
       }
       atk.charging = false
       if (!draw?.hold) f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
@@ -611,7 +636,7 @@ export class Movement {
         if (pattern === 'stomp') this.emit('land', f.id, r(f.x), r(f.y))
         if (pattern === 'rebound') {
           f.vx = face * 1380
-          f.vy = -135
+          f.vy = atk.fromAir ? 1090 : -135
           f.ground = -1
         }
         if (pattern === 'skid') {
@@ -628,7 +653,7 @@ export class Movement {
       }
     }
     if (!animation.live) {
-      if (atk.age >= atk.delay + atk.duration + 0.082 || f.lock <= dt) f.attack = null
+      if ((!aerials.has(move) && atk.age >= atk.delay + atk.duration + 0.082) || f.lock <= dt) f.attack = null
       return
     }
     if (projectile) return
@@ -644,7 +669,8 @@ export class Movement {
       f.freeze = Math.max(0, f.freeze - dt)
       return
     }
-    for (const key of timers) if (f[key] > 0) f[key] = Math.max(0, f[key] - dt)
+    // Do not make a fractional rounding residue cost a full input frame.
+    for (const key of timers) if (f[key] > 0) f[key] = f[key] <= dt + 1e-9 ? 0 : f[key] - dt
     const spec = roster[f.kind]
     // Hold the contact pose through hitstop. The first unfrozen tick opens the aerial cancel.
     if (f.attack?.move === 'side' && f.attack.hit?.size && spec.kit.side.pattern === 'vaultKick')
@@ -676,7 +702,8 @@ export class Movement {
     const grabInput = !!(f.queue & keys.grab || (f.queue & keys.attack && f.queue & keys.dash))
     if (f.guardTime) {
       const guarding = mask & keys.shield || (mask & keys.dash && mask & keys.down)
-      if (!guarding || f.stun || f.ground < 0) f.guardTime = 0
+      if (tap & keys.jump && !f.stun && !f.parry) f.guardTime = f.lock = 0
+      else if (!guarding || f.stun || f.ground < 0) f.guardTime = 0
       else if (mask & keys.shield && horizontal(tap) && !f.parry && !f.dashCd) {
         f.face = horizontal(tap)
         f.guardTime = f.lock = 0
@@ -723,7 +750,10 @@ export class Movement {
     if (
       !ai &&
       f.attack?.hit?.size &&
-      (['attack', 'tilt', 'upTilt', 'sweep'].includes(f.attack.move) || aerials.has(f.attack.move)) &&
+      (f.attack.move === 'attack' ||
+        (spec.discipline.weapon === 'silk' &&
+          aerials.has(f.attack.move) &&
+          f.attack.age >= f.attack.delay + 0.08)) &&
       (f.attack.move !== 'attack' || f.combo !== 3)
     ) {
       if (
@@ -774,8 +804,7 @@ export class Movement {
         f.vy = 150
       }
       const action =
-        f.queue ||
-        (mask & keys.attack && !(mask & (keys.dash | keys.shield)) ? keys.attack | (mask & directions) : 0)
+        f.queue || (f.jabHeld && f.comboCd && f.ground >= 0 && mask === keys.attack ? keys.attack : 0)
       const rush = !!f.queue && f.queuedDash
       const move = command(action, f.ground < 0, f.face, !!f.queue && f.queuedFlick && !rush, rush)
       if (move) {
@@ -797,7 +826,10 @@ export class Movement {
     } else if (f.attack?.move === 'side' && spec.kit.side.melee) {
       const { age, delay, fired } = f.attack
       const style = spec.kit.side.pattern
-      if (style === 'crush') {
+      if (style === 'vaultKick' && f.ground < 0 && f.attack.fired && mask & keys.down) {
+        f.vx = f.attack.face * 776
+        f.vy = 945
+      } else if (style === 'crush') {
         f.vx = approach(f.vx, 0, 145)
         if (!fired && age > 0.14) f.inv = dt * 2
       } else if (style === 'vaultKick' && fired) f.vx *= 0.969
@@ -855,7 +887,8 @@ export class Movement {
     this.saveFooting(f)
     if (f.ground === -1) {
       const old = f.y
-      const fall = mask & keys.down && !f.stun && f.vy >= 0 ? 4580 : 1900
+      const kicking = f.attack?.move === 'dive'
+      const fall = mask & keys.down && !kicking && !f.stun && f.vy >= 0 ? 4580 : 1900
       if (!f.dash) f.vy = Math.min(1400, f.vy + fall * dt)
       f.y += f.vy * dt
       if (f.vy >= 0) {
@@ -865,7 +898,7 @@ export class Movement {
           if (f.x >= x1 && f.x <= x2 && old <= y && f.y >= y) {
             if (f.vy > 460) this.emit('land', f.id, r(f.x), y)
             f.y = y
-            f.frillUsed = 0
+            f.frillUsed = f.waltzUsed = 0
             f.vy = 0
             f.ground = i
             if (f.launchTime) {
@@ -877,8 +910,9 @@ export class Movement {
             f.jumps = 2
             f.path = platform
             if (aerials.has(f.attack?.move)) {
+              f.landing = f.lock = landingFrames(f.kind, f.attack.move, f.attack.age + dt) / 60
               f.attack = null
-              f.lock = Math.min(0.089, f.lock)
+              if (f.queue & (keys.attack | keys.power)) f.queue = f.buffer = 0
             }
             f.riseCd = 0
           }
@@ -946,6 +980,9 @@ const carry = [
   'followTime',
   'guardTime',
   'frillUsed',
+  'waltzUsed',
+  'landing',
+  'jabHeld',
 ]
 export function ownerState(f, seq = 0, applied = 0) {
   const a = f.attack
@@ -969,6 +1006,7 @@ export function ownerState(f, seq = 0, applied = 0) {
           a.duration,
           !!a.reacted,
           !!a.primed,
+          !!a.fromAir,
         ]
       : null,
     ...carry.map((k) => f[k] ?? 0),
@@ -990,11 +1028,12 @@ export function readOwner(frame, packed) {
   }
   for (let i = 0; i < carry.length; i++) f[carry[i]] = packed[8 + i]
   if (a && frame.attack) {
-    const [face, fired, heldBy, charge, hit, age, delay, duration, reacted, primed] = a
+    const [face, fired, heldBy, charge, hit, age, delay, duration, reacted, primed, fromAir] = a
     f.attack = {
       ...frame.attack,
       reacted,
       primed,
+      fromAir,
       face,
       fired,
       heldBy,

@@ -248,6 +248,31 @@
           grid-template-columns: repeat(3, 1fr);
         }
       }
+      .phase {
+        float: right;
+        font-size: clamp(16px, 1.4vw, 21px);
+        line-height: 1.25;
+        color: #efd4ec;
+        margin-left: 6px;
+      }
+      .phase[data-state='Active'] {
+        color: #ffcf5d;
+      }
+      .phase[data-state='Ready'] {
+        color: #75f2c1;
+      }
+      .phase[data-state='Landing'],
+      .phase[data-state='Recovery'] {
+        color: #ff9f8f;
+      }
+      .info p {
+        clear: both;
+      }
+      .frames {
+        color: var(--tint);
+        margin-top: 9px;
+        font-size: clamp(16px, 1.2vw, 21px);
+      }
       #status {
         color: var(--gold);
       }

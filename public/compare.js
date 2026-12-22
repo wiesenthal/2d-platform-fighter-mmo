@@ -1,3 +1,4 @@
+import { airFrames } from './commands.js'
 import { roster } from './fighters.js'
 import { moveRows } from './disciplines.js'
 import { comparisonPlayer } from './stage.js'
@@ -77,13 +78,14 @@ const cards = roster.map((f) => {
   el.innerHTML =
     '<header><h2>' +
     f.name +
-    '</h2><span class="damage">0%</span></header><canvas width="460" height="265"></canvas><div class="info"><strong></strong><p></p></div>'
+    '</h2><span class="damage">0%</span></header><canvas width="460" height="265"></canvas><div class="info"><span class="phase" hidden></span><strong></strong><p></p><p class="frames" hidden></p></div>'
   $('fighters').append(el)
   const canvas = el.querySelector('canvas')
   return {
     el,
     ctx: canvas.getContext('2d'),
     damage: el.querySelector('.damage'),
+    phase: el.querySelector('.phase'),
     rows: [...Object.values(moveRows(f)).flat(), ...throwRows],
   }
 })
@@ -111,6 +113,27 @@ const draw = () => {
     const damage = card.render(step, boxes.checked)
     if (damage !== card.value) card.damage.textContent = damage + '%'
     card.value = damage
+    if (card.timing) {
+      const [row, , , remaining, landing] = card.clip[Math.min(step, card.clip.length - 1)]
+      const age = row[25]?.[1]
+      const [wind, active] = card.timing
+      const state = landing
+        ? 'Landing'
+        : !remaining
+          ? 'Ready'
+          : age == null
+            ? 'Recovery'
+            : age < wind
+              ? 'Windup'
+              : age < wind + active
+                ? 'Active'
+                : 'Recovery'
+      const label = state + (landing || state === 'Recovery' ? ' ' + remaining + 'f' : '')
+      if (card.phase.textContent !== label) {
+        card.phase.textContent = label
+        card.phase.dataset.state = state
+      }
+    }
   }
   last = step
 }
@@ -162,10 +185,33 @@ async function loadMove(i = 0) {
       card.el.querySelector('h2').textContent = solo
         ? group === 'Throws'
           ? input
-          : labels[move] + (group === 'Featured' ? (move === 'tilt' ? ' · ← / → J' : '') : ' · ' + input)
+          : labels[move] +
+            (group === 'Featured' || group === 'Specials' || move === 'rise'
+              ? move === 'tilt'
+                ? ' · ← / → J'
+                : ''
+              : ' · ' + input)
         : roster[kind].name
       card.el.querySelector('strong').textContent = title
       card.el.querySelector('p').textContent = hint
+      const timing = airFrames[kind][move]
+      card.timing = timing
+      card.clip = clips[k]
+      const details = card.el.querySelector('.frames')
+      details.hidden = card.phase.hidden = !timing
+      if (timing) {
+        const [wind, active, recover, land] = timing
+        details.textContent =
+          'Hit ' +
+          wind +
+          '–' +
+          (wind + active - 1) +
+          '  ·  Total ' +
+          (wind + active + recover) +
+          'f  ·  Landing ' +
+          land +
+          'f'
+      }
       card.el.querySelector('canvas').setAttribute('aria-label', roster[kind].name + ' · ' + title)
       card.render = comparisonPlayer(card.ctx, clips[k], solo && group === 'Throws' ? 'grab' : move, kind)
     })

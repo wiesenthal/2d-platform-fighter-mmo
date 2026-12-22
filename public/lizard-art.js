@@ -1,3 +1,4 @@
+import { poly, disk, box, spark } from './pixel.js'
 import { actionJoints, sideJoints } from './fighter-art.js'
 
 const ink = '#281634',
@@ -7,49 +8,6 @@ const ink = '#281634',
   mint = '#63f8e2',
   deep = '#137285'
 const tau = Math.PI * 2
-function poly(c, fill, xy, stroke, width = 3) {
-  c.beginPath()
-  for (let i = 0; i < xy.length; i += 2) c.lineTo(xy[i], xy[i + 1])
-  c.closePath()
-  if (stroke) {
-    c.lineJoin = 'round'
-    c.strokeStyle = stroke
-    c.lineWidth = width
-    c.stroke()
-  }
-  c.fillStyle = fill
-  c.fill()
-}
-function disk(c, x, y, r, col) {
-  c.fillStyle = col
-  c.beginPath()
-  c.arc(x, y, r, 0, tau)
-  c.fill()
-}
-function box(c, x, y, w, h, col) {
-  c.fillStyle = col
-  c.fillRect(x, y, w, h)
-}
-function spark(c, x, y, r, col) {
-  poly(c, col, [
-    x - r,
-    y,
-    x - r * 0.24,
-    y - r * 0.22,
-    x,
-    y - r,
-    x + r * 0.18,
-    y - r * 0.22,
-    x + r,
-    y,
-    x + r * 0.24,
-    y + r * 0.22,
-    x,
-    y + r,
-    x - r * 0.24,
-    y + r * 0.22,
-  ])
-}
 function crown(c, x, y, scale, turn = 0) {
   c.save()
   c.translate(x, y)
@@ -324,30 +282,49 @@ function impactGear(c, s) {
   }
   if (!s.live || !strokes.length) return
   if (move === 'backAir') {
-    for (const seg of strokes)
-      along(c, seg, (len, r) => {
-        const h = r * 0.72
-        poly(c, '#ac3f5a', [-5, -h, len, -h * 0.68, len + 10, 4, len, h * 0.7, -6, h], ink, 5)
-        poly(c, '#fd8850', [-6, 2, len, -4, len + 10, 4, len, h * 0.7, -6, h])
-        for (let i = 9; i < len - 6; i += 16)
-          poly(c, gold, [i, h * 0.66, i + 7, h + 11, i + 14, h * 0.68], ink, 2)
-      })
     const [, , x, y] = strokes[1]
-    disk(c, x, y, 19, ink)
-    disk(c, x, y, 15, bronze)
-    disk(c, x, y - 5, 11, gold)
-    spark(c, x, y - 5, 9, pale)
+    c.save()
+    c.translate(x, y)
+    c.rotate((t - 0.5) * -1.4)
+    poly(c, bronze, [-18, -17, 16, -21, 26, -12, 32, 8, 11, 24, -19, 16, -25, 3], ink, 6)
+    for (let i = -1; i <= 1; i++) {
+      box(c, -20, i * 11 - 5, 25 - i * 3, 9, gold)
+      box(c, -20, i * 11 - 5, 5, 6, pale)
+    }
+    poly(c, mint, [6, -1, 14, -10, 22, 1, 13, 9], ink, 3)
+    c.restore()
     return
   }
-  if (move === 'aerial' || move === 'dashAttack') {
+  if (move === 'aerial') {
+    const [, , u, v, r] = strokes[0]
+    c.save()
+    c.translate(u - 6, v)
+    c.scale(r / 39, r / 39)
+    // Outward-curving plates form one belly, with legs and arms tucked behind.
+    poly(
+      c,
+      '#c76b35',
+      [-35, -26, -9, -38, 21, -32, 36, -20, 42, -3, 40, 15, 25, 30, -2, 34, -28, 25, -36, 12],
+      ink,
+      6,
+    )
+    poly(c, '#ffe393', [-32, -24, -8, -36, 21, -30, 34, -18, 38, -1, 34, 14, 21, 24, -6, 26, -23, 17, -31, 2])
+    for (const y of [-16, 0, 14]) {
+      const inset = Math.round(Math.abs(y) * 0.41)
+      poly(c, '#c67939', [-26, y, 11, y + 3, 38 - inset, y - 4, 37 - inset, y + 1, 10, y + 8, -26, y + 4])
+    }
+    poly(c, pale, [-18, -27, 1, -33, 23, -26, 32, -17, 8, -24])
+    spark(c, 27, -15, 11, pale)
+    c.restore()
+    return
+  }
+  if (move === 'dashAttack') {
     const [x, y, u, v] = strokes[0]
     c.save()
     c.translate((x + u) / 2, (y + v) / 2)
-    const circle = move === 'aerial'
-    const n = circle ? 12 : 5
-    c.scale(circle ? 1 : 1.19, circle ? 1 : 0.84)
-    c.rotate(circle ? t * 1.2 : -1.25)
-    for (let i = 0; i < n; i++) {
+    c.scale(1.19, 0.84)
+    c.rotate(-1.25)
+    for (let i = 0; i < 5; i++) {
       poly(c, i % 2 ? gold : bright, [48, -14, 69, -11, 76, 0, 66, 12, 48, 13, 55, 0], ink, 3)
       poly(c, i % 2 ? mint : pale, [63, -7, 74, 0, 64, 8, 68, 0])
       c.rotate(tau / 12)
@@ -383,10 +360,19 @@ function impactGear(c, s) {
     return
   }
   if (move === 'dive') {
-    const [x, y, u] = strokes[0]
-    for (const j of [x, u]) {
-      poly(c, '#ffcc56bc', [j - 8, y, j, -58, j + 8, y])
-      poly(c, pale, [j - 14, y, j, y + 17, j + 12, y])
+    for (const [x, y, u, v] of strokes) {
+      poly(
+        c,
+        '#b3443a',
+        [x - 11, y - 4, x + 8, y - 4, u + 9, v - 9, u + 18, v - 4, u + 18, v + 6, u - 9, v + 6],
+        ink,
+        5,
+      )
+      box(c, u - 10, v - 12, 20, 6, gold)
+      box(c, u - 9, v, 27, 5, bronze)
+      for (let i = 0; i < 3; i++)
+        poly(c, pale, [u + 8 * i - 4, v + 1, u + 8 * i + 3, v + 9, u + 8 * i + 4, v + 1])
+      if (t < 0.43) box(c, u - 16, v - 28, 3, 22, pale)
     }
     return
   }
