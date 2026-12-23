@@ -1,3 +1,4 @@
+import { SnapshotReader } from './snapshots.js'
 import { moveRows } from './disciplines.js'
 import { openMap } from './map.js'
 import { inviteLink, inviteMessage } from './invite.js'
@@ -27,6 +28,7 @@ export function mount(prior, updateBuild) {
   const scope = new AbortController()
   const listen = (target, event, fn) => target.addEventListener(event, fn, { signal: scope.signal })
   const $ = (id) => document.getElementById(id)
+  const snapshots = new SnapshotReader()
   const stage = prior?.stage ?? new Stage($('field'), settings)
   listen(document, 'visibilitychange', () => {
     if (document.hidden) stage.effects.length = 0
@@ -56,10 +58,10 @@ export function mount(prior, updateBuild) {
       'Shift',
       'Shield',
       9,
-      'Hold to block. Tap a direction while shielding to roll. Dodge or catch in the air.',
+      'Hold to block. Tap left or right to roll. Aim in the air to dodge.',
     ],
     ['grab', 'U', 'Grab', 10, 'Tap Attack during a grab to pummel once. Aim to throw.'],
-    ['jump', 'Space', 'Jump', 4, 'Press twice to double jump.'],
+    ['jump', 'Space', 'Jump', 4, 'Tap to hop. Hold for height. Press again in the air to double jump.'],
   ]
   const menus = [
     ['fighters', 'F', 'Fighters', 6],
@@ -403,9 +405,9 @@ export function mount(prior, updateBuild) {
     const node = nearby.find((n) => Math.abs(n.x - x) < 64 && n.y - y >= -10 && n.y - y < 135)
     if (node) use(node)
   })
-  function drawFrame(frame) {
+  function drawFrame(frame, at) {
     const respawning = me?.state === 'dead'
-    me = stage.receive(frame, id)
+    me = stage.receive(frame, id, at)
     if (!me || !profile) return
     // The host clears movement on KO and ignores input during the countdown.
     // Resume held directions without firing a stale attack on respawn.
@@ -423,11 +425,12 @@ export function mount(prior, updateBuild) {
       !!me.tether && !me.dashCd && Math.hypot(me.x - me.tether[0], me.y - me.tether[1]) >= catchDistance
     $('btn-shield').classList.toggle('repeat', braking)
     const dashLabel = $('btn-shield').querySelector('.caption')
-    const dashText = braking ? 'Catch' : me.ground < 0 ? 'Dodge' : 'Shield'
+    const spent = me.ground < 0 && stage.prediction.base?.airDodge && !me.tether
+    const dashText = braking ? 'Catch' : spent ? 'Land first' : me.ground < 0 ? 'Dodge' : 'Shield'
     if (dashLabel.textContent !== dashText) dashLabel.textContent = dashText
     $('btn-special').classList.toggle('repeat', repeat)
     ;[
-      [me.dashCd, dashTime],
+      [spent ? 0 : me.dashCd, dashTime],
       [repeat || drawing ? 0 : me[stance + 'Cd'] || 0, cooldown(roster[me.kind], stance)],
       [me.riseCd, riseTime],
     ].forEach(([time, total], i) => {
@@ -577,7 +580,7 @@ export function mount(prior, updateBuild) {
     }
     socket.onopen = () => {
       const token = sessionStorage.getItem('fighterSession') || localStorage.getItem('fighterProfile')
-      send({ t: 'join', token, live: true })
+      send({ t: 'join', token, live: true, compact: 1 })
     }
     socket.onmessage = (event) => {
       const m = JSON.parse(event.data)
@@ -705,7 +708,12 @@ export function mount(prior, updateBuild) {
           note(m.msg)
           break
         case 'frame':
-          if (!document.hidden) drawFrame(m)
+          if (snapshots.read(m)) {
+            if (!document.hidden) stage.inbox.push(m, performance.now())
+          } else if (snapshots.tick != null) {
+            snapshots.tick = null
+            send({ t: 'compact' })
+          }
           break
         case 'chat':
           log(m.text, m.id === id ? 'mine' : 'user', m.name)
@@ -717,6 +725,7 @@ export function mount(prior, updateBuild) {
       }
     }
     socket.onclose = reconnect
+    if (existing?.readyState === 1) send({ t: 'compact' })
   }
   const readAim = aimTiming()
   function transmit(mask) {
@@ -832,15 +841,15 @@ export function mount(prior, updateBuild) {
     button.onpointerup = button.onpointercancel = button.onlostpointercapture = (e) => input(e.pointerId, 0)
     button.oncontextmenu = (e) => e.preventDefault()
   }
-  function padInput() {
+  const remember = (frame, at) => stage.receive(frame, id, at, true)
+  stage.readInput = () => {
     if (scope.signal.aborted) return
     const pad = navigator.getGamepads?.()?.[0]
     if (pad && document.hasFocus() && !modal && $('chatbox').hidden) {
       input('pad', gamepadMask(pad))
     } else if (inputs.has('pad')) input('pad', 0)
-    requestAnimationFrame(padInput)
+    stage.inbox.flush(remember, drawFrame)
   }
-  padInput()
   function setAudio() {
     $('audio').classList.toggle('muted', !settings.sound)
     $('audio').setAttribute('aria-pressed', String(settings.sound))
@@ -953,7 +962,9 @@ export function mount(prior, updateBuild) {
       Specials: `Tap any move to preview. <a href="/compare.html?fighter=${i}" target="_blank" rel="noopener">Watch ${f.name}’s moves together ↗</a>`,
       Ground: 'Aim then press J to tilt. Press Grab or U, then aim to throw.',
       Throws:'Grab with U or Shield + Attack. Aim while holding the rival. Forward follows your facing.',
-      Air: 'Jump with Space. Drift backward to attack behind you.',
+      Air: matchMedia('(pointer: coarse)').matches
+        ? 'Tap Jump + Attack for a short hop attack. Tap ↓ on descent to land faster.'
+        : 'Space + J for a short hop attack. Tap ↓ on descent to land faster.',
       Smash: 'Flick a direction + J together or use I. Hold to charge, release to fire.',
     }
     info.innerHTML = `
@@ -1490,12 +1501,14 @@ export function mount(prior, updateBuild) {
         ['A D', 'Move / air drift'],
         ['W S', 'Aim or climb a ladder'],
         ['S Space', 'Drop through a ledge'],
-        ['Space', 'Double jump'],
-        ['Shift', 'Shield · aim to roll'],
+        ['Space', 'Tap to hop, hold to jump'],
+        ['Space J', 'Short hop attack'],
+        ['S', 'Fast fall on descent'],
+        ['Shift', 'Shield or air dodge'],
         ['J', 'Jab combo (hold)'],
         ['Dir J', 'Tilt / aerial'],
         ['I', 'Directional smash'],
-        ['S Shift', 'Parry · hold for guard'],
+        ['S Shift', 'Parry, then guard'],
         ['U', 'Grab, then aim to throw'],
         ['B', roster[p.fighter].move],
         ['W B', roster[p.fighter].rise[0]],
@@ -1521,12 +1534,14 @@ export function mount(prior, updateBuild) {
           )
           .join('') +
         '</div>' +
-        '<p class="small">Hard hits stretch a 36 m line. Steer back or land to survive. When the line turns gold, press Shift or tap Catch to pull back. F opens your full move list. Try any move by clicking its name. Aim with WASD or the arrows. Press B twice without aiming for a unique follow-up. K also works. Hold a direction, then J to tilt. Flick a direction and J together to charge a smash. On a gamepad use the left stick to aim, A to jump, X to attack, B for specials, Y to recover, a bumper to shield or air dodge, left trigger to grab and right stick or right trigger to smash.</p>' +
+        '<p class="small">Hold a direction before J to tilt. Flick both together to smash. In the air, tap B then back to reverse a special.</p>' +
+        '<p class="small">Land or steer back inside the 36 m line. When it turns gold, press Shift or tap Catch.</p>' +
+        '<details><summary>Gamepad controls</summary><p class="small">Steer with the left stick. Aim smashes and aerials with the right. A jumps, X attacks, B uses specials and Y recovers. Grab with the left trigger. Press a bumper to shield or air dodge. Aim to dodge in any direction.</p></details>' +
         [
           ['sound', 'Sound effects'],
           ['music', 'Music'],
           ['shake', 'Screen shake'],
-          ['hitboxes', 'Hitboxes · V'],
+          ['hitboxes', 'Hitboxes'],
         ]
           .map(
             ([k, label]) =>

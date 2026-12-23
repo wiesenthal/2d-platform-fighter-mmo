@@ -69,6 +69,20 @@ const directions = {
     ['High hurdle', 'Carry your kick forward as it rises.'],
   ],
 }
+// Ground acceleration, air steering, released-jump speed fraction, fast fall
+// speed and directional dodge speed. Distances are in world units at 60 Hz.
+// prettier-ignore
+const mobility = {
+  frill:    [3680, 1570, 0.65, 1140, 855],
+  fork:     [3820, 1880, 0.67, 1210, 890],
+  shell:    [3290, 1520, 0.66, 1290, 825],
+  silk:     [5220, 2920, 0.60, 1020, 1030],
+  arrow:    [4100, 2310, 0.64, 1110, 940],
+  stone:    [3060, 1380, 0.63, 1330, 790],
+  magnet:   [3540, 2730, 0.69, 930, 970],
+  thruster: [5870, 2590, 0.61, 1270, 1090],
+}
+
 function fighter(name, role, color, stats, style, special, side, low, heavy, kit) {
   const [height, speed, mass, jump, reach, power, cooldown] = stats
   const [form, path, vx, vy, turn, up, hint] = style
@@ -95,6 +109,7 @@ function fighter(name, role, color, stats, style, special, side, low, heavy, kit
   special.sustain = ['frill', 'magnet', 'silk', 'shell'].includes(weapon)
   special.held = [titleHeld, hintHeld]
   const dash = { name: title, hint: info, vx: start, vy: lift, turn: pivot, exitX, exitY, hit }
+  const [accel, drift, hop, fastFall, dodge] = mobility[weapon]
   const [upper, sweep, back, juggle] = directions[weapon]
   const discipline = {
     weapon,
@@ -121,6 +136,7 @@ function fighter(name, role, color, stats, style, special, side, low, heavy, kit
     role,
     color,
     height,
+    motion: { accel, drift, hop, fastFall, dodge },
     speed,
     mass,
     jump,
@@ -153,7 +169,7 @@ export const roster = [
       821,
       13,
       'Twin Jetpack',
-      'Hold for height. Steer left or right. Release to cut thrust.',
+      'Hold for height. Steer sideways or press down to cut thrust and drop.',
     ],
     shot(
       'Siege Cannon',
@@ -263,7 +279,15 @@ export const roster = [
     'Tide wrestler • Reef shrine',
     '#52e0c0',
     [145, 434, 1.37, 890, 123, 14, 2.26],
-    ['maul', 'piston', 697, 903, 12, 'Spouting Reef', 'Steer a spinning shell. Hit twice on the way up.'],
+    [
+      'maul',
+      'piston',
+      697,
+      903,
+      12,
+      'Spouting Reef',
+      'Spin twice. Aim sideways on the second burst for distance, or release to climb.',
+    ],
     shot('Cinder Spit', 'Spit a short burst of fire from your jaws.', 'ember', 7, 'tap', 805, 0.38),
     shot(
       'Reef Toss',
@@ -321,7 +345,7 @@ export const roster = [
       1102,
       6,
       'Night Waltz',
-      'Lift them into a weave. Hit to refill Side B and chain a second rise.',
+      'Steer the weave. Hit to refresh Side B and chain a second rise.',
     ],
     shot(
       'Twin Needles',
@@ -386,7 +410,7 @@ export const roster = [
       1112,
       10,
       'Canopy Line',
-      'Vault to a ledge. Snag airborne rivals above and vault past them.',
+      'Vault over ledges or airborne rivals. Hold back to turn at the top.',
     ],
     shot(
       'Heartwood',
@@ -441,7 +465,15 @@ export const roster = [
     'Heavy punisher • Quarry',
     '#b3a6ff',
     [149, 318, 1.26, 909, 154, 15, 2.51],
-    ['fist', 'uppercut', 245, 1187, 11, 'Uproot', 'Launch from below. A hit slams them down and lifts you.'],
+    [
+      'fist',
+      'uppercut',
+      245,
+      1187,
+      11,
+      'Uproot',
+      'Slam them down and rise. Hold back to pull away after takeoff.',
+    ],
     shot(
       'Quarry Fist',
       'Throw a heavy hook with a stone orbiting your wrist.',
@@ -553,7 +585,15 @@ export const roster = [
     'Rushdown • Sky relay',
     '#ff6866',
     [114, 558, 0.99, 1018, 119, 10, 1.58],
-    ['talon', 'glide', 1091, 910, 8, 'Tailwind', 'Soar forward. A hit springs you up and restores dodge.'],
+    [
+      'talon',
+      'glide',
+      1091,
+      910,
+      8,
+      'Tailwind',
+      'Hold back to trade speed for height. A hit springs you up and restores dodge.',
+    ],
     shot(
       'Redline',
       'Drive a fist forward. Press B again to reverse into a kick.',

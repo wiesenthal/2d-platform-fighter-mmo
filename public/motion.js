@@ -38,6 +38,7 @@ const poseScale = {
   step: 0.94,
   air: 1.01,
   ready: 0.8,
+  evade: 0.86,
   hurt: 0.92,
   strike: 0.84,
   wind: 0.86,
@@ -352,7 +353,7 @@ export function neutralPose(f) {
   if (f.stun || f.state === 'hurt') return 'reel'
   if (f.parry || f.state === 'parry' || f.guardTime || f.state === 'guard') return 'guard'
   if (f.state === 'ready' || (f.ground >= 0 && f.mask & 4)) return 'wind'
-  if (f.dash || f.state === 'dash') return 'run'
+  if (f.dash || f.state === 'dash') return f.ground < 0 && artIndex(f) >= heroArt ? 'evade' : 'run'
   if (f.ground < 0 || f.state === 'air') return 'air'
   return Math.abs(f.vx) > 68 ? 'run' : 'idle'
 }

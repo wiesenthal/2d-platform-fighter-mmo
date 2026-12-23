@@ -41,7 +41,9 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Action | Keyboard |
 | --- | --- |
 | Move and turn | A / D or left / right |
-| Jump and double jump | Space, then Space again in the air |
+| Jump and double jump | Hold Space for height. Tap it for a short hop. Press again in the air for a second jump. |
+| Short hop attack | Press Space + J together. Aim behind your facing for a back air. |
+| Fast fall | Tap Down while descending. One tap commits you to the fall. |
 | Climb a ladder or rope | Hold W / ↑ to go up or S / ↓ to go down |
 | Aim up | W or ↑ |
 | Drop through a raised ledge | S or ↓ + Space |
@@ -60,7 +62,7 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Up special and midair recovery | W + B, ↑ + B or L |
 | Show strike and body hitboxes | V |
 | Parry and guard | S + Shift just before a hit. Hold to guard for a moment on the ground. A grab or a strongly charged smash can break through. |
-| Shield, roll, air dodge or catch | Hold Shift to block. Tap left or right while blocking to roll. Shift in the air dodges or catches a gold launch line. |
+| Shield, roll, air dodge or catch | Hold Shift to block. Tap left or right while blocking to roll. In the air, tap Shift alone to dodge in place or aim in any of eight directions for a longer dodge. A gold launch line lets you catch instead. |
 | Talk, trade, loot, gather and interact | E or the visible action button |
 | Fighters and player name | F |
 | Bag, crafting, construction and trails | G |
@@ -71,7 +73,7 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Knockout rankings | R |
 | Settings, controls and fullscreen | Esc or H |
 
-On a touch screen, use the arrows and action buttons. Landscape provides the largest view. On a standard gamepad, aim with the left stick or D-pad. A jumps, X attacks and B uses your directional special. Up + B or Y recovers. Use a bumper to shield or air dodge, left trigger to grab and the right stick or right trigger to smash. Menus open over live gameplay. A hit closes the menu.
+On a touch screen, use the arrows and action buttons. Landscape provides the largest view. On a standard gamepad, aim with the left stick or D-pad. A jumps, X attacks and B uses your directional special. Up + B or Y recovers. Use a bumper to shield or air dodge, left trigger to grab and the right trigger to smash. The right stick aims a smash or an aerial independently of the left stick. You can drift forward through a back air. Menus open over live gameplay. A hit closes the menu.
 
 ## Fighters
 
@@ -88,6 +90,12 @@ Hold J on the ground with no direction for one three-hit chain. Release and pres
 For [King Lizard](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=0), hold left or right briefly, then press J to clap. Side + B throws a crown that steers back to you and can connect a second time. Tap B for a bouncing cannonball or keep B held after the shot to draw a rival in front of the barrel. Release to launch them forward, or hold up before release to launch them skyward. Up + B fires the jetpack. Hold for more height and steer sideways. Down + B stomps the ground or dives feet first in midair.
 
 In the air, press J alone for Belly Bump. The chest plates can absorb one light strike from the front during the hit window. Press Down + J to kick both feet below you while continuing along your jump arc. The early kick spikes an airborne rival. [Watch the five aerials together](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=0&group=Air) and toggle Hitboxes to see the reach.
+
+You can [short hop](https://www.ssbwiki.com/Short_hop) by releasing jump in the first four frames. Press Jump and Attack together to start a short aerial out of shield. Up + B and Up + I also work directly out of a shield. A [fast fall](https://www.ssbwiki.com/Fast_fall) requires a fresh down press on descent. Down + Jump still drops through a platform.
+
+An [air dodge](https://www.ssbwiki.com/Air_dodge) without a direction stays in place and recovers in 20 frames. Aim to travel and recover in 31 frames. Touching down during the dodge costs ten frames of landing recovery. You normally get one dodge per jump sequence. Landing, taking a hit or earning a fighter-specific dodge refresh restores the option. The cooldown still applies after a hit.
+
+In the air, tap neutral B and immediately press back to reverse the attack and your momentum. Press back **before** B to start a side special. After Up + B, press down to cut King Lizard's jets, steer Turtle Lord sideways to trade height for distance, or hold back with Captain Man to brake and rise higher.
 
 Each aerial has its own windup, active frames, recovery and landing time. Very early and late landings take three frames. Press once in the final part of recovery to queue your next action. The game retains one input for about nine frames. Repeating the same successful tilt, dash attack, aerial or smash reduces its damage and launch by 9% per repeat, up to 27%. Connect with a different move or wait three seconds for full power.
 
@@ -196,6 +204,10 @@ Deploy this repository as a Vercel project with the supplied vercel.json. Set GR
 The production function starts or resumes a named [persistent Vercel Sandbox](https://vercel.com/docs/sandbox) that owns the WebSocket simulation and SQLite save. It sleeps after inactivity and keeps two snapshots. Players can briefly reconnect on session rotation. Availability depends on the hosting plan's limits. This is a single shared server. Connected browsers check for releases every 20 seconds and apply gameplay updates in place.
 
 ## Smooth movement
+
+The camera and actors share the display timestamp. The browser smooths the difference between that timestamp and the time the callback actually runs. It processes local prediction and the HUD once per display frame, even when several network updates arrive at once. Combat events stay in order.
+
+The server sends complete rows at least once per second, on region changes and after a missed send. Between those updates the client receives changed fields for nearby fighters. Unchanged fighters use only an ID. The server still sends exact owner physics and inputs on every update. A client that loses its reference requests a full update.
 
 The browser draws on each animation frame. It caches up to eight nearby scenery tiles and reuses them as you cross a regional boundary or turn back. The cave palette is applied once per source texture. The camera follows the path between consecutive player positions to handle uneven frame intervals. On supported browsers a worker prepares the sprite sheets in the background. The world canvas is capped at 1620 × 1080 pixels to limit rendering cost on high-density screens. The HUD uses the screen’s native resolution. The game lowers world resolution during sustained rendering pressure and restores it after smooth frames return. Hidden tabs discard visual effects. When several physics steps land together, the server sends one current snapshot with all the intervening events.
 

@@ -8,6 +8,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { Battle, newProfile } from '../battle.mjs'
+import { indexOf, keys } from '../public/world.js'
+import { SnapshotReader } from '../public/snapshots.js'
 import { offer, favor } from '../stories.mjs'
 
 async function until(predicate) {
@@ -17,10 +19,17 @@ async function until(predicate) {
     await wait(15)
   }
 }
-async function launch(file) {
+async function launch(file, seed) {
   const server = spawn(process.execPath, ['server.mjs'], {
     cwd: new URL('../', import.meta.url),
-    env: { ...process.env, DATA_FILE: file, NPC_AI: 'off', HOST: '127.0.0.1', PORT: '0' },
+    env: {
+      ...process.env,
+      WORLD_SEED: seed || process.env.WORLD_SEED,
+      DATA_FILE: file,
+      NPC_AI: 'off',
+      HOST: '127.0.0.1',
+      PORT: '0',
+    },
   })
   const [line] = await once(server.stdout, 'data')
   const origin = line.toString().trim().split(' ').at(-1)
@@ -228,6 +237,64 @@ test('web preload and renderer request the same revision of the opening sheet', 
     assert.equal(response.headers.get('content-type'), 'image/webp')
     assert.equal((await response.arrayBuffer()).byteLength, Number(response.headers.get('content-length')))
   } finally {
+    await stop(server)
+  }
+})
+
+test('compact snapshots match the original stream in combat, across regions and after resync', async () => {
+  const { origin, server } = await launch(':memory:', '298174')
+  const clients = []
+  const matches = new Map(),
+    readers = [new SnapshotReader(), new SnapshotReader()]
+  let compared = 0,
+    deltas = 0,
+    crossings = 0,
+    resets = 0,
+    newRegion = 0
+  try {
+    for (let i = 0; i < 2; i++) {
+      const socket = new WebSocket(origin.replace('http', 'ws') + '/play')
+      clients.push(socket)
+      socket.onmessage = ({ data }) => {
+        const m = JSON.parse(data)
+        if (m.t !== 'frame') return
+        if (m.base != null) assert.equal(i, 1)
+        if (i && m.base == null) resets++
+        if (i && m.base != null) deltas++
+        assert(readers[i].read(m))
+        const players = m.frames.filter((f) => f[0] > 0)
+        if (players.length !== 2) return
+        const section = indexOf(players[i][3])
+        if (i && section !== newRegion) {
+          assert.equal(m.base, undefined)
+          newRegion = section
+          crossings++
+        }
+        if (indexOf(players[0][3]) !== indexOf(players[1][3])) return
+        const frames = matches.get(m.tick) ?? []
+        frames[i] = [m.frames, m.events, m.shots]
+        if (frames[0] && frames[1]) {
+          assert.deepEqual(frames[0], frames[1])
+          compared++
+          matches.delete(m.tick)
+        } else matches.set(m.tick, frames)
+      }
+      await once(socket, 'open')
+      socket.send(JSON.stringify({ t: 'join', live: true, compact: i }))
+    }
+    await until(() => compared >= 3 && deltas >= 2)
+    for (const socket of clients) socket.send(JSON.stringify({ t: 'i', mask: keys.right }))
+    await until(() => crossings > 0)
+    const atCrossing = compared
+    clients[0].send(JSON.stringify({ t: 'i', mask: 0 }))
+    clients[1].send(JSON.stringify({ t: 'i', mask: keys.right | keys.special }))
+    await until(() => compared >= atCrossing + 7)
+    const before = resets
+    clients[1].send(JSON.stringify({ t: 'compact' }))
+    await until(() => resets > before)
+    await until(() => compared >= atCrossing + 12)
+  } finally {
+    for (const socket of clients) socket.close()
     await stop(server)
   }
 })

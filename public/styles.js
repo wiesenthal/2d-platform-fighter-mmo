@@ -8,6 +8,7 @@ export function fly(f, style) {
   switch (path) {
     case 'uppercut':
       f.vx = speed * Math.max(0, 1 - phase)
+      if (dir === -f.attack.face && age >= 4) f.vx = dir * (age < turn ? 259 : 405)
       break
     case 'float':
       f.vx = speed * (age < turn ? 0.4 : 1.45)
@@ -16,8 +17,9 @@ export function fly(f, style) {
       if (age > turn && age < turn + 8) f.vy = Math.min(-110, f.vy)
       break
     case 'glide':
-      f.vx = speed * (age < turn ? 0.84 : 1)
-      if (age === turn) f.vy = -322
+      // Banking back brakes the long glide, trading distance for height.
+      f.vx = speed * (age < turn ? 0.84 : dir === -f.attack.face ? 0.24 : 1)
+      if (age === turn) f.vy = dir === -f.attack.face ? -571 : -322
       if (age > turn && age < turn + 9) f.vy = Math.min(f.vy, -210)
       break
     case 'jets': {
@@ -36,7 +38,8 @@ export function fly(f, style) {
     case 'piston':
       f.vx = speed * (age < turn ? 1 : 0.09) + dir * 335
       if (age === turn - 3) f.vy = -60
-      if (age === turn) f.vy = -1034
+      if (age === turn) f.vy = dir ? -510 : -1034
+      if (age >= turn && dir) f.vx = dir * 810
       break
     case 'vault':
       f.vx = speed * (age < turn ? 0.13 : 1)
@@ -44,7 +47,8 @@ export function fly(f, style) {
       if (age === turn) f.vy *= 0.69
       break
     case 'zigzag':
-      f.vx = speed * (Math.floor(phase) % 2 ? -1 : 1)
+      // Lean into a crossing to widen the weave or turn against it to stack hits.
+      f.vx = speed * (Math.floor(phase) % 2 ? -1 : 1) + dir * 340
       break
   }
 }

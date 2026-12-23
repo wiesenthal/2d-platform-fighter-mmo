@@ -1,3 +1,4 @@
+import { changes, frameIndex } from './public/snapshots.js'
 import { preview, clips } from './preview.mjs'
 import { mkdirSync, statSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -129,8 +130,10 @@ export function install(runtime, restartModel = false) {
 
   runtime.serial ??= count.get().n
   function send(sock, data) {
-    if (sock.readyState === WebSocket.OPEN && sock.bufferedAmount < 65536)
+    if (sock.readyState === WebSocket.OPEN && sock.bufferedAmount < 65536) {
       sock.send(typeof data === 'string' ? data : JSON.stringify(data))
+      return true
+    }
   }
   function broadcast(data, group = sessions.values()) {
     const message = JSON.stringify(data)
@@ -291,6 +294,7 @@ export function install(runtime, restartModel = false) {
       rank: 0,
       use: 0,
       live: msg.live === true,
+      compact: msg.compact === 1,
     }
     sessions.set(id, s)
     tokens.add(token)
@@ -409,6 +413,10 @@ export function install(runtime, restartModel = false) {
         })
         break
       }
+      case 'compact':
+        s.compact = true
+        s.sentTick = null
+        break
       case 'i':
         if (
           Number.isSafeInteger(m.seq) &&
@@ -593,6 +601,9 @@ export function install(runtime, restartModel = false) {
     tokens.delete(s.token)
     world()
   }
+  // One baseline per occupied region. Moving, rejoining, changing builds
+  // or missing a send always forces a complete snapshot for that socket.
+  let published = new Map()
   function stream() {
     const snap = road.snapshot()
     const viewers = new Map()
@@ -603,25 +614,44 @@ export function install(runtime, restartModel = false) {
         send(s.sock, nearbyChanges(road, i))
         s.section = i
       }
-      let data = viewers.get(i)
-      if (!data) {
+      let view = viewers.get(i)
+      const last = published.get(i)
+      if (!view) {
         const near = (x) => Math.abs(x - i * 1080) < 1800
         const frames = snap.frames.filter((f) => near(f[3]))
-        const nearby = new Set(frames.map((f) => f[0]))
-        data = JSON.stringify({
+        const index = frameIndex(frames)
+        const packet = {
           t: 'frame',
           tick: road.age,
           frames,
-          events: snap.events.filter((e) => nearby.has(e[1]) || (e[0] === 'ko' && nearby.has(e[2]))),
+          events: snap.events.filter((e) => index.has(e[1]) || (e[0] === 'ko' && index.has(e[2]))),
           shots: snap.shots.filter((s) => near(s[2])),
-        })
-        viewers.set(i, data)
+        }
+        view = { packet, index }
+        viewers.set(i, view)
       }
-      if (s.live) {
-        const owner = ownerState(s.f, s.inputSeq, s.inputAt)
-        send(s.sock, data.slice(0, -1) + ',"own":' + JSON.stringify(owner) + '}')
-      } else send(s.sock, data)
+      const compact =
+        s.compact &&
+        last &&
+        s.sentTick === last.packet.tick &&
+        s.sentSection === i &&
+        Math.floor(road.age / 60) === Math.floor(s.sentTick / 60)
+      const data = compact
+        ? (view.short ??= JSON.stringify({
+            ...view.packet,
+            base: s.sentTick,
+            frames: changes(view.packet.frames, last.index),
+          }))
+        : (view.full ??= JSON.stringify(view.packet))
+      const body = s.live
+        ? data.slice(0, -1) + ',"own":' + JSON.stringify(ownerState(s.f, s.inputSeq, s.inputAt)) + '}'
+        : data
+      if (send(s.sock, body)) {
+        s.sentTick = road.age
+        s.sentSection = i
+      }
     }
+    published = viewers
   }
   let prior = performance.now(),
     elapsed = 0,

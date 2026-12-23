@@ -30,6 +30,7 @@ const poses={
  kick:[-10,-7,18,65,-33,41,61,46,-13,4],
  reverse:[-4,-4,-58,55,19,41,-19,4,18,4],
  air:[0,2,26,65,-26,49,19,26,-14,6],
+ evade:[-3,-4,22,75,-18,71,19,24,-6,22],
  plunge:[6,-5,22,14,-28,73,8,4,-21,24],
  reel:[-12,-4,16,60,-39,40,25,10,-12,4],
  run:[12,-8,23,51,-27,45,18,4,-27,13]
@@ -352,6 +353,34 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     : pose === 'side'
       ? sideJoints(k, step)
       : poses[pose] || poses.idle
+  if (!action && pose === 'evade') {
+    // Fold both knees under the chest, protect the face and unfold to drift.
+    const tuck = Math.sin((step * Math.PI) / 6)
+    x -= 8 * tuck
+    y -= 7 * tuck
+    fx -= 12 * tuck
+    fy -= 21 * tuck
+    bx += 31 * tuck
+    by -= 9 * tuck
+    toe += 7 * tuck
+    heel += 12 * tuck
+    ty += 11 * tuck
+    hy += 6 * tuck
+  }
+  if (!action && pose === 'air') {
+    // A rising knee opens into a braced landing as vertical velocity changes.
+    const rise = Math.max(0, -step) / 4
+    const fall = Math.max(0, step) / 4
+    x += (bulky ? 5 : 9) * (rise - fall)
+    fx -= 16 * rise
+    fy += 22 * rise + 13 * fall
+    by += 26 * fall - 24 * rise
+    bx -= 8 * fall
+    toe += 8 * rise - 9 * fall
+    ty += 7 * rise - 21 * fall
+    heel -= 12 * rise
+    hy += 12 * fall
+  }
   if (runner) {
     toe = 29 * wave
     heel = -toe

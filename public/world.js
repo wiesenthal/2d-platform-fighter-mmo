@@ -21,6 +21,10 @@ export const keys = {
   soft: 1024,
   shield: 2048,
   grab: 4096,
+  aimLeft: 8192,
+  aimRight: 16384,
+  aimUp: 32768,
+  aimDown: 65536,
 }
 export const inputMask = Object.values(keys).reduce((mask, key) => mask | key, 0)
 export const xpGoal = (level) => 100 + (level - 1) * 35

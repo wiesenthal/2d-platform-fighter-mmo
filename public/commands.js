@@ -52,6 +52,17 @@ export function command(mask, airborne, face, flick = false, running = false) {
   return !x ? 'attack' : running ? 'dashAttack' : 'tilt'
 }
 
+// The second stick aims an attack without changing movement or facing.
+export function attackDirection(mask) {
+  if (mask & k.power) {
+    if (mask & k.aimLeft) return k.left
+    if (mask & k.aimRight) return k.right
+    if (mask & k.aimUp) return k.up
+    if (mask & k.aimDown) return k.down
+  }
+  return mask & directions
+}
+
 export function gamepadMask(pad) {
   const button = (i) => !!pad.buttons[i]?.pressed
   const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes
@@ -63,10 +74,6 @@ export function gamepadMask(pad) {
     (button(4) || button(5) ? k.shield : 0) |
     (button(7) ? k.power : 0) |
     (button(6) ? k.grab : 0)
-  if (Math.max(Math.abs(rx), Math.abs(ry)) > 0.67) {
-    const direction = Math.abs(ry) > Math.abs(rx) ? (ry < 0 ? k.up : k.down) : rx < 0 ? k.left : k.right
-    return mask | direction | k.power
-  }
   mask |=
     (lx < -0.35 || button(14) ? k.left : 0) |
     (lx > 0.35 || button(15) ? k.right : 0) |
@@ -74,6 +81,10 @@ export function gamepadMask(pad) {
     (ly < -0.5 || button(12) ? k.up : 0)
   if (mask & directions && Math.max(Math.abs(lx), Math.abs(ly)) < 0.8 && ![12, 13, 14, 15].some(button))
     mask |= k.soft
+  if (Math.max(Math.abs(rx), Math.abs(ry)) > 0.67) {
+    const aim = Math.abs(ry) > Math.abs(rx) ? (ry < 0 ? k.aimUp : k.aimDown) : rx < 0 ? k.aimLeft : k.aimRight
+    mask |= k.power | aim
+  }
   return mask
 }
 

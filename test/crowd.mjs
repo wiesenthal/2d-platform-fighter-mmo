@@ -1,3 +1,4 @@
+import { SnapshotReader } from '../public/snapshots.js'
 import { roster } from '../public/world.js'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -11,6 +12,9 @@ const total = 100
 const sockets = []
 const counts = []
 const equipped = new Set()
+const reader = new SnapshotReader()
+let wire = 0,
+  full = 0
 let online = 0,
   players = 0,
   hits = 0
@@ -29,6 +33,10 @@ try {
         counts[i]++
         if (i === 0) {
           const m = JSON.parse(data)
+          wire += Buffer.byteLength(data)
+          assert(reader.read(m))
+          delete m.base
+          full += Buffer.byteLength(JSON.stringify(m))
           players = Math.max(players, m.frames.filter((f) => f[0] > 0).length)
           hits += m.events.filter((e) => e[0] === 'hit').length
         }
@@ -37,7 +45,7 @@ try {
         if (m.t === 'world') online = m.online
       }
     }
-    w.onopen = () => w.send('{"t":"join","live":true}')
+    w.onopen = () => w.send('{"t":"join","live":true,"compact":1}')
     if (i % 10 === 9) await wait(65)
   }
   await wait(1000)
@@ -68,6 +76,7 @@ try {
     fighters: equipped.size,
     hits,
     seconds,
+    bytesSavedPercent: Math.round((1 - wire / full) * 100),
     minimumSnapshots: slowest,
     slowestRate: slowest / seconds,
   })

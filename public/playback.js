@@ -11,6 +11,20 @@ const copyActor = (f) => ({ ...f, attack: f.attack && { ...f.attack } })
 const mix = (a, b, t) => a + (b - a) * t
 const lerpPos = (a, b, t) => (Math.abs(a - b) > 155 ? b : mix(a, b, t))
 
+// Use the display timestamp for motion. Callback lateness changes independently
+// of refresh rate, especially while the browser composites a scrolling scene.
+// Track its usual offset slowly so an isolated stall cannot move the world twice.
+export class DisplayClock {
+  sample(frame, now) {
+    const dt = frame - this.last
+    const late = limit(now - frame, 0, 50)
+    if (!this.last || dt > 250 || dt < 0) this.offset = late
+    else this.offset += limit((late - this.offset) * 0.045, -0.012 * dt, 0.012 * dt)
+    this.last = frame
+    return frame + this.offset
+  }
+}
+
 // Integrate the camera over the path between the last two samples. Following
 // only the endpoint pulls a runner back and forth as frame duration varies.
 export function followCamera(camera, previous, current, seconds, rate = 10) {
@@ -20,6 +34,28 @@ export function followCamera(camera, previous, current, seconds, rate = 10) {
   const amount = -Math.expm1(-k)
   const travel = current - (previous ?? current)
   return camera + (current - camera) * amount + travel * (1 - amount - amount / k)
+}
+
+// Keep only enough snapshots to interpolate the next display frame. Retain
+// ordered combat events even when a TCP burst contains a whole second of play.
+export class FrameInbox {
+  pending = []
+  events = []
+  push(packet, at) {
+    if (packet.tick <= this.pending.at(-1)?.packet.tick) return
+    this.pending.push({ packet, at })
+    if (this.pending.length > 4) this.pending.shift()
+    for (const event of packet.events) this.events.push(event)
+  }
+  flush(history, display) {
+    if (!this.pending.length) return
+    const latest = this.pending.pop()
+    for (const { packet, at } of this.pending) history(packet, at)
+    this.pending.length = 0
+    latest.packet.events = this.events
+    this.events = []
+    display(latest.packet, latest.at)
+  }
 }
 
 // Sample the server's fixed ticks on a continuous clock. A late packet cannot

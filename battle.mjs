@@ -65,6 +65,7 @@ export class Battle extends Movement {
       face: f.bot && x > this.map.at(x).i * 1080 ? -1 : 1,
       ground: path[3],
       jumps: 2,
+      airDodge: 0,
       damage: 0,
       dead: 0,
       lastHit: 0,
@@ -471,6 +472,7 @@ export class Battle extends Movement {
   }
   recordHit(f, b, move, damage) {
     b.chain = null
+    b.hopWindow = b.airDodge = b.evadeLanding = 0
     b.jabHeld = 0
     b.damage = Math.min(999, b.damage + damage)
     b.lastHit = f.id
@@ -713,7 +715,7 @@ export class Battle extends Movement {
           break
         case 'thruster':
           f.vy = -940
-          f.dashCd = 0
+          f.dashCd = f.airDodge = 0
           f.lock = 0.095
           f.jumps = 1
           break
@@ -788,7 +790,7 @@ export class Battle extends Movement {
       }
       if (comboHit === 1) impact('hold', f, b, face, force, damage)
       else if (move === 'tilt') {
-        if (form === 'blade') f.dashCd = 0
+        if (form === 'blade') f.dashCd = f.airDodge = 0
         if (form === 'claw') impact('push', f, b, face, force, damage)
         if (form === 'ribbon') {
           b.vx = -face * (743 + force * 0.64)
@@ -825,7 +827,7 @@ export class Battle extends Movement {
           f.sideCd = 0
           f.vy = -378
         }
-        if (form === 'talon') f.dashCd = 0
+        if (form === 'talon') f.dashCd = f.airDodge = 0
         if (form === 'maul') b.vx *= 1.28
       }
       if (move === 'upAir') {

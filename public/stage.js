@@ -4,7 +4,15 @@ import { drawLizard, drawLizardShot } from './lizard-art.js'
 import { fighterSprite } from './fighter-art.js'
 import { sprites } from './sprites.js'
 import { Scenery, FrameBudget } from './scenery.js'
-import { Playback, Prediction, remotePose, drawShots, followCamera } from './playback.js'
+import {
+  DisplayClock,
+  FrameInbox,
+  Playback,
+  Prediction,
+  remotePose,
+  drawShots,
+  followCamera,
+} from './playback.js'
 import { Landscape, roster, tetherLength, catchDistance, limit, trails, names, ladderAt } from './world.js'
 
 import { arrivalSheet, actionSheet, sceneryCells } from './sheets.js'
@@ -798,7 +806,7 @@ function tagWidth(c, size, label) {
 export class Stage {
   constructor(canvas, options) {
     this.canvas = canvas
-    this.ctx = canvas.getContext('2d')
+    this.ctx = canvas.getContext('2d', { desynchronized: true })
     this.options = options
     this.enter(0)
     this.shake = 0
@@ -811,6 +819,7 @@ export class Stage {
     const width = this.canvas.clientWidth,
       height = this.canvas.clientHeight
     if (!width || !height) return
+    this.viewWidth = width
     const native = Math.min(devicePixelRatio, 2, 1620 / width, 1080 / height)
     const d = Math.min(native, Math.max(960 / width, native * (this.budget?.scale ?? 1)))
     this.canvas.width = round(width * d)
@@ -834,6 +843,8 @@ export class Stage {
   }
   resetPlayback() {
     this.follow = null
+    this.displayClock = new DisplayClock()
+    this.inbox = new FrameInbox()
     const prev = this.prediction
     this.prediction = new Prediction(this.map)
     this.prediction.seq = prev?.seq || 0
@@ -843,9 +854,8 @@ export class Stage {
     const c = canvas.getContext('2d')
     sprite(c, 'folk', skin, 45, 87, 84)
   }
-  receive(packet, id) {
+  receive(packet, id, now = performance.now(), history = false) {
     if (packet.tick != null && this.playback?.latest >= packet.tick) return this.fighters.get(id)
-    const now = performance.now()
     this.id = id
     const current = new Map()
     for (const [
@@ -937,6 +947,7 @@ export class Stage {
     this.shots = packet.shots
     if (packet.tick != null && this.playback) {
       this.playback.push(packet, current, now)
+      if (history) return
       if (current.has(id) && packet.own)
         this.prediction.accept(current.get(id), packet, this.playback, this.buildings, now)
     }
@@ -1050,20 +1061,38 @@ export class Stage {
     const a = this.map.at(this.camera)
     this.zone = this.scrollY < -310 ? 1 : this.scrollY > 327 ? 2 : a.biome
     const sky = document.getElementById('sky')
-    sky.style.transform = 'translateX(' + -3.5 * Math.sin(this.camera / 1430) + '%) scale(1.08)'
+    // Move the distant backdrop in whole pixels. Rewriting five CSS properties
+    // on each frame invalidates all of the layers under the sky.
+    const shift = round(-0.035 * this.viewWidth * Math.sin(this.camera / 1430))
+    if (sky !== this.sky) {
+      this.sky = sky
+      this.skyShift = this.skyHeight = this.skyBlend = null
+    }
+    if (shift !== this.skyShift) {
+      sky.style.transform = 'translate3d(' + shift + 'px,0,0) scale(1.08)'
+      this.skyShift = shift
+    }
     if (Math.abs(this.scrollY) > 105 && !sky.classList.contains('layers')) sky.classList.add('layers')
-    const clouds = limit((this.scrollY - 110) / 438, 0, 1)
-    const cave = limit((-this.scrollY - 75) / 335, 0, 1)
-    sky.style.setProperty('--clouds', clouds.toFixed(3))
-    sky.style.setProperty('--depth', cave.toFixed(3))
-    sky.style.setProperty('--horizon', round(limit(this.scrollY * 0.051, -50, 50)) + 'px')
+    const elevation = round(this.scrollY)
+    if (elevation !== this.skyHeight) {
+      this.skyHeight = elevation
+      sky.style.setProperty('--clouds', limit((elevation - 110) / 438, 0, 1).toFixed(3))
+      sky.style.setProperty('--depth', limit((-elevation - 75) / 335, 0, 1).toFixed(3))
+      sky.style.setProperty('--horizon', round(limit(elevation * 0.051, -50, 50)) + 'px')
+    }
     const delta = this.camera - a.i * 1080
     const blend = limit((Math.abs(delta) - 260) / 560, 0, 0.5)
     const neighbor = this.map.get(a.i + Math.sign(delta)).biome
     if ((a.biome || neighbor) && !sky.classList.contains('regions')) sky.classList.add('regions')
-    for (let i = 1; i <= 2; i++) {
-      document.getElementById('climate' + i).style.opacity =
-        (a.biome === i ? 1 - blend : 0) + (neighbor === i ? blend : 0)
+    const mix = a.biome === neighbor ? 0 : blend
+    if (this.skyBlend !== mix || this.skyA !== a.biome || this.skyB !== neighbor) {
+      this.skyBlend = mix
+      this.skyA = a.biome
+      this.skyB = neighbor
+      for (let i = 1; i <= 2; i++) {
+        document.getElementById('climate' + i).style.opacity =
+          (a.biome === i ? 1 - mix : 0) + (neighbor === i ? mix : 0)
+      }
     }
     if (
       !this.scenery ||
@@ -1537,6 +1566,7 @@ export class Stage {
   }
   draw(time) {
     const start = performance.now()
+    this.readInput?.()
     this.budget ??= new FrameBudget()
     if (this.budget.sample(time - this.last, this.paintCost)) this.resize()
     const c = this.ctx
@@ -1555,7 +1585,7 @@ export class Stage {
       c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake)
     this.shake *= Math.pow(0.79, dt * 60)
     this.landscape(c, time / 1000, false)
-    const now = performance.now()
+    const now = this.displayClock.sample(time, start)
     const clock = this.playback.sample(now)
     const local = this.fighters.get(this.id)
     const self = local && this.prediction.sample(local, now)
@@ -2160,6 +2190,10 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   if (sample?.sideStep != null && k >= heroArt) sprite = fighterSprite(k - heroArt, 'side', sample.sideStep)
   else if (sample?.step != null && k >= heroArt)
     sprite = fighterSprite(k - heroArt, pose, sample.step, sample)
+  else if (k >= heroArt && pose === 'evade')
+    sprite = fighterSprite(k - heroArt, pose, limit(round(age * 40), 0, 6))
+  else if (k >= heroArt && pose === 'air' && !climbing)
+    sprite = fighterSprite(k - heroArt, pose, limit(round(f.vy / 210), -4, 4))
   else if (stride && k >= heroArt) sprite = fighterSprite(k - heroArt, 'run', Math.floor(cycle * 1.33) % 8)
   else if (stride && Math.sin(cycle) < -0.28) sprite = frames.step?.[k] || frames.wind?.[k] || tex
   if (!sample?.roll) {

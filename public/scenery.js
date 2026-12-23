@@ -81,9 +81,30 @@ export class Scenery {
     this.tiles.set(key, tile)
     return tile
   }
+  // Rasterize the next column before it first enters the visible margin.
+  // Idle work uses the same eight slots and yields to input on busy frames.
+  prepare(left, top, paint) {
+    const dir = Math.sign(left - this.lastLeft)
+    this.lastLeft = left
+    if (!dir || this.queued || !globalThis.requestIdleCallback) return
+    const edge = dir > 0 ? left + 1518 : left - 78
+    const column = indexOf(edge + dir * 300)
+    if (column === indexOf(edge)) return
+    for (let row = topBand(top - 38); row <= topBand(top + 848); row++) {
+      if (this.tiles.has(column * 3 + row)) continue
+      this.queued = true
+      requestIdleCallback((time) => {
+        this.queued = false
+        if (time.timeRemaining() < 3 || Math.abs(this.lastLeft - left) > 360) return
+        this.tile(column, row, paint)
+      })
+      break
+    }
+  }
   draw(c, camera, scroll, paint) {
     const left = Math.round(camera) - 720,
       top = -Math.round(scroll)
+    this.prepare(left, top, paint)
     // A margin keeps the cache warm in front of the camera and covers shake.
     for (let i = indexOf(left - 78); i <= indexOf(left + 1440 + 78); i++) {
       for (let j = topBand(top - 38); j <= topBand(top + 810 + 38); j++) {

@@ -100,9 +100,8 @@ export function setPace(f, move, spec) {
     return [style.start / 1000, style.active / 1000]
   }
   if (move === 'dive' && style.fall) {
-    f.vy = style.fall
-
-    if (form === 'talon') f.vx = f.face * 380
+    // A rising hop needs room for the windup before the feet turn downward.
+    if (f.vy >= -115) f.vy = style.fall
   }
   if (move === 'forwardAir') {
     const speed = { claw: 340, lance: 725, talon: 588, maul: 0 }[form]

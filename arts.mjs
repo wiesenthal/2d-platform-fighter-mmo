@@ -363,7 +363,7 @@ export function advanceArt(battle, f, s) {
 
 export function impact(effect, f, b, face, force, damage) {
   if (effect === 'drain') f.damage = Math.max(0, f.damage - Math.ceil(damage * 0.4))
-  if (effect === 'reset') f.dashCd = 0
+  if (effect === 'reset') f.dashCd = f.airDodge = 0
   if (effect === 'spring') {
     f.ground = -1
     f.vy = -698

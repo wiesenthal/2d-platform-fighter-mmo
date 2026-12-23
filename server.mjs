@@ -38,6 +38,9 @@ async function deploy(files) {
       f === 'public/world.js' ||
       f === 'public/fighters.js' ||
       f === 'public/commands.js' ||
+      f === 'public/snapshots.js' ||
+      f === 'public/attacks.js' ||
+      f === 'public/throws.js' ||
       f === 'public/motion.js' ||
       f === 'public/lizard.js' ||
       f === 'public/grips.js' ||
