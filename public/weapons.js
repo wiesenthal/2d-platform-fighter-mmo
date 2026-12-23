@@ -382,8 +382,8 @@ export function traceWeapon(sample, spec, y, reach, charge, size) {
         case 'reverse':
           swing(-Math.PI * t, 1.17)
           break
-        case 'pole':
-          swing(0.55 - 2.43 * t, 1.26)
+        case 'pendulum':
+          swing(-1.27 + 4.63 * t, 0.9)
           break
         case 'bound':
           swing(0.35 + t * 0.99, 1.02)

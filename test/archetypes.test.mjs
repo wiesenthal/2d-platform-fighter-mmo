@@ -60,7 +60,7 @@ test('a timed low stance retaliates or changes sides depending on the fighter', 
     game.input(target, 0)
     play(0, 15)
     assert.equal(a.damage, 0)
-    if (kind === 1) assert.equal(target.damage, 26)
+    if (kind === 1) assert.equal(target.damage, 23)
     else assert(a.x > target.x && target.slow > 1)
   }
   const { game, a, target, play } = fight(0, -100)

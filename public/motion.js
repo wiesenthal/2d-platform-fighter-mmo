@@ -1,3 +1,4 @@
+import { greatbladePose } from './greatblade.js'
 import { strike, shellRoll } from './attacks.js'
 import { gripPose } from './grips.js'
 import { lizardPose } from './lizard.js'
@@ -113,7 +114,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
   let pose = keys[part]
   if (['special', 'side', 'low'].includes(move) && part === 1) {
     if (['pulse', 'well', 'storm', 'orbit', 'rain', 'spout'].includes(style)) pose = 'upper'
-    if (['quake', 'wave', 'trap'].includes(style)) pose = 'low'
+    if (['forge', 'quake', 'wave', 'trap'].includes(style)) pose = 'low'
     if (style === 'rush') pose = art.hop ? 'kick' : art.armor ? 'guard' : 'run'
     if (style === 'blink') pose = 'reverse'
     if (style === 'hook') pose = 'strike'
@@ -177,7 +178,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
       float: 'air',
       wheel: 'kick',
       bound: 'low',
-      pole: 'low',
+      pendulum: 'upper',
       swoop: 'kick',
       reverse: 'strike',
       rocket: 'strike',
@@ -190,7 +191,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
       float: 'upper',
       wheel: 'reverse',
       bound: 'kick',
-      pole: 'upper',
+      pendulum: 'reverse',
       swoop: 'plunge',
       reverse: 'reverse',
       rocket: 'run',
@@ -254,6 +255,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
     gripPose(sample, f.kind, a, d.weapon)
     return sample
   }
+  if (artIndex(f) === heroArt + 1 && greatbladePose(sample, f, age, charge, poseOnly)) return sample
   if (artIndex(f) === heroArt && lizardPose(sample, a, age, poseOnly, f.ground < 0)) return sample
   if (!live || poseOnly) return sample
   if (move === 'grab') {
@@ -283,12 +285,6 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
   }
   const y = -h * 0.48
   const { form } = spec.style
-  if (move === 'rise' && spec.style.path === 'swing' && age >= spec.style.turn && f.vy > 600) {
-    sample.beat = 2
-    sample.shape = 'blade'
-    stroke(12, -58, 44, reach * 0.83, 22)
-    return sample
-  }
   if (move === 'rise' && spec.style.path === 'piston') sample.beat = t < 0.51 ? 1 : 2
   if (
     artIndex(f) > heroArt &&
@@ -412,6 +408,8 @@ export function shotTrace(type, radius, life, delay, kind, vx = 0, vy = 0) {
   if (delay > 0) return []
   const disk = (r) => [[0, 0, 0, 0, r]]
   switch (type) {
+    case 'forge':
+      return [[0, 0, 0, -28 - 105 * Math.sin(Math.PI * clamp(life / 390)), 41]]
     case 'kiln':
       return [[0, 0, 0, -34 - 145 * Math.sin(Math.PI * clamp(life / 245)), 43]]
     case 'needle': {

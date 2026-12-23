@@ -38,8 +38,6 @@ export function cast(battle, f, a) {
   const art = roster[f.kind].kit[a.move]
   if (!art) return
   if (a.move === 'low' && a.reacted) {
-    if (art.guard === 'reply')
-      return castArt(battle, f, a, { ...art, damage: 26, effect: 'sky', count: 1, radius: 252 })
     if (art.guard === 'weave') return castArt(battle, f, a, { ...art, count: 3, damage: 6, ring: 71 })
   }
   if (a.move !== 'special') return castArt(battle, f, a, art)
@@ -56,8 +54,13 @@ export function cast(battle, f, a) {
       if (a.primed) return
       return castArt(battle, f, a, art)
     case 'fork':
-      if (power < 0.22) castArt(battle, f, a, art)
-      else extra('kiln', 15 + power * 8, 'lift', 0, 0.245, { count: 1 + Math.floor(power * 3), spacing: 103 })
+      if (power < 0.2) castArt(battle, f, a, art)
+      else
+        extra('kiln', 15 + power * 14, 'lift', 0, 0.245, {
+          count: 1 + Math.floor(power * 3),
+          spacing: 93,
+          heat: power,
+        })
       return
     case 'shell':
       if (full) return extra('flare', 7, 'push', 868, 0.37, { count: 3, vy: vertical(f.mask) * 390 + 85 })

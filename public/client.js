@@ -967,6 +967,12 @@ export function mount(prior, updateBuild) {
         : 'Space + J for a short hop attack. Tap ↓ on descent to land faster.',
       Smash: 'Flick a direction + J together or use I. Hold to charge, release to fire.',
     }
+    if (f.discipline.weapon === 'fork') {
+      tip.Air = matchMedia('(pointer: coarse)').matches
+        ? 'Tap Jump. Attack as you fall, then tap Jump + ↑ + Attack.'
+        : 'Tap Space. Press J as you fall, then Space + ↑ + J on landing.'
+      tip.Ground = 'Hold ↓, then attack for Shin Cut. Follow with Jump + ↑ + Attack.'
+    }
     info.innerHTML = `
       <div class="showcase">
         <canvas data-fighter="${i}" data-full width="360" height="300"></canvas>

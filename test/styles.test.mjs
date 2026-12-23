@@ -60,7 +60,10 @@ test('Up B takes eight distinct paths with eight kinds of movement', () => {
   assert.equal(new Set(roster.map((f) => f.style.path)).size, 8)
   assert(paths[5].every(([x]) => x <= 25))
   assert(paths[7].at(-1)[0] > 370)
-  assert(paths[1][12][0] > paths[1].at(-1)[0] + 80)
+  // Counterweight stays in the same vertical lane until its automatic plunge.
+  assert(paths[1].every(([x], i) => x <= 55 && (!i || x >= paths[1][i - 1][0])))
+  const fall = preview(1, 'rise')
+  assert(fall[34][0][22] > 1000 && fall.at(-1)[0][26] === 0)
   assert(paths[3][5][0] > paths[3][10][0] && paths[3][10][0] < paths[3][16][0])
   for (const [i, path] of paths.entries()) {
     assert(path.at(-1)[1] < path[0][1] - 110, roster[i].name)
@@ -116,7 +119,7 @@ test('every fighter connects at normal spacing with directional ground and air a
 
 test('different forms change spacing, hit count and launches with identical controls', () => {
   const side = (kind) => duel(kind, 'tilt', 88)
-  assert.equal(side(1)[0].dash, 0)
+  assert(side(1)[0].dash > 0 && Math.abs(side(1)[0].selfX) < 100)
   assert(side(2)[0].tick > side(3)[0].tick)
   assert(side(3)[0].vx < -700)
   assert(side(7)[0].selfY < 0)

@@ -52,32 +52,47 @@ export function preview(kind, move, rival = false) {
       thruster: 269,
       frill: 348,
       arrow: 513,
-      fork: 386,
+      fork: 335,
     }
     const position =
       {
         grab: 78,
         power: [173, 221, 143, 171, 227, 177, 161, 171][kind],
-        backAir: -85,
+        dashAttack: kind === 1 ? 201 : 85,
+        backAir: kind === 1 ? -146 : -85,
+        forwardAir: kind === 1 ? 162 : 85,
+        aerial: kind === 1 ? 119 : 85,
         upAir: 24,
-        dive: 17,
+        dive: kind === 1 ? 42 : 17,
         rise: 42,
         follow: followRange[roster[kind].discipline.weapon] ?? 268,
         side:
-          { rotor: 119, hook: 363, well: 305, blink: 212, return: 230, cleave: 231, vaultKick: 208 }[
+          { rotor: 119, hook: 363, well: 305, blink: 212, return: 230, cleave: 343, vaultKick: 208 }[
             roster[kind].kit.side.pattern
           ] ?? 132,
-        low: 100,
+        low: kind === 1 ? 104 : 100,
         held: [242, 238, 168, 195, 365, 148, 361, 211][kind],
-        special: kind === 0 ? 303 : 157,
-        tilt: kind === 0 ? 101 : 85,
+        special: kind === 0 ? 303 : kind === 1 ? 97 : 157,
+        tilt: kind === 0 ? 101 : kind === 1 ? 161 : 85,
         attack: 91,
       }[move] ?? 85
     const target = match.add(2, { ...newProfile('Rival'), fighter: kind === 0 ? 1 : 0, position }, () => {})
     target.face = position < 0 ? 1 : -1
     if (aerials.has(move)) {
       target.ground = -1
-      target.y = f.y + (move === 'dive' ? (plunges ? 202 : 108) : move === 'upAir' ? -99 : 0)
+      target.y =
+        f.y +
+        (move === 'dive'
+          ? plunges
+            ? 202
+            : kind === 1
+              ? 173
+              : 108
+          : move === 'upAir'
+            ? -99
+            : move === 'aerial' && kind === 1
+              ? 60
+              : 0)
       target.vy = f.vy
     }
   }
@@ -91,7 +106,9 @@ export function preview(kind, move, rival = false) {
     move === 'grab'
       ? 56
       : move === 'held'
-        ? 92
+        ? kind === 1
+          ? 102
+          : 92
         : move === 'rise'
           ? 64
           : move === 'side'
@@ -110,6 +127,9 @@ export function preview(kind, move, rival = false) {
                         ? 64
                         : 50
   for (let i = 0; i < length; i++) {
+    // Let a live opponent trigger the parry instead of staging a free hit.
+    if (rival && move === 'low' && roster[kind].kit.low.guard === 'reply' && (i === 3 || i === 4))
+      match.input(match.fighters.get(2), i === 3 ? keys.attack : 0)
     if (clinch && i === 10) match.input(f, keys.attack)
     if (clinch && i === 11) match.input(f, keys.right)
     if (move === 'grab' && i === 11 && !clinch)

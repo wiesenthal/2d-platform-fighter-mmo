@@ -222,7 +222,34 @@ function piece(c, part, L, t, k) {
 }
 const pi = Math.PI
 // Draw long trails and hafts behind the body. Paint striking limbs in front.
+function edgeTrail(c, [x, y, angle, length, sweep]) {
+  if (!sweep) return
+  // A tapered strip along the trailing edge. Only the steel can strike.
+  c.save()
+  c.translate(x, y)
+  for (const [offset, width, color] of [
+    [0, 0.21, '#ff54286b'],
+    [0.01, 0.08, '#ffb13a'],
+    [0.14, 0.023, cream],
+  ]) {
+    const strip = []
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6
+      const a = angle - sweep * t
+      const r = length * (1 - offset - 0.22 * t * t)
+      const u = Math.cos(a),
+        v = -Math.sin(a)
+      strip.push(u * r, v * r)
+      const inside = r - width * length * (1 - t)
+      strip.unshift(u * inside, v * inside)
+    }
+    poly(c, color, strip)
+  }
+  c.restore()
+}
+
 export function strikeArt(c, s, k, front) {
+  if (!front && s.arc) edgeTrail(c, s.arc)
   for (let i = 0; i < s.parts.length; i++) {
     const part = s.parts[i]
     if (wrap.has(part) === front) continue

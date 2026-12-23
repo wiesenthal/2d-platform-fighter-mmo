@@ -7,7 +7,7 @@ const ink = '#211127',
   pink = '#ff7ebc',
   lava = '#ff5527'
 const tau = 2 * Math.PI
-const shots = new Set(['ember', 'flare', 'kiln', 'needle', 'quarry', 'flarePunch', 'trap'])
+const shots = new Set(['ember', 'flare', 'forge', 'kiln', 'needle', 'quarry', 'flarePunch', 'trap'])
 export function hasGear(type, kind) {
   return shots.has(type) || (kind === 4 && type === 'hook') || (kind === 6 && type === 'seek')
 }
@@ -72,6 +72,7 @@ export function gearShot(c, type, radius, life, time, vx, vy, live) {
       c.rotate(Math.atan2(vy, Math.abs(vx)))
       flame(c, 0, 0, radius, time)
       break
+    case 'forge':
     case 'kiln': {
       const h = live[0] ? -live[0][3] + 29 : 18
       for (const j of [-1, 1, 0]) {
@@ -184,9 +185,11 @@ export function equipment(c, kind, s, f, time) {
   const special = move === 'special'
   c.save()
   c.translate(s.dx, s.dy)
-  if (kind === 1 && (special || move === 'low' || move === 'follow')) {
-    c.translate(24, -53)
-    sword(c, special ? (part === 0 ? -0.6 - charge * 0.22 : 2.01) : 1.01 - t * 1.6, charge > 0.1 || live)
+  if (kind === 1 && (special || move === 'follow')) {
+    const plant = special && part !== 0
+    c.translate(plant ? 43 : 24, plant ? -30 : -53)
+    if (plant) c.scale(1, 0.42)
+    sword(c, special ? (plant ? 2.76 : -0.6 - charge * 0.22) : 1.01 - t * 1.6, charge > 0.1 || live)
     if (charge > 0.18)
       for (let i = 0; i < 6; i++) spark(c, -19 - i * 7, -25 - i * 10, 4 + charge * 6, i % 2 ? gold : lava)
   } else if (kind === 2 && special) {

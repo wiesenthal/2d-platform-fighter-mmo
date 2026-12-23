@@ -16,7 +16,7 @@ export const outcome = {
   spring: 'Bounce off them.',
 }
 export const groundPatterns = {
-  cross: 'Cut in front, then behind.',
+  cross: 'Cut low in front, then hit harder behind you.',
   fault: 'Smash the floor. Two cracks spread outward.',
   inward: 'Pull both sides toward you.',
   split: 'Strike both sides together.',

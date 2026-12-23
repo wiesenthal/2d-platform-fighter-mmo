@@ -5,12 +5,12 @@ function form(tilt, fair, dive, start, active, step, fall, pose) {
 }
 export const forms = {
   blade: form(
-    ['Draw cut', 'Step through a long cut. Contact refreshes your dodge.'],
-    ['Falling edge', 'Cut down at the end of the swing to spike.'],
-    ['Point First', 'Drive the blade below you. The first hit spikes.'],
-    42,
-    138,
-    714,
+    ['Draw Cut', 'Plant your feet and cut straight ahead at waist height.'],
+    ['Falling Edge', 'Cut down in front to send a rival outward.'],
+    ['Point First', 'Spike a rival directly below with the early thrust.'],
+    162,
+    115,
+    87,
     0,
     ['wind', 'strike', 'low', 'guard'],
   ),

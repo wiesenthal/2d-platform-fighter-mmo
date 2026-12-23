@@ -9,7 +9,7 @@ const holds = {
     'Vacuum Barrel',
     'Hold after firing. Pull a rival close, release to launch. Aim up for height.',
   ],
-  fork: [0.72, 'Kiln Break', 'Plant the sword. A longer charge erupts more vents in a line.'],
+  fork: [0.96, 'Kiln Break', 'Hold for more vents. At half charge the release absorbs a light hit.'],
   shell: [1.12, 'Furnace Breath', 'Keep breathing fire. Aim up or down, then finish with a flare.'],
   silk: [0.72, 'Crossfire', 'Hold to alternate wrist shots, then spring back with a volley.'],
   arrow: [0.71, 'Canopy Shot', 'Aim up or down while drawing a piercing shot.'],
@@ -27,10 +27,10 @@ const directions = {
     ['Frill Boost', 'Rise into a headbutt. Gain height once before landing.'],
   ],
   fork: [
-    ['Keel lift', 'Cut from the front all the way over your shoulder.'],
-    ['Shin cut', 'Catch their feet, then lift with the edge.'],
-    ['Return blade', 'Swing up and back to clear your landing.'],
-    ['Belfry', 'Cut overhead. A hit lifts you alongside your opponent.'],
+    ['Keel Lift', 'Lift the flat of the blade and hold it overhead.'],
+    ['Shin Cut', 'Clip their feet, then jump after them.'],
+    ['Return Blade', 'Snap the blade behind you for a quick launch.'],
+    ['Belfry', 'Sweep overhead to finish a juggle.'],
   ],
   shell: [
     ['Twin breakers', 'Sweep both sides up toward the shell.'],
@@ -70,11 +70,11 @@ const directions = {
   ],
 }
 // Ground acceleration, air steering, released-jump speed fraction, fast fall
-// speed and directional dodge speed. Distances are in world units at 60 Hz.
+// speed, directional dodge speed and optional air speed. Distances are in world units at 60 Hz.
 // prettier-ignore
 const mobility = {
   frill:    [3680, 1570, 0.65, 1140, 855],
-  fork:     [3820, 1880, 0.67, 1210, 890],
+  fork:     [3120, 1320, 0.66, 1310, 843, 436],
   shell:    [3290, 1520, 0.66, 1290, 825],
   silk:     [5220, 2920, 0.60, 1020, 1030],
   arrow:    [4100, 2310, 0.64, 1110, 940],
@@ -109,7 +109,7 @@ function fighter(name, role, color, stats, style, special, side, low, heavy, kit
   special.sustain = ['frill', 'magnet', 'silk', 'shell'].includes(weapon)
   special.held = [titleHeld, hintHeld]
   const dash = { name: title, hint: info, vx: start, vy: lift, turn: pivot, exitX, exitY, hit }
-  const [accel, drift, hop, fastFall, dodge] = mobility[weapon]
+  const [accel, drift, hop, fastFall, dodge, airSpeed] = mobility[weapon]
   const [upper, sweep, back, juggle] = directions[weapon]
   const discipline = {
     weapon,
@@ -136,7 +136,7 @@ function fighter(name, role, color, stats, style, special, side, low, heavy, kit
     role,
     color,
     height,
-    motion: { accel, drift, hop, fastFall, dodge },
+    motion: { accel, drift, hop, fastFall, dodge, airSpeed },
     speed,
     mass,
     jump,
@@ -224,54 +224,54 @@ export const roster = [
     'Mike',
     'Greatblade • Bell foundry',
     '#ff8354',
-    [120, 407, 1.07, 948, 180, 12, 1.88],
+    [124, 362, 1.18, 896, 180, 12, 1.88],
     [
       'blade',
       'swing',
-      962,
-      1010,
-      13,
+      113,
+      1240,
+      32,
       'Counterweight',
-      'Rise with the greatblade. Press down at the top for a second cut.',
+      'Lift, plunge, then slam on landing. Hold down to drop early.',
     ],
-    shot('Forge Strike', 'Strike the ground to send out a hot cutting wave.', 'quake', 18, 'lift', 862, 0.99),
+    shot('Forge Strike', 'Plant the sword to ignite a vent in front of you.', 'forge', 13, 'lift', 0, 0.39),
     shot(
       'Rail Cut',
-      'Hold Side B, release to cleave. Charge extends your step and blade.',
+      'Hold to dash farther. Release to cut straight across the gap.',
       'cleave',
       14,
       'push',
       0,
       0.177,
-      { melee: true, windup: 0.089, recovery: 0.19, hold: 0.58 },
+      { melee: true, windup: 0.083, recovery: 0.315, hold: 0.7 },
     ),
     shot(
       'Toll Twice',
-      'Time your guard to turn an incoming hit into a heavy riposte.',
-      'pulse',
-      12,
+      'Catch a hit to swing back. Stronger hits power up the counter.',
+      'riposte',
+      13,
       'push',
       0,
-      0.164,
-      { guard: 'reply', windup: 0.253, count: 2 },
+      0.1,
+      { guard: 'reply', melee: true, windup: 0.3, recovery: 0.27 },
     ),
     ['Foundry Edge', 'Carve downward. The outer edge hits harder.', 'push'],
     [
       'fork',
       'Forged in Three',
       [4, 3, 6],
-      'wind strike low upper',
-      'lift',
+      'wind strike kick upper',
+      'push',
       'Bell Arc',
-      'pole',
+      'pendulum',
       'lift',
-      'Scoop from below. Follow the target into the air.',
+      'Sweep under your feet. Land the late hit to set up a juggle.',
       'Iron Filings',
       'cross',
       'Cathedral',
       'Overtone',
-      'Turn your traveling wave into a tall cutting edge.',
-      ['Drawbridge', 'Lunge, then step back and regain dodge.', 1135, 0, 9, -541, 0, 'reset'],
+      'Tap again to send a cutting wave from the last vent.',
+      ['Drawbridge', 'Run into a rising cut. A miss leaves you open.', 490, 0, 6, 65, 0, 'push'],
     ],
   ),
   fighter(

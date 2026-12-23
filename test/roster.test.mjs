@@ -55,7 +55,9 @@ for (const [label, mask] of Object.entries({
         a.ground = -1
         a.y -= 30
       }
+      if (label === 'low' && spec.kit.low.guard === 'reply') battle.input(b, k.left | k.attack, false)
       run(mask, label === 'heavy' ? 32 : 1)
+      battle.input(b, 0)
       run(0, 90)
       if (!b.damage || !a.profile.damage) misses.push(spec.name)
       for (const f of [a, b])

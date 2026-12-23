@@ -2180,14 +2180,16 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
     c.translate(Math.sin((f.y * Math.PI) / 48) * 4, 0)
     c.rotate(0.048 * Math.cos((f.y * Math.PI) / 48))
   }
-  const parts = sample?.parts?.length
-  if (parts) strikeArt(c, sample, f.kind, false)
+  const gear = sample?.bladePose ?? sample
+  const parts = gear?.parts?.length
+  if (parts) strikeArt(c, gear, f.kind, false)
   else if (sample && !sample.lizard) drawStrokes(c, sample, f.kind)
   if (f.inv > 0 && Math.floor(time / 77) % 2) c.globalAlpha = 0.62
   if (f.flash > time) c.filter = 'brightness(3.6)'
   else if (f.warn > 0) c.filter = 'brightness(1.44) saturate(1.7)'
   let sprite = tex
-  if (sample?.sideStep != null && k >= heroArt) sprite = fighterSprite(k - heroArt, 'side', sample.sideStep)
+  if (sample?.sideStep != null && k >= heroArt && !sample.bladePose)
+    sprite = fighterSprite(k - heroArt, 'side', sample.sideStep)
   else if (sample?.step != null && k >= heroArt)
     sprite = fighterSprite(k - heroArt, pose, sample.step, sample)
   else if (k >= heroArt && pose === 'evade')
@@ -2203,7 +2205,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
       c.drawImage(sprite, round(-sw * 0.53), dy, sw, round(h))
     }
   }
-  if (parts) strikeArt(c, sample, f.kind, true)
+  if (parts) strikeArt(c, gear, f.kind, true)
   if (k === heroArt) drawLizard(c, f, posed, time, dy)
   else if (k > heroArt && sample) equipment(c, f.kind, posed, f, time)
   c.filter = 'none'
@@ -2215,7 +2217,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   c.restore()
 }
 
-function previewCamera(stage, sequence) {
+function previewViews(stage, sequence) {
   const views = sequence.map(([row, shots]) => {
     const f = stage.receive({ frames: [row], events: [], shots }, 1)
     const sample = actionFrame(f)
@@ -2232,13 +2234,18 @@ function previewCamera(stage, sequence) {
         bottom = Math.max(bottom, y + b + w, y + d + w)
       }
     }
-    if (sample) include(f.x, f.y, f.face, sample.strokes)
+    if (sample) include(f.x, f.y, f.face, sample.bladePose?.strokes ?? sample.strokes)
     for (const [, k, x, y, face, type, life, delay, radius, , vy, vx] of shots) {
       include(x, y, face, shotTrace(type, radius, life, delay, k, vx, vy))
     }
-    return { l, r, top, bottom, x: f.x, y: f.y - h * 0.48 }
+    return { l, r, top, bottom, x: f.x, y: f.y - h * 0.48, blade: !!sample?.bladePose }
   })
   stage.fighters.clear()
+  return views
+}
+
+function previewCamera(stage, sequence) {
+  const views = previewViews(stage, sequence)
   const min = (key) => Math.min(...views.map((v) => v[key]))
   const max = (key) => Math.max(...views.map((v) => v[key]))
   const l = min('l'),
@@ -2397,13 +2404,26 @@ export function movePreview(canvas, kind, move, settings, sequence, toggleRival)
   }
 }
 
+// Reserve the whole sweep, including the raised blade before contact. Follow
+// the feet on tall jumps rather than shrinking the fighter to fit the jump.
+function bladeCamera(stage, clip, maxScale) {
+  const views = previewViews(stage, clip)
+  if (!views.some((v) => v.blade)) return
+  const l = Math.min(...views.map((v) => v.l)),
+    r = Math.max(...views.map((v) => v.r))
+  const top = Math.min(...views.map((v, i) => v.top - clip[i][0][4]))
+  const bottom = Math.max(...views.map((v, i) => v.bottom - clip[i][0][4]))
+  const scale = Math.min(maxScale, 421 / (r - l), 231 / (bottom - top))
+  return { scale, x: 230 - ((l + r) * scale) / 2, y: 132 - ((bottom + top) * scale) / 2 }
+}
+
 // One clock for the eight previews. Match the scale across each row of
 // fighters and pan only when the lead fighter would leave the card.
 export function comparisonPlayer(ctx, clip, move, kind) {
   const stage = Object.create(Stage.prototype)
   Object.assign(stage, { fighters: new Map(), options: {}, stamp: 0, effects: [] })
   const color = roster[kind].color
-  const scale =
+  const baseScale =
     {
       rise: kind === 0 ? 0.72 : 0.62,
       held: 0.76,
@@ -2417,6 +2437,8 @@ export function comparisonPlayer(ctx, clip, move, kind) {
       low: 0.86,
       downPower: 0.84,
     }[move] ?? 0.93
+  const framing = kind === 1 && bladeCamera(stage, clip, baseScale)
+  const scale = framing?.scale ?? baseScale
   const initial = clip[0][0][4]
   const inAir = aerials.has(move)
   const floor = inAir ? clip.at(-1)[0][4] : initial
@@ -2445,17 +2467,19 @@ export function comparisonPlayer(ctx, clip, move, kind) {
       time = 1000 + (i * 1000) / 60
     const f = stage.receive({ frames: [hero, target], shots, events: [] }, 1)
     const rival = stage.fighters.get(2)
-    const left = start + Math.min(0, 325 - start - f.x * scale) + Math.max(0, 85 - start - f.x * scale)
-    const ground =
-      (inAir
-        ? (move === 'dive' ? 144 : move === 'upAir' ? 220 : 189) - Math.max(0, (f.y - initial) * scale)
-        : move === 'downPower'
-          ? 196
-          : move === 'power'
-            ? 208
-            : move === 'low' || move === 'forwardAir'
-              ? 216
-              : 234) + Math.max(0, (initial - f.y) * scale - 105)
+    const left =
+      framing?.x ?? start + Math.min(0, 325 - start - f.x * scale) + Math.max(0, 85 - start - f.x * scale)
+    const ground = framing
+      ? framing.y + (initial - f.y) * scale
+      : (inAir
+          ? (move === 'dive' ? 144 : move === 'upAir' ? 220 : 189) - Math.max(0, (f.y - initial) * scale)
+          : move === 'downPower'
+            ? 196
+            : move === 'power'
+              ? 208
+              : move === 'low' || move === 'forwardAir'
+                ? 216
+                : 234) + Math.max(0, (initial - f.y) * scale - 105)
     ctx.clearRect(0, 0, 460, 265)
     ctx.save()
     ctx.translate(Math.round(left), Math.round(ground))

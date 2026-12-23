@@ -1,3 +1,4 @@
+import { turningBlade, frontEnd, backStart } from './greatblade.js'
 import { airFrames, groundedFrames } from './commands.js'
 import { roster } from './fighters.js'
 import { moveRows } from './disciplines.js'
@@ -125,11 +126,13 @@ const draw = () => {
               ? 'Ready'
               : age == null
                 ? 'Recovery'
-                : age < wind
-                  ? 'Windup'
-                  : age < wind + active
-                    ? 'Active'
-                    : 'Recovery'
+                : card.twoCuts && turningBlade(age)
+                  ? 'Turning'
+                  : age < wind
+                    ? 'Windup'
+                    : age < wind + active
+                      ? 'Active'
+                      : 'Recovery'
       const label = state + (landing || state === 'Recovery' ? ' ' + remaining + 'f' : '')
       if (card.phase.textContent !== label) {
         card.phase.textContent = label
@@ -212,6 +215,7 @@ async function loadMove(i = 0) {
       card.el.querySelector('strong').textContent = title
       card.el.querySelector('p').textContent = hint
       const timing = airFrames[kind][move] ?? groundedFrames[kind][move]
+      card.twoCuts = kind === 1 && move === 'downPower'
       card.timing = timing
       card.clip = clips[k]
       const details = card.el.querySelector('.frames')
@@ -222,6 +226,7 @@ async function loadMove(i = 0) {
           'Hit ' +
           wind +
           '–' +
+          (card.twoCuts ? frontEnd + ', ' + backStart + '–' : '') +
           (wind + active - 1) +
           '  ·  Total ' +
           (wind + active + recover) +

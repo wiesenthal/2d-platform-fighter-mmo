@@ -64,7 +64,7 @@ test('side inputs can toss behind, spring into the air, grapple or blink', () =>
 test('down specials connect as guards, landing waves, melee or a delayed mine', () => {
   for (const [kind, shape] of [
     'stomp',
-    'pulse',
+    'riposte',
     'wave',
     'orbit',
     'chop',
@@ -75,6 +75,11 @@ test('down specials connect as guards, landing waves, melee or a delayed mine', 
     const { a, b, t, press } = fight(kind, 100)
     let seen = false
     for (let tick = 0; tick < 80; tick++) {
+      if (shape === 'riposte' && tick === 3) {
+        t.face = -1
+        b.input(t, k.attack)
+      }
+      if (shape === 'riposte' && tick === 4) b.input(t, 0)
       press(tick < 8 ? k.down | k.special : 0)
       if (roster[kind].kit.low.melee)
         seen ||= a.attack?.move === 'low' && a.attack.fired && roster[kind].kit.low.pattern === shape

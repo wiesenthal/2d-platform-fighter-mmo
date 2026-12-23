@@ -29,10 +29,16 @@ export function fly(f, style) {
       break
     }
     case 'swing':
-      f.vx = speed * Math.cos((phase * Math.PI) / 2)
-      if (age >= turn && f.mask & keys.down) {
-        f.vx *= 0.28
-        f.vy = 1050
+      // Lift the blade first. Once the weight starts down the dive is committed.
+      if (f.ground >= 0) {
+        f.vx = f.vy = 0
+      } else if (age >= turn || (age >= 13 && (f.mask & keys.down || f.vy > 600))) {
+        f.vx = 0
+        f.vy = 1240
+      } else {
+        f.vx = age < 5 ? 0 : speed
+        if (age < 5) f.vy = age === 0 ? -794 : -110
+        if (age === 5) f.vy = -style.vy
       }
       break
     case 'piston':

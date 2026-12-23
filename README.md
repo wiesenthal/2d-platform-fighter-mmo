@@ -91,6 +91,10 @@ For [King Lizard](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighte
 
 In the air, press J alone for Belly Bump. The chest plates can absorb one light strike from the front during the hit window. Press Down + J to kick both feet below you while continuing along your jump arc. The early kick spikes an airborne rival. [Watch the five aerials together](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=0&group=Air) and toggle Hitboxes to see the reach.
 
+For [Mike](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=1&group=Air), tap Space, press J near the top of the hop and let the sword pass under your feet. As you land, press Space + ↑ + J to catch the rival overhead. Starting the swing on the way up gives the rival time to dodge. Down tilt and a down throw also set up the jump. Back air is the fast finisher behind you. Aim the first half of down air directly above your rival to spike.
+
+[Mike’s specials](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=1&group=Specials) reward timing. Tap B to ignite one vent or hold to light up a row. From half charge, the release absorbs one light strike from the front. Press B again while a vent burns to send a cutting wave from the far end. Hold Side + B and release to cross a gap. Up + B lifts and drops the blade, then hits as you land. Hold down after takeoff for an early plunge. Down + B needs an incoming blow. A missed counter leaves Mike exposed.
+
 You can [short hop](https://www.ssbwiki.com/Short_hop) by releasing jump in the first four frames. Press Jump and Attack together to start a short aerial out of shield. Up + B and Up + I also work directly out of a shield. A [fast fall](https://www.ssbwiki.com/Fast_fall) requires a fresh down press on descent. Down + Jump still drops through a platform.
 
 An [air dodge](https://www.ssbwiki.com/Air_dodge) without a direction stays in place and recovers in 20 frames. Aim to travel and recover in 31 frames. Touching down during the dodge costs ten frames of landing recovery. You normally get one dodge per jump sequence. Landing, taking a hit or earning a fighter-specific dodge refresh restores the option. The cooldown still applies after a hit.
@@ -116,7 +120,7 @@ All four directions of B have separate cooldowns. K also works for every special
 | Robutt | Electrodes | Reverse Gear | Scout Pair | Arc Weld | Scrap Burst | Rotor Guard | Rolling Dynamo | Centrifuge | Altitude Lock | Magnetic Field |
 | Captain Man | Relay Rush | Overtake | Redline | Afterburn Punch | Hairpin | Slipstream | Starting Blocks | Slip Kick | Tailwind | Photo Finish |
 
-Try Up + B with Mike, Sexa and Captain Man. Mike swings out and back, Sexa weaves up through a narrow space and Captain Man glides across a large gap. Hold a direction for a moment, then press J for a tilt. Archera hits hardest with the tip. Troll hits twice if the rival stays close. Sexa throws them behind her.
+Try Up + B with Mike, Sexa and Captain Man. Mike rises and drops straight down, Sexa weaves up through a narrow space and Captain Man glides across a large gap. Hold a direction for a moment, then press J for a tilt. Archera hits hardest with the tip. Troll hits twice if the rival stays close. Sexa throws them behind her.
 
 ### Matchups and references
 
@@ -127,7 +131,7 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 | Fighter | Role reference | Speed | Mass | Reach | How to play |
 | --- | --- | ---: | ---: | ---: | --- |
 | King Lizard | [King K. Rool](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29) | 385 | 1.29 | 148 | Fire a cannonball, draw the opponent into the barrel, then launch them upward. Chase with the jetpack or stomp when they land. |
-| Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 407 | 1.07 | 180 | Hold Side + B to charge a longer cleave, then release B. Turn a ground wave into an upward strike when the opponent jumps. |
+| Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 362 | 1.18 | 180 | Land a falling neutral air, down tilt or down throw. Jump after the rival with up air. Watch for a dodge if you start the swing early. |
 | Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Hold B and angle your fire up or down. Steer Side + B during the grab to throw a rival behind you. The heaviest fighter in the roster. |
 | Sexa | [Bayonetta](https://www.ssbwiki.com/Bayonetta_%28SSBU%29) | 482 | 0.86 | 121 | Chain small hits in the air. Rebound off the opponent and weave sideways on recovery. |
 | Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 382 | 1.02 | 175 | Keep opponents at spear-tip distance. Split a bolt in flight, aim a charged arrow, or grapple forward. |
@@ -135,9 +139,9 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 | Robutt | [R.O.B.](https://www.ssbwiki.com/R.O.B._%28SSBU%29) | 393 | 1.13 | 127 | Steer in the air and control the ground with two homing drones. Time their detonation at a choke point. |
 | Captain Man | [Captain Falcon](https://www.ssbwiki.com/Captain_Falcon_%28SSBU%29) | 558 | 0.99 | 119 | Close the gap at a sprint and reverse into a kick when the opponent chases. The fastest runner. |
 
-With Side + B, each fighter has a different way to control space. King Lizard can curve a returning crown. Mike holds B to extend his cut. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera chases with a hook. Troll roots in place and can crush an airborne target. Robutt spins to reflect incoming shots. Captain Man crosses a gap and vaults on contact.
+With Side + B, each fighter has a different way to control space. King Lizard can curve a returning crown. Mike charges to travel farther and brakes on contact. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera chases with a hook. Troll roots in place and can crush an airborne target. Robutt spins to reflect incoming shots. Captain Man crosses a gap and vaults on contact.
 
-Down + B gives every fighter a different way to deal with pressure. King Lizard lifts a foot for a stomp that hits on landing. Mike retaliates immediately with a stronger ring. Sexa moves through her attacker and slows them. Turtle Lord dives and only makes waves on landing. Archera commits to a long overhead strike, Troll slides low, Robutt rolls a mine along the ground and Captain Man dives diagonally from the air.
+Down + B gives every fighter a different way to deal with pressure. King Lizard lifts a foot for a stomp that hits on landing. Mike swings toward his attacker, hitting harder after a stronger blow. Sexa moves through her attacker and slows them. Turtle Lord dives and only makes waves on landing. Archera commits to a long overhead strike, Troll slides low, Robutt rolls a mine along the ground and Captain Man dives diagonally from the air.
 
 To practice throws, get close and press U. A fresh attack while holding your rival adds one pummel for 2–5% damage and keeps you committed nine frames longer. A third fighter can still interrupt. Aim after making contact. A back throw sends your opponent past your shoulder. Try it with Troll or Turtle Lord. For a follow-up in the air, throw upward with Sexa or Captain Man. King Lizard's down throw keeps the rival close, and Robutt's slows them. A hit on either fighter breaks the grip.
 

@@ -42,12 +42,18 @@ export function castArt(battle, f, attack, art) {
         s.x = x + face * 125
         s.y = f.y - 63
         break
-      case 'kiln':
-        s.x = x + face * (77 + i * art.spacing)
-        s.y = (battle.floor(s.x, f.y)[0]?.[2] ?? f.y) - 6
+      case 'forge':
+      case 'kiln': {
+        s.x = x + face * (88 + i * (art.spacing ?? 0))
+        const floor = battle.floor(s.x, f.y)[0]?.[2]
+        // An airborne ignition cannot jump to another floor. One contact per
+        // opponent across the whole row keeps adjacent vents from stacking.
+        s.y = (Math.abs(floor - f.y) < 48 ? floor : f.y) - 6
+        if (i) s.hit = battle.shots.at(-1).hit
         s.delay = 0.071 * i
         s.radius = 51
         break
+      }
       case 'ember':
       case 'flare':
         s.x = x + face * 43

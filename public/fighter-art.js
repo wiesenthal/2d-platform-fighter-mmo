@@ -250,7 +250,11 @@ const sequences = new Map()
 export function fighterSprite(k, pose, step = 0, action = null) {
   const bank = action ? sequences : sheets
   const code =
-    k + '/' + (action ? action.move : pose) + '/' + (action?.grip ? action.grip + action.gripFrame : step)
+    k +
+    '/' +
+    (action ? action.move : pose) +
+    '/' +
+    (action?.bladePose ? action.joints.join(',') : action?.grip ? action.grip + action.gripFrame : step)
   if (bank.has(code)) return bank.get(code)
   const image = document.createElement('canvas')
   image.width = 184
@@ -457,6 +461,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
       front &&
       k === 1 &&
       !['special', 'follow', 'low', 'grab'].includes(action?.move) &&
+      !action?.bladePose &&
       !action?.strokes.length &&
       !(pose === 'side' && step >= 4 && step <= 12)
     ) {

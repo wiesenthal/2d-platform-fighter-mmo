@@ -94,6 +94,23 @@ export function gripPose(s, kind, a, weapon) {
     to[0] -= turn * 21
     to[8] -= turn * 22
     to[5] -= turn * 14
+    if (a.grip === 'forward' || rear) {
+      const direction = rear ? -1 : 1
+      to[0] -= direction * 11 * shove
+      to[2] -= direction * 35 * shove
+      to[4] -= direction * 36 * shove
+      const foot = rear ? 8 : 6
+      to[foot] = direction * (24 + 48 * shove)
+      to[foot + 1] = 5 + 56 * shove
+    } else if (slam) {
+      to[0] += 17 * shove
+      to[1] -= 9 * shove
+      to[3] -= 21 * shove
+      to[5] -= 17 * shove
+    } else {
+      to[7] += 36 * shove
+      to[6] += 27 * shove
+    }
   }
   if (kind === 2) {
     to[1] -= turn * 16
@@ -130,7 +147,7 @@ export function gripPose(s, kind, a, weapon) {
     to[8] -= turn * 27
     to[9] += 26 * turn
   }
-  if (rear && p > 0.72) to[8] = -37
+  if (rear && p > 0.72 && kind !== 1) to[8] = -37
   const reach = [9, -9, 62, 48, 53, 41, 24, 4, -21, 4]
   s.joints = to.map((v, j) => Math.round(reach[j] * (1 - t) + t * v))
   s.grip = a.grip

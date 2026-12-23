@@ -93,7 +93,7 @@ export function gamepadMask(pad) {
 // prettier-ignore
 export const groundedFrames = [
  {tilt:[9,5,8],upTilt:[5,9,10],sweep:[4,9,10],dashAttack:[4,12,9],power:[5,9,15],upPower:[6,11,16],downPower:[6,14,15]},
- {tilt:[6,10,11],upTilt:[7,13,13],sweep:[5,8,12],dashAttack:[4,13,12],power:[11,11,19],upPower:[10,15,18],downPower:[6,15,16]},
+ {tilt:[10,7,17],upTilt:[9,12,16],sweep:[6,6,8],dashAttack:[11,10,23],power:[24,10,26],upPower:[17,13,21],downPower:[8,19,20]},
  {tilt:[8,12,14],upTilt:[7,11,16],sweep:[7,9,13],dashAttack:[5,14,16],power:[12,10,22],upPower:[9,14,17],downPower:[11,12,18]},
  {tilt:[3,10,8],upTilt:[4,10,7],sweep:[4,9,7],dashAttack:[3,10,9],power:[8,10,15],upPower:[7,12,13],downPower:[6,14,15]},
  {tilt:[5,10,14],upTilt:[6,9,12],sweep:[6,8,13],dashAttack:[4,9,14],power:[11,12,18],upPower:[10,13,17],downPower:[9,15,21]},
@@ -110,7 +110,7 @@ export function totalFrames([start, active, recovery]) {
 export const airFrames = [
  //             neutral           forward            back               up                 down
  {aerial:[8,19,13,10],forwardAir:[11,10,21,13],backAir:[13,9,25,17],upAir:[9,8,26,16],dive:[14,10,24,18]},
- {aerial:[5,13,19,11],forwardAir:[5,12,22,15],backAir:[8,8,16,10],upAir:[7,10,19,13],dive:[7,14,24,18]},
+ {aerial:[9,17,17,7],forwardAir:[12,9,23,14],backAir:[6,6,19,10],upAir:[10,11,22,13],dive:[15,9,25,19]},
  {aerial:[6,15,17,13],forwardAir:[8,11,18,13],backAir:[9,7,25,19],upAir:[8,9,22,16],dive:[8,19,25,21]},
  {aerial:[4,15,10,8],forwardAir:[5,10,10,8],backAir:[6,8,13,11],upAir:[4,11,10,9],dive:[6,15,15,13]},
  {aerial:[5,17,12,10],forwardAir:[6,11,19,13],backAir:[9,10,22,15],upAir:[6,12,16,12],dive:[9,13,24,20]},

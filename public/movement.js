@@ -379,8 +379,8 @@ export class Movement {
       f.lock = (forward ? 0.34 : 0.275) * kind.mass
       duration = forward ? 0.177 : 0.145
       delay = 0.016 * (move === 'backAir' ? beats[0] : beats[1] + 1)
-      if (forward) f.vx += f.face * 160
-      if (move === 'upAir') {
+      if (forward && kind.style.form !== 'blade') f.vx += f.face * 160
+      if (move === 'upAir' && kind.style.form !== 'blade') {
         f.vy = Math.min(f.vy, 45)
         if (kind.discipline.weapon === 'frill' && !f.frillUsed) {
           f.vy = Math.min(f.vy, -396)
@@ -403,10 +403,6 @@ export class Movement {
           break
         case 'drop':
           f.vx = f.face * 281
-          break
-        case 'pole':
-          f.vy = -102
-          f.vx = f.face * 271
           break
         case 'bound':
           f.vx = f.face * 320
@@ -530,6 +526,12 @@ export class Movement {
       duration = Math.max(0.27, Math.round(((kind.style.turn + 6) * 1000) / 60) / 1000)
       f.lock = duration + 0.09
       delay = 0
+      if (kind.style.path === 'swing') {
+        delay = 0.05
+        duration = 2.5 // Upper bound for a descent into a ravine. The landing cuts this short.
+        f.lock = duration + 0.36
+        f.jumps = f.jumpGrace = 0
+      }
     }
     const pace = setPace(f, move, kind)
     if (pace) [delay, duration] = pace
@@ -608,9 +610,19 @@ export class Movement {
         f.face = atk.face = horizontal(f.mask) || atk.face
       }
       atk.charging = false
+      if (draw?.pattern === 'forge') {
+        // Give the release a visible windup, even after a long hold.
+        atk.age = 0
+        f.lock = atk.delay + atk.duration + 0.21
+      }
       if (smashes.has(atk.move) && !f.bot) f.lock = totalFrames(groundedFrames[f.kind][atk.move]) / 60
       else if (!draw?.hold) f.lock = Math.max(0.31 + atk.charge * 0.12, atk.delay + atk.duration + 0.05)
-      f.vx = atk.move === 'power' ? atk.face * (360 + atk.charge * 460) : 0
+      f.vx = atk.move === 'power' && spec.style.form !== 'blade' ? atk.face * (360 + atk.charge * 460) : 0
+    }
+    if (atk.move === 'side' && spec.kit.side.pattern === 'cleave' && !atk.age) {
+      // Charge buys travel time. The cutting edge always has the same length.
+      atk.duration = (6 + Math.round(12 * atk.charge)) * dt
+      f.lock = atk.delay + atk.duration + spec.kit.side.recovery
     }
     atk.age += dt
     if (atk.move === 'rise' && spec.style.path === 'jets') {
@@ -674,7 +686,7 @@ export class Movement {
       if (special && !f.bot) {
         f.followTime = 1.2
       }
-      if (!atk.primed)
+      if (!atk.primed && (art?.guard !== 'reply' || atk.reacted))
         this.emit('swing', f.id, move, r(f.x), r(f.y), face, smashes.has(move) ? atk.charge : f.combo)
       if (projectile && (!atk.primed || atk.charge >= 0.99)) this.cast(f, atk)
       if (strike) {
@@ -689,7 +701,7 @@ export class Movement {
           f.vx = face * 1040
           if (f.ground < 0) f.vy = 970
         }
-        if (pattern === 'cleave') f.vx = face * (456 + 880 * atk.charge)
+        if (pattern === 'cleave') f.vx = face * (950 + 815 * atk.charge)
         if (pattern === 'throw') f.vx = face * 240
         if (pattern === 'vaultKick') {
           f.vx = face * 992
@@ -902,8 +914,10 @@ export class Movement {
         f.vx = approach(f.vx, 0, 145)
         if (!fired && age > 0.14) f.inv = dt * 2
       } else if (style === 'vaultKick' && fired) f.vx *= 0.969
-      else if (style === 'cleave' && fired && age < delay + 0.115) f.vx *= 0.954
-      else f.vx = approach(f.vx, 0, 79)
+      else if (style === 'cleave' && fired) {
+        if (f.attack.hit.size || age + dt > delay + f.attack.duration) f.vx = 0
+        else if (f.ground < 0) f.vy = -1900 * dt
+      } else f.vx = approach(f.vx, 0, 79)
     } else if (f.attack?.move === 'rise') fly(f, spec.style)
     else if (
       !f.dash &&
@@ -911,10 +925,13 @@ export class Movement {
       f.attack?.move !== 'dashAttack' &&
       f.attack?.move !== 'sweep'
     ) {
+      const topSpeed = !ai && f.ground < 0 ? (spec.motion.airSpeed ?? spec.speed) : spec.speed
       const speed =
-        spec.speed * (ai ? (f.boss ? 0.82 : f.lastHit || f.beast ? 0.61 : 0.28) : 1) * (f.slow ? 0.51 : 1)
+        topSpeed * (ai ? (f.boss ? 0.82 : f.lastHit || f.beast ? 0.61 : 0.28) : 1) * (f.slow ? 0.51 : 1)
+      const planted =
+        f.attack?.charging || (spec.style.form === 'blade' && f.attack && smashes.has(f.attack.move))
       const control =
-        f.attack?.charging && f.ground >= 0 ? 0 : f.lock && f.ground >= 0 ? 0.5 : mask & keys.soft ? 0.55 : 1
+        planted && f.ground >= 0 ? 0 : f.lock && f.ground >= 0 ? 0.5 : mask & keys.soft ? 0.55 : 1
       const accel = ai ? (f.ground >= 0 ? 4000 : 2120) : f.ground >= 0 ? spec.motion.accel : spec.motion.drift
       f.vx = approach(f.vx, speed * dir * control, accel * dt)
     }
@@ -933,7 +950,6 @@ export class Movement {
       const elapsed = Math.round((f.attack.age - f.attack.delay) * 60)
       if (flight === 'float' && elapsed < 9) f.vy = -1900 * dt
       if (flight === 'swoop' && elapsed === 3) f.vy = 580
-      if (flight === 'pole' && elapsed === 4) f.vy = -510
     }
     f.x += f.vx * dt
     if (f.ground >= 0 && (f.x < f.path[0] || f.x > f.path[1])) {
@@ -1000,10 +1016,20 @@ export class Movement {
               f.landing = f.lock = 10 * dt
             }
             f.path = platform
+            if (f.attack?.move === 'rise' && spec.style.path === 'swing') {
+              // The floor, including a high platform, determines the impact frame.
+              const a = f.attack
+              a.duration = Math.ceil((a.age + 5 * dt - a.delay) * 1000) / 1000
+              f.lock = 19 * dt
+              f.vx = 0
+            }
             if (aerials.has(f.attack?.move)) {
               f.landing = f.lock = landingFrames(f.kind, f.attack.move, f.attack.age + dt) / 60
               f.attack = null
-              if (f.queue & (keys.attack | keys.power)) f.queue = f.buffer = 0
+              // A fresh jump chord can link out of Mike's landing. Holding
+              // attack through touchdown still cannot start a grounded jab.
+              const link = spec.style.form === 'blade' && f.queue & keys.jump
+              if (!link && f.queue & (keys.attack | keys.power)) f.queue = f.buffer = 0
             }
             f.riseCd = 0
           }

@@ -8,10 +8,10 @@ export const throws = {
     down: ['Sand Press', 'Pin them low long enough to line up a clap.', 175, 109, -2],
   },
   fork: {
-    forward: ['Bell Ringer', 'Shove with the guard. The blow refreshes your dodge.', 1.51, 202, 1],
-    back: ['Crossbeam', 'Pivot behind the blade and reset your distance.', 1.78, 126, 2],
-    up: ['High Anvil', 'Toss nearly straight up for an overhead cut.', 0.035, 757, 1],
-    down: ['Pommel Check', 'Bounce them off the guard for a low follow-up.', 122, 370, -1],
+    forward: ['Bell Ringer', 'Kick them forward to reset your spacing.', 1.72, 242, 1],
+    back: ['Crossbeam', 'Pivot and boot them behind you.', 1.92, 166, 2],
+    up: ['High Anvil', 'Toss nearly straight up for an overhead cut.', 0.12, 574, 1],
+    down: ['Pommel Check', 'Bounce them into reach for a jump attack.', 116, 537, -3],
   },
   shell: {
     forward: ['Undercurrent', 'Drive them away with a low shell check.', 1.97, 70, 2],
@@ -83,7 +83,7 @@ export function launchThrow(f, b, face, dir, force, weapon) {
   if (low) {
     b.stun = {
       frill: 0.432,
-      fork: 0.343,
+      fork: 0.405,
       shell: 0.453,
       silk: 0.315,
       arrow: 0.359,
@@ -101,8 +101,11 @@ export function launchThrow(f, b, face, dir, force, weapon) {
       }
       break
     case 'fork':
-      if (dir === 'forward') f.dashCd = 0
-      if (dir === 'back') f.vx = -face * 350
+      if (dir === 'up') {
+        f.lock = 0.13
+        b.stun = 0.4
+      }
+      if (dir === 'back') f.vx = -face * 138
       break
     case 'shell':
       if (low) f.lock = 0.162

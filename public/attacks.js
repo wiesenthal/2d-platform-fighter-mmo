@@ -56,15 +56,6 @@ export function strike(s, weapon, charge) {
   const m = move
   switch (weapon) {
     case 'fork': {
-      // A long, two-handed blade. The guard and the point describe separate arcs.
-      const blade = (a, len, h = 57, x = 10, r = 16) => {
-        const u = Math.cos(a),
-          v = Math.sin(a)
-        const X = x + u * 26,
-          Y = h + v * 26
-        tool('blade', X, Y, x + u * len, h + v * len, r)
-        tool('hilt', X - 14 * v, Y + 14 * u, X + 14 * v, Y - 14 * u, 6)
-      }
       switch (m) {
         case 'jab1':
           tool('pommel', 14, 51, 66 + 20 * wave, 51 - 8 * t, 16)
@@ -72,59 +63,6 @@ export function strike(s, weapon, charge) {
         case 'jab2':
           tool('boot', 3, 31, 68 + 27 * wave, 28 + 36 * t, 15)
           tool('hilt', 22, 50, 48, 68 - 8 * t, 10)
-          break
-        case 'jab3':
-          blade(-0.23 + 1.18 * t, 131 + 47 * wave, 42)
-          break
-        case 'tilt':
-          blade(0.22 - 0.42 * t, 145 + 46 * wave, 54)
-          break
-        case 'upTilt':
-          blade(0.04 + pi * 0.99 * t, 128 + 44 * wave, 47)
-          break
-        case 'sweep':
-          blade(-0.03 + 0.28 * t * t, 120 + 52 * wave, 15, 7, 12)
-          break
-        case 'dashAttack':
-          blade(-0.29 + 1.89 * t, 127 + 33 * wave, 49, 4, 20)
-          break
-        case 'aerial':
-          blade(-0.43 + pi * 1.27 * t, 142 + 13 * wave, 61, 2)
-          break
-        case 'forwardAir':
-          blade(1.26 - 2.07 * t, 162 + 24 * wave, 63)
-          break
-        case 'backAir':
-          blade(pi + 0.41 - 1.31 * t, 134 + 52 * wave, 58, -13, 19)
-          break
-        case 'upAir':
-          blade(0.38 + 2.49 * t, 154 - 19 * wave, 74, 0, 20)
-          break
-        case 'dive':
-          blade(-1.35 - 0.34 * t, 111 + 66 * wave, 30, 5, 18)
-          break
-        case 'power':
-          blade(1.38 - 1.56 * Math.pow(t, 0.81), 207 * length, 48, 10, 24)
-          break
-        case 'upPower':
-          blade(-0.13 + 3.45 * t, 193 * length, 53, 0, 22)
-          break
-        case 'downPower': {
-          const q = t < 0.5 ? t * 2 : (t - 0.5) * 2
-          blade(
-            t < 0.5 ? -0.02 + 0.24 * q : pi - 0.22 + 0.21 * q,
-            (151 + 35 * Math.sin(q * pi)) * length,
-            21,
-            0,
-            18,
-          )
-          break
-        }
-        case 'side':
-          blade(-0.27 + 1.45 * t, 154 * length + 89 * charge, 48, 9, 21)
-          break
-        case 'rise':
-          blade(-0.29 + 4.39 * t, 156 + 39 * wave, 42, 2, 20)
           break
         default:
           return false

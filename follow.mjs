@@ -10,7 +10,7 @@ export function castFollow(battle, f, a) {
   const face = a.face
   const own = (s) => s.owner === id && s.kind === kind && s.neutral
   const live = battle.shots.filter(own)
-  const lead = live[0]
+  const lead = weapon === 'fork' ? live.at(-1) : live[0]
   const aim = lead?.x ?? x + face * 139
   const height = lead ? lead.y + 46 : y
   const ground = (at) => battle.floor(at, y)[0]?.[2] ?? y
@@ -35,7 +35,7 @@ export function castFollow(battle, f, a) {
       emit('spout', 12, 'lift', 615, 0.39, { count: 3, spacing: 82 }, aim - 152 * face, ground(aim))
       break
     case 'fork':
-      emit('lance', 17, 'sky', 692, 0.5, { pierce: true }, aim - 37 * face, ground(aim))
+      emit('lance', 17, 'sky', 692, 0.5, { pierce: true }, aim - 37 * face, lead ? lead.y + 6 : y)
       break
     case 'shell':
       burst(x, y + 14, 172, 20, 'spike')
