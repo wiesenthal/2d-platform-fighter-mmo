@@ -23,8 +23,8 @@ const wrap = new Set([
 ])
 const finish = new Set(['blade', 'cleaver', 'knuckle', 'scale', 'skate', 'axe', 'jet', 'heel', 'point'])
 // The plates rotate inside the spines. All dimensions come from the shell capsule.
-function shell(c, t) {
-  c.rotate(-t * 1.5 * tau)
+function shell(c, rotation) {
+  c.rotate(-rotation)
   disk(c, 0, 0, 20, ink)
   disk(c, 0, 0, 18.7, '#eef5ad')
   disk(c, 0, 0, 16.8, '#103c53')
@@ -38,13 +38,26 @@ function shell(c, t) {
   poly(c, '#9bf3af', [-5, 0, 0, -6, 5, 0, 0, 5])
   poly(c, cream, [-5, 0, 0, -6, 0, -1, 0, 5])
 }
-function piece(c, part, L, t, k) {
+function piece(c, part, L, t, k, rotation) {
   const p = (color, path, stroke = ink, width = 4) => poly(c, color, path, stroke, width)
   const wave = Math.sin(t * pi),
     flash = t < 0.24 ? cream : amber
   switch (part) {
     case 'reef':
-      shell(c, t)
+      shell(c, rotation ?? t * 1.5 * tau)
+      break
+    case 'fin':
+      p('#195766', [-8, -14, L + 7, -17, L + 16, -9, L + 13, 12, L - 1, 17, -10, 9])
+      poly(c, '#49d3b6', [-5, -12, L + 6, -14, L + 9, -6, L - 3, 1, -7, 3])
+      box(c, L - 5, -14, 6, 28, amber)
+      for (let j = -1; j <= 1; j++) p(cream, [L + 5, j * 9 - 4, L + 20, j * 10, L + 5, j * 9 + 4], ink, 2)
+      break
+    case 'crest':
+      p('#175267', [-6, -17, L + 5, -19, L + 14, -9, L + 16, 0, L + 14, 9, L + 5, 19, -6, 17, 0, 0])
+      poly(c, '#3fbe9e', [0, -15, L + 4, -15, L + 12, -6, L + 10, 8, L - 4, 3])
+      p(amber, [L - 5, 0, L + 7, -10, L + 21, 0, L + 7, 10], ink, 2)
+      poly(c, mint, [L - 1, 0, L + 7, -6, L + 16, 0, L + 7, 6])
+      spark(c, L + 9, -2, 5, cream)
       break
     case 'cleaver':
     case 'blade': {
@@ -259,7 +272,7 @@ export function strikeArt(c, s, k, front) {
     c.translate(x, y)
     c.rotate(Math.atan2(v - y, u - x))
     c.scale(factor, factor)
-    piece(c, part, Math.hypot(u - x, v - y) / factor, s.t, k)
+    piece(c, part, Math.hypot(u - x, v - y) / factor, s.t, k, s.rotation)
     c.restore()
   }
 }

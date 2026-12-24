@@ -3,34 +3,34 @@ import { castFollow } from './follow.mjs'
 import { castArt, advanceArt } from './arts.mjs'
 import { roster, step } from './public/world.js'
 
+// A stream loses reach with each pulse. Heat survives a release and cools
+// on simulation time, so repeated short bursts also have a cost.
+function breathe(battle, f, a, first) {
+  const art = roster[f.kind].kit.special
+  const heat = (f.breathHeat || 0) / art.coolTime
+  return castArt(battle, f, a, {
+    pattern: art.pattern,
+    damage: Math.max(1, Math.round((first ? art.damage : art.damage / 2) * (1 - 0.64 * heat))),
+    effect: art.effect,
+    speed: art.speed - 365 * heat,
+    life: art.life - 0.196 * heat,
+    vy: 49 + 449 * vertical(f.mask),
+  })
+}
 export function cast(battle, f, a) {
   if (a.move === 'channel') {
-    const breath = f.kind === 2
+    if (f.kind === 2) return breathe(battle, f, a, false)
     const angle = vertical(f.mask)
-    const offset = breath ? 0 : a.beat % 2 ? 13 : -13
-    return castArt(
-      battle,
-      f,
-      a,
-      breath
-        ? {
-            pattern: 'ember',
-            damage: 4,
-            effect: 'tap',
-            speed: 815 - 155 * a.charge,
-            life: 0.396,
-            vy: 85 + 420 * angle,
-          }
-        : {
-            pattern: 'needle',
-            damage: 3,
-            effect: 'tap',
-            speed: 1280,
-            life: 0.43,
-            offset,
-            vy: angle * 510 - offset * 4,
-          },
-    )
+    const offset = a.beat % 2 ? 13 : -13
+    return castArt(battle, f, a, {
+      pattern: 'needle',
+      damage: 3,
+      effect: 'tap',
+      speed: 1280,
+      life: 0.43,
+      offset,
+      vy: angle * 510 - offset * 4,
+    })
   }
   if (a.move === 'intake')
     return castArt(battle, f, a, { pattern: 'intake', damage: 15, speed: 0, life: 0.91, effect: 'push' })
@@ -63,8 +63,17 @@ export function cast(battle, f, a) {
         })
       return
     case 'shell':
-      if (full) return extra('flare', 7, 'push', 868, 0.37, { count: 3, vy: vertical(f.mask) * 390 + 85 })
-      return castArt(battle, f, a, { ...art, vy: 92 })
+      if (full)
+        return castArt(battle, f, a, {
+          pattern: 'flare',
+          damage: 5,
+          effect: 'push',
+          speed: 587,
+          life: 0.237,
+          count: 3,
+          vy: vertical(f.mask) * 390 + 49,
+        })
+      return breathe(battle, f, a, true)
     case 'silk':
       if (full)
         return castArt(battle, f, a, {

@@ -19,7 +19,7 @@ export const groundPatterns = {
   cross: 'Cut low in front, then hit harder behind you.',
   fault: 'Smash the floor. Two cracks spread outward.',
   inward: 'Pull both sides toward you.',
-  split: 'Strike both sides together.',
+  rake: 'Rake low in front. The return swipe hits harder behind you.',
   garden: 'Grow spikes from the floor.',
   late: 'A second wave reaches farther.',
   reverse: 'Sweep behind you before turning forward.',
@@ -28,7 +28,7 @@ export const groundPatterns = {
 const overhead = {
   frill: 'Rise with your frill. The late slam hits in front.',
   fork: 'Cut in one long arc from the ground over your shoulder.',
-  shell: 'Wind into a rising shell. The spines reach above the roll.',
+  shell: 'Brace under a jump. The rising shell hits hardest on the way up.',
   silk: 'Cross both threads. The opening is wider than the finish.',
   arrow: 'Sweep a broad axe over your head. Catch them at the crest.',
   stone: 'Punch straight up. A shorter spike guards your back.',
@@ -48,7 +48,12 @@ export function moveRows(f) {
       ['↓ B', ...f.low, 'low'],
     ],
     Ground: [
-      ['J', d.combo, 'Hold for three hits. ' + outcome[d.finish], 'attack'],
+      [
+        'J',
+        d.combo,
+        (d.beats.length === 2 ? 'Hold for two punches. ' : 'Hold for three hits. ') + outcome[d.finish],
+        'attack',
+      ],
       ['U', 'Grab', 'Press Grab or U at close range. Aim during the grab to throw.', 'grab'],
       ['← → J', ...form.tilt, 'tilt'],
       ['↑ J', ...d.upper, 'upTilt'],

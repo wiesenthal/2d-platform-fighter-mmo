@@ -129,6 +129,7 @@ test('different forms change spacing, hit count and launches with identical cont
   }
   const long = duel(4, 'tilt', Math.ceil(roster[4].reach * 1.46))[0]
   assert(long.damage > side(4)[0].damage && long.vx > side(4)[0].vx)
-  assert(duel(2, 'forwardAir')[0].vy > 900)
+  const swipe = duel(2, 'forwardAir')[0]
+  assert(swipe.vy < 0 && swipe.vx > 220)
   assert(duel(7, 'forwardAir')[0].selfY < -600)
 })

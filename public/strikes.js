@@ -15,9 +15,9 @@ export const forms = {
     ['wind', 'strike', 'low', 'guard'],
   ),
   maul: form(
-    ['Tide flip', 'Swing up slowly to throw a rival overhead.'],
-    ['Pile driver', 'Hammer airborne rivals straight down.'],
-    ['Crater drop', 'Drop shell-first onto the target.'],
+    ['Breakwater', 'Brace against a light hit and drive your fist straight out.'],
+    ['Riptide', 'Sweep a wide arc in front to push rivals away.'],
+    ['Crater Drop', 'Pause, then dive. Catch a rival underneath you early to spike.'],
     125,
     193,
     114,
@@ -101,12 +101,12 @@ export function setPace(f, move, spec) {
   }
   if (move === 'dive' && style.fall) {
     // A rising hop needs room for the windup before the feet turn downward.
-    if (f.vy >= -115) f.vy = style.fall
+    if (form === 'maul') f.vy = Math.min(-120, f.vy * 0.38)
+    else if (f.vy >= -115) f.vy = style.fall
   }
   if (move === 'forwardAir') {
-    const speed = { claw: 340, lance: 725, talon: 588, maul: 0 }[form]
+    const speed = { claw: 340, lance: 725, talon: 588 }[form]
     if (speed !== undefined) f.vx = speed * f.face
-    if (form === 'maul') f.vy = Math.min(0, f.vy)
     const delay = form === 'maul' ? 0.127 : form === 'fist' ? 0.038 : style.start / 1000
     return [delay, 0.177]
   }

@@ -21,11 +21,11 @@ export function shellRoll(s) {
       r = 55
       break
     case 'dive':
-      h = 21 - 18 * wave
+      h = 35 - 19 * wave
       r = 54
       break
     case 'upPower':
-      h = 82 + 44 * wave
+      h = 53 + 70 * wave
       r = 63 * (1 + s.power * 0.25)
       break
     case 'rise':
@@ -33,6 +33,7 @@ export function shellRoll(s) {
       r = 64
       break
     case 'low':
+      if (s.beat === 1) return
       h = 33
       r = 61
       break
@@ -70,6 +71,9 @@ export function strike(s, weapon, charge) {
       break
     }
     case 'shell': {
+      const pose = (...values) => {
+        s.joints = values.map(Math.round)
+      }
       const rake = (x, h, angle, len, r = 20) => {
         const u = Math.cos(angle),
           v = Math.sin(angle)
@@ -84,72 +88,130 @@ export function strike(s, weapon, charge) {
         const [, Y, , , r] = s.roll,
           h = s.dy - Y
         hit('reef', 0, h, r)
+        s.rotation = m === 'low' ? s.tick * 0.35 : m === 'rise' ? t * 5 * pi : 3 * pi * t
         for (let j = 0; j < 6; j++) {
-          const a = (j / 3 + 3 * t) * pi
+          const a = (j / 3) * pi + s.rotation
           swing('spur', Math.cos(a) * r * 0.71, h + Math.sin(a) * r * 0.71, a, r * 0.44, 11)
         }
       }
       switch (m) {
         case 'jab1':
-          rake(8, 63, 0.35 - 0.51 * t, 62 + 14 * wave)
+          pose(8, -6, 44 + 15 * wave, 48 + 7 * turn, -15, 55, 26, 4, -18, 4)
+          rake(13, 65, 0.22 - 0.41 * t, 49 + 22 * wave, 18)
           break
         case 'jab2':
-          rake(6, 49, -0.25 + 0.72 * t, 65 + 17 * wave)
+          pose(14, -10 + 8 * t, 16, 43, 49 + 14 * wave, 33 + 38 * t, 32, 4, -24, 4)
+          rake(16, 52, -0.29 + 0.82 * t, 67 + 24 * wave, 23)
           break
-        case 'jab3':
-          rake(27, 42, -0.18 + 1.37 * t, 73 + 26 * wave, 25)
+        case 'side': {
+          const reach = 80 + 28 * wave
+          for (const d of reachPair) tool('scale', 13, 58 + d * 8, reach, 60 + d * (29 - 20 * t), 19)
           break
+        }
         case 'tilt':
-          rake(21, 55, -0.26 + 0.94 * t * t, 81 + 19 * wave, 25)
+          pose(12 + 7 * wave, -11, 46 + 22 * wave, 45, -17 - 14 * wave, 46, 28, 4, -27, 4)
+          rake(22, 60, 0.035 - 0.12 * t, 72 + 28 * wave, 25)
           break
-        case 'upTilt':
-          for (const d of reachPair)
-            rake(6 * d, 65, d === 1 ? 0.18 + 1.45 * t : pi - 0.18 - 1.45 * t, 76 + 21 * wave)
+        case 'upTilt': {
+          const angle = 0.07 + 2.88 * t
+          pose(14 * turn, -11 + 9 * wave, 54 * turn, 54 + 42 * wave, -22 * turn, 32, 22, 4, -24, 4)
+          rake(7 * turn, 63, angle, 74 + 16 * wave)
+          s.arc = [7 * turn, -63, angle, 99 + 16 * wave, Math.min(0.78, 2.88 * t)]
           break
-        case 'sweep':
-          for (const d of reachPair)
-            rake(0, 22, d === 1 ? 0.06 * t : pi - 0.22 * t, (d === 1 ? 72 : 47) + 21 * wave, 17)
+        }
+        case 'sweep': {
+          const u = double(s)
+          const reach = Math.sin(pi * u)
+          const far = s.beat === 2
+          const fist = 38 + 24 * reach
+          pose(15, -18, far ? 8 : fist, far ? 51 : 16, far ? fist : -28, far ? 17 : 46, 27, 4, -27, 4)
+          rake(17, 25, 0.08 - 0.16 * u, (far ? 73 : 55) + 26 * reach, 17)
           break
+        }
         case 'dashAttack':
           wheel()
           break
         case 'aerial':
+          s.beat = 1 + Math.min(2, Math.floor(3 * t))
+          for (const d of reachPair) rake(0, 61, (d === 1 ? 0 : pi) + 3 * pi * t, 71 + 20 * wave, 16)
           wheel()
-          for (const d of reachPair)
-            rake(0, 59, d === 1 ? -0.33 * turn : pi - 0.33 * turn, 71 + 21 * wave, 15)
           break
-        case 'forwardAir':
-          rake(16, 83, 0.64 - 1.75 * t, 83 + 31 * wave, 23)
+        case 'forwardAir': {
+          const angle = 1.08 - 2.19 * t
+          pose(6 + 13 * wave, -8, 27 + 39 * wave, 93 - 81 * t, -32, 44 + 27 * t, 31, 22, -24, 12 + 12 * t)
+          rake(15, 76, angle, 84 + 26 * wave, 24)
+          s.arc = [s.dx + 15, -76, angle, 108 + 26 * wave, -Math.min(0.84, 2.19 * t)]
           break
+        }
         case 'backAir':
-          hit('reef', -32 - 36 * wave, 67 + 11 * t, 53)
-          swing('spur', -85, 68, pi - 0.35 * t, 34 * wave, 15)
+        case 'power': {
+          const back = m === 'backAir'
+          const dir = back ? -1 : 1
+          const end = (back ? 70 + 41 * wave : (81 + 39 * wave) * length) * dir
+          const h = back ? 50 + 15 * t : 52 - 21 * t
+          pose(
+            -dir * (9 + 8 * wave),
+            -7,
+            -dir * 9,
+            67,
+            -dir * 36,
+            48,
+            dir * (32 + 24 * wave),
+            h * 0.8 + 5,
+            dir * (28 + 26 * wave),
+            h * 0.8 - 12,
+          )
+          for (const d of reachPair) {
+            const y = h + d * 14
+            tool('scale', dir * 19, 38 + d * 9, end - dir * 17, y, 17)
+            tool('fin', end - dir * 23, y, end, y + d * 2, 20)
+          }
           break
+        }
         case 'upAir':
-          hit('reef', 2, 90 + 34 * wave, 54)
-          for (const d of reachPair) swing('spur', d * 27, 106 + 38 * wave, pi / 2 + d * 0.45, 44, 15)
+          pose(7 * turn, -15 + 16 * wave, 39, 55 - 30 * wave, -36, 46 - 25 * wave, 14, 23 - 19 * wave, -18, 9)
+          tool('crest', 12 * turn, 105 + 15 * wave, 16 * turn, 118 + 27 * wave, 30)
           break
         case 'dive':
           wheel()
-          swing('spur', 0, -18, -pi / 2, 46, 18)
-          break
-        case 'power':
-          for (const d of reachPair)
-            rake(10, 67 + d * 12, d * (0.54 - 0.55 * wave), 105 * length + 18 * wave, 24)
+          swing('spur', 0, 3, -pi / 2, 51, 18)
           break
         case 'upPower':
           wheel()
           break
-        case 'downPower':
-          for (const d of reachPair)
-            rake(10 * d, 28, d === 1 ? 0.53 * (1 - t) : pi - 0.53 * (1 - t), (93 + 15 * wave) * length, 26)
+        case 'downPower': {
+          const u = double(s)
+          const dir = s.beat === 1 ? 1 : -1
+          const sweep = Math.sin(u * pi)
+          pose(dir * 12, -18, dir * (36 + 21 * sweep), 45 - 26 * u, -dir * 24, 32, 28, 4, -23, 4)
+          rake(13 * dir, 30, (dir === 1 ? 0 : pi) + dir * (0.46 - 0.62 * u), (74 + 34 * sweep) * length, 25)
           break
+        }
         case 'rise':
-          double(s)
+          s.beat = t < 0.32 ? 1 : t < 0.68 ? 2 : 3
           wheel()
+          for (const d of reachPair) {
+            const a = s.rotation + (d === 1 ? 0 : pi)
+            swing('spur', 47 * Math.cos(a), 59 + 47 * Math.sin(a), a, 35 + 14 * charge, 14)
+          }
           break
         case 'low':
-          wheel()
+          if (s.beat === 1) {
+            const lift = (s.tick - 4) / 8
+            pose(
+              14 - 12 * lift,
+              -19 + 19 * lift,
+              53 - 31 * lift,
+              13 + 77 * lift,
+              13,
+              37 + 56 * lift,
+              27,
+              17,
+              -20,
+              6,
+            )
+            rake(14, 23 + 45 * lift, -0.43 + 1.93 * lift, 71, 21)
+          } else wheel()
           break
         default:
           return false

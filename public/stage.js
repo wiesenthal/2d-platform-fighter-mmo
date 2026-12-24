@@ -2218,7 +2218,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
 }
 
 function previewViews(stage, sequence) {
-  const views = sequence.map(([row, shots]) => {
+  const views = sequence.map(([row, shots, target]) => {
     const f = stage.receive({ frames: [row], events: [], shots }, 1)
     const sample = actionFrame(f)
     const h = stature(f)
@@ -2235,6 +2235,12 @@ function previewViews(stage, sequence) {
       }
     }
     if (sample) include(f.x, f.y, f.face, sample.bladePose?.strokes ?? sample.strokes)
+    if (f.kind === 2 && f.attack?.grip && target) {
+      const height = roster[target[1]].height
+      top = Math.min(top, target[4] - height - 12)
+      l = Math.min(l, target[3] - height * 0.61)
+      r = Math.max(r, target[3] + height * 0.61)
+    }
     for (const [, k, x, y, face, type, life, delay, radius, , vy, vx] of shots) {
       include(x, y, face, shotTrace(type, radius, life, delay, k, vx, vy))
     }
@@ -2404,11 +2410,11 @@ export function movePreview(canvas, kind, move, settings, sequence, toggleRival)
   }
 }
 
-// Reserve the whole sweep, including the raised blade before contact. Follow
-// the feet on tall jumps rather than shrinking the fighter to fit the jump.
-function bladeCamera(stage, clip, maxScale) {
+// Reserve the raised blade or the fighter held overhead. Follow the feet
+// through a vault without shrinking both fighters to fit the entire jump.
+function attackCamera(stage, clip, maxScale, carrying) {
   const views = previewViews(stage, clip)
-  if (!views.some((v) => v.blade)) return
+  if (!carrying && !views.some((v) => v.blade)) return
   const l = Math.min(...views.map((v) => v.l)),
     r = Math.max(...views.map((v) => v.r))
   const top = Math.min(...views.map((v, i) => v.top - clip[i][0][4]))
@@ -2437,7 +2443,8 @@ export function comparisonPlayer(ctx, clip, move, kind) {
       low: 0.86,
       downPower: 0.84,
     }[move] ?? 0.93
-  const framing = kind === 1 && bladeCamera(stage, clip, baseScale)
+  const carrying = kind === 2 && clip.some(([a]) => a[25]?.[5])
+  const framing = (kind === 1 || carrying) && attackCamera(stage, clip, baseScale, carrying)
   const scale = framing?.scale ?? baseScale
   const initial = clip[0][0][4]
   const inAir = aerials.has(move)

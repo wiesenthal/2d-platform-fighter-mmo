@@ -43,6 +43,7 @@ export const timers = [
   'dash',
   'dashCd',
   'specialCd',
+  'breathHeat',
   'sideCd',
   'lowCd',
   'flickTime',
@@ -72,6 +73,9 @@ const r = Math.round
 export function travelOnCast(f, attack) {
   const { face, move } = attack
   if (move === 'follow') return secondStep(f, attack)
+  if ((move === 'special' || move === 'channel') && roster[f.kind].kit.special.coolTime) {
+    f.breathHeat = Math.min(roster[f.kind].kit.special.coolTime, (f.breathHeat || 0) + 0.55)
+  }
   const art = roster[f.kind].kit?.[move]
   if (!art) return
   const ready = move === 'special' && attack.charge >= 0.99
@@ -350,7 +354,7 @@ export class Movement {
     }
     if (move === 'upPower') {
       duration = 0.12 + 0.02 * beats[1]
-      delay = 0.016 * beats[2]
+      delay = 0.016 * beats.at(-1)
     }
     if (move === 'tilt') {
       f.lock = 0.274 * kind.mass
@@ -379,7 +383,7 @@ export class Movement {
       f.lock = (forward ? 0.34 : 0.275) * kind.mass
       duration = forward ? 0.177 : 0.145
       delay = 0.016 * (move === 'backAir' ? beats[0] : beats[1] + 1)
-      if (forward && kind.style.form !== 'blade') f.vx += f.face * 160
+      if (forward && kind.style.form !== 'blade' && kind.style.form !== 'maul') f.vx += f.face * 160
       if (move === 'upAir' && kind.style.form !== 'blade') {
         f.vy = Math.min(f.vy, 45)
         if (kind.discipline.weapon === 'frill' && !f.frillUsed) {
@@ -453,13 +457,12 @@ export class Movement {
         this.emit('guard', f.id, r(f.x), r(f.y - 47))
       }
       if (art.plunge) {
-        delay = 0.135
-        duration = 1.36
-        f.lock = 1.55
-        if (f.ground >= 0) {
-          f.vy = -495
-          f.ground = -1
-        } else f.vy = -133
+        delay = ground ? 0.066 : 0.183
+        duration = 2.4
+        f.lock = 2.7
+        f.hopWindow = f.jumpGrace = 0
+        f.vy = ground ? -653 : -183
+        f.ground = -1
       }
       if (art.pattern === 'stomp') {
         f.vx *= 0.15
@@ -479,12 +482,12 @@ export class Movement {
       }
     }
     if (move === 'attack') {
-      f.combo = f.comboCd ? (f.combo % 3) + 1 : 1
+      f.combo = f.comboCd ? (f.combo % beats.length) + 1 : 1
       f.comboCd = 0.65
       const beat = beats[f.combo - 1]
       delay = Math.floor((1000 * beat) / 60) / 1000
-      duration = (f.combo === 3 ? 9 : 5 + beat * 0.5) / 60
-      f.lock = f.combo === 3 ? 0.32 + 0.024 * beat : (8 + beat * 1.26) / 60
+      duration = (f.combo === beats.length ? 9 : 5 + beat * 0.5) / 60
+      f.lock = f.combo === beats.length ? 0.32 + 0.024 * beat : (8 + beat * 1.26) / 60
       if (!f.bot && ground) {
         const step = [0, 265, 474, 616][f.combo]
         f.vx = f.face * step * (1.35 - kind.reach / 355)
@@ -521,11 +524,29 @@ export class Movement {
         )
         if (target) f.vy = -Math.sqrt(3870 * (f.y - target[2] + 58))
       }
-      f.ground = -1
-      f.jumps = Math.min(1, f.jumps)
+      if (!ground || kind.style.path !== 'piston') {
+        f.ground = -1
+        f.jumps = Math.min(1, f.jumps)
+      }
       duration = Math.max(0.27, Math.round(((kind.style.turn + 6) * 1000) / 60) / 1000)
       f.lock = duration + 0.09
       delay = 0
+      if (kind.style.path === 'piston') {
+        f.jumpGrace = 0
+        if (ground) {
+          f.vy = 0
+          f.vx = 0
+          delay = 0.05
+          duration = 0.384
+          f.lock = 0.68
+        } else {
+          f.jumps = 0
+          f.vx *= 0.25
+          delay = 0.066
+          duration = 0.551
+          f.lock = 0.86
+        }
+      }
       if (kind.style.path === 'swing') {
         delay = 0.05
         duration = 2.5 // Upper bound for a descent into a ravine. The landing cuts this short.
@@ -545,11 +566,11 @@ export class Movement {
       duration = (Math.ceil(((wind + active - 1) * 1000) / 60) - Math.floor((wind * 1000) / 60)) / 1000
       if (!smashes.has(move)) f.lock = totalFrames(timing) / 60
     }
-    f.jabHeld = move === 'attack' && f.combo < 3 && !!(f.mask & keys.attack)
+    f.jabHeld = move === 'attack' && f.combo < beats.length && !!(f.mask & keys.attack)
     f.attack = {
       move,
       fromAir: !ground,
-      charge: 0,
+      charge: ground && kind.kit[move]?.plunge ? 1 : 0,
       charging: smashes.has(move) || !!(kind.kit[move]?.hold && !f.bot && f.mask & keys.special),
       heldBy,
       combo: f.combo,
@@ -585,7 +606,7 @@ export class Movement {
       // Count the firing beats against charge, since the windup frame is
       // held fixed and can be replayed after a network correction.
       if (neutral && atk.primed && atk.charge < 1) {
-        const pulses = draw.pattern === 'ember' ? 7 : draw.pattern === 'needle' ? 6 : 0
+        const pulses = draw.pattern === 'ember' ? 9 : draw.pattern === 'needle' ? 6 : 0
         if (Math.floor(atk.charge * pulses) > Math.floor(before * pulses))
           this.cast(f, { ...atk, move: 'channel', beat: Math.floor(atk.charge * pulses) })
       }
@@ -625,6 +646,16 @@ export class Movement {
       f.lock = atk.delay + atk.duration + spec.kit.side.recovery
     }
     atk.age += dt
+    if (atk.grip === 'vault') {
+      atk.gripFrame++
+      if (f.ground >= 0 || atk.gripFrame > 140) {
+        f.vx = 0
+        f.lock = 0.316
+        // The authoritative simulation resolves the passenger after movement.
+        if (!atk.grabbed) f.attack = null
+      }
+      return
+    }
     if (atk.move === 'rise' && spec.style.path === 'jets') {
       // Thrust lasts at least a short tap. The release remains committed to the landing.
       if (atk.age > 0.22 && f.mask & keys.down) {
@@ -667,6 +698,10 @@ export class Movement {
       return
     }
     if (art?.plunge) {
+      if (animation.beat === 1) {
+        this.melee(f, atk, animation)
+        return
+      }
       if (!atk.fired) {
         f.vy = 1320
         atk.fired = true
@@ -674,15 +709,16 @@ export class Movement {
       }
       if (f.ground >= 0) {
         this.cast(f, atk)
-        f.lock = 0.235
+        f.lock = 0.384
         f.attack = null
-      } else if (atk.age > 1.38) f.attack = null
+      } else if (atk.age > 2.4) f.attack = null
       else this.melee(f, atk, animation)
       return
     }
     if (!atk.fired) {
       atk.fired = true
-      if (move === 'dive' && forms[spec.style.form].fall && f.vy < 0) f.vy = forms[spec.style.form].fall
+      if (move === 'dive' && forms[spec.style.form].fall && (spec.style.form === 'maul' || f.vy < 0))
+        f.vy = forms[spec.style.form].fall
       if (special && !f.bot) {
         f.followTime = 1.2
       }
@@ -730,6 +766,7 @@ export class Movement {
     // Do not make a fractional rounding residue cost a full input frame.
     for (const key of timers) if (f[key] > 0) f[key] = f[key] <= dt + 1e-9 ? 0 : f[key] - dt
     const spec = roster[f.kind]
+    if (!f.stun && f.slamBounce) f.slamBounce = 0
     // Hold the contact pose through hitstop. The first unfrozen tick opens the aerial cancel.
     if (f.attack?.move === 'side' && f.attack.hit?.size && spec.kit.side.pattern === 'vaultKick')
       f.attack = null
@@ -767,6 +804,21 @@ export class Movement {
       f.queuedInput = 0
       const repeat = !ai && f.queue === keys.special && f.attack?.move === 'special'
       f.buffer = repeat ? Math.max(0.145, f.lock + 0.13) : 0.145
+    }
+    if (
+      spec.style.path === 'piston' &&
+      f.attack?.move === 'rise' &&
+      f.attack.fromAir &&
+      tap & (keys.special | keys.rise) &&
+      !f.stun &&
+      !ai
+    ) {
+      const a = f.attack
+      if (a.age >= 4 * dt && a.age < 0.55 && a.charge < 1) {
+        a.charge = Math.min(1, a.charge + 1 / 3)
+        f.vy -= 196
+      }
+      f.queue = f.buffer = 0
     }
     f.buffer -= dt
     if (f.buffer <= 0) f.queue = 0
@@ -828,7 +880,7 @@ export class Movement {
         (spec.discipline.weapon === 'silk' &&
           aerials.has(f.attack.move) &&
           f.attack.age >= f.attack.delay + 0.08)) &&
-      (f.attack.move !== 'attack' || f.combo !== 3)
+      (f.attack.move !== 'attack' || f.combo !== spec.discipline.beats.length)
     ) {
       if (
         (f.queue & keys.rise && !f.riseCd) ||
@@ -907,7 +959,10 @@ export class Movement {
     } else if (f.attack?.move === 'side' && spec.kit.side.melee) {
       const { age, delay, fired } = f.attack
       const style = spec.kit.side.pattern
-      if (style === 'vaultKick' && f.ground < 0 && f.attack.fired && mask & keys.down) {
+      if (f.attack.grip === 'vault') {
+        f.vx = approach(f.vx, dir * 493, 71)
+        if (f.attack.gripFrame >= 17) f.vy = 1240
+      } else if (style === 'vaultKick' && f.ground < 0 && f.attack.fired && mask & keys.down) {
         f.vx = f.attack.face * 776
         f.vy = 945
       } else if (style === 'crush') {
@@ -919,7 +974,10 @@ export class Movement {
         else if (f.ground < 0) f.vy = -1900 * dt
       } else f.vx = approach(f.vx, 0, 79)
     } else if (f.attack?.move === 'rise') fly(f, spec.style)
-    else if (
+    else if (spec.style.form === 'maul' && f.attack?.move === 'power' && !f.attack.charging) {
+      const a = f.attack
+      f.vx = a.age >= a.delay - 2 * dt && a.age < a.delay + a.duration ? a.face * (449 + 196 * a.charge) : 0
+    } else if (
       !f.dash &&
       !(f.attack?.fired && spec.kit?.[f.attack.move]?.pattern === 'rush') &&
       f.attack?.move !== 'dashAttack' &&
@@ -973,6 +1031,8 @@ export class Movement {
     if (f.ground === -1) {
       const old = f.y
       const kicking = f.attack?.move === 'dive'
+      if (kicking && spec.style.form === 'maul' && !f.attack.fired && f.attack.age < 0.235)
+        f.vy = Math.min(-32, f.vy)
       // A direction held through takeoff is not a fast-fall request. A fresh
       // down press on descent commits even if released before the next tick.
       if (
@@ -1016,6 +1076,20 @@ export class Movement {
               f.landing = f.lock = 10 * dt
             }
             f.path = platform
+            if (f.slamBounce && f.stun) {
+              // A close floor turns the plunge into one upward launch. Falling
+              // out of stun or getting hit again clears the pending bounce.
+              f.ground = -1
+              f.y = y - 1
+              f.vy = -f.slamBounce
+              f.slamBounce = 0
+              f.stun = Math.max(f.stun, 0.26)
+              if (-f.vy > 875) {
+                f.launchTime = tetherSeconds
+                f.launchX = f.x
+                f.launchY = y
+              }
+            }
             if (f.attack?.move === 'rise' && spec.style.path === 'swing') {
               // The floor, including a high platform, determines the impact frame.
               const a = f.attack
@@ -1104,6 +1178,8 @@ const carry = [
   'reverseWindow',
   'airDodge',
   'evadeLanding',
+  'breathHeat',
+  'slamBounce',
 ]
 export function ownerState(f, seq = 0, applied = 0) {
   const a = f.attack

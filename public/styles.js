@@ -42,10 +42,13 @@ export function fly(f, style) {
       }
       break
     case 'piston':
-      f.vx = speed * (age < turn ? 1 : 0.09) + dir * 335
-      if (age === turn - 3) f.vy = -60
-      if (age === turn) f.vy = dir ? -510 : -1034
-      if (age >= turn && dir) f.vx = dir * 810
+      if (!f.attack.fromAir) {
+        f.vx = age < 3 || age >= 26 ? 0 : dir * 423
+      } else {
+        const target = dir * vx * (age < turn ? 1 : 0.54)
+        f.vx += Math.max(-65, Math.min(65, target - f.vx))
+        if (dir && age < turn) f.vy += 10
+      }
       break
     case 'vault':
       f.vx = speed * (age < turn ? 0.13 : 1)

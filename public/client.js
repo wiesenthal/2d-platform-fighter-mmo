@@ -967,6 +967,13 @@ export function mount(prior, updateBuild) {
         : 'Space + J for a short hop attack. Tap ↓ on descent to land faster.',
       Smash: 'Flick a direction + J together or use I. Hold to charge, release to fire.',
     }
+    if (f.discipline.weapon === 'shell') {
+      tip.Ground = 'Weak hits cost damage but won’t stop you at low percent. Brace with a tilt or smash.'
+      tip.Throws = 'Grab, then hold ↑ to toss. Jump and attack toward the rival as they rise.'
+      tip.Air = matchMedia('(pointer: coarse)').matches
+        ? 'Tap Jump. Attack near the top, then tap Jump + forward + Attack on landing.'
+        : 'Tap Space. Press J near the top, then Space + forward + J on landing.'
+    }
     if (f.discipline.weapon === 'fork') {
       tip.Air = matchMedia('(pointer: coarse)').matches
         ? 'Tap Jump. Attack as you fall, then tap Jump + ↑ + Attack.'

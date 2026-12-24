@@ -237,6 +237,8 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
   }
   if (artIndex(f) === heroArt + 2 && live) {
     sample.power = charge
+    sample.tick = age
+    if (move === 'low') sample.beat = charge && age <= 12 ? 1 : 2
     sample.roll = shellRoll(sample)
   }
   if (move === 'side') {
@@ -248,7 +250,15 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
         ? Math.round(12 + recoil * 4)
         : Math.round(4 + 8 * t)
     if (art.hold && charge > 0 && wind) sample.sideStep = 3
-    if (live && style === 'throw') sample.sideStep = 4 + Math.round(8 * clamp((age - first) / art.liftFrames))
+    if (style === 'throw' && a.grip === 'vault') {
+      const n = a.gripFrame
+      sample.live = false
+      sample.sideStep = Math.round(4 + 4 * clamp(n / 6) + 4 * clamp((n - 15) / 10))
+      if (n > 15 && f.vx * f.face > 0) sample.sideStep = 16 - sample.sideStep
+      sample.dx = 0
+      return sample
+    }
+    if (style === 'throw' && live) sample.sideStep = 4 + Math.round(2 * t)
     if (artIndex(f) >= heroArt) sample.h = h
   }
   if (move === 'grab' && a.grip) {
@@ -260,7 +270,14 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
   if (!live || poseOnly) return sample
   if (move === 'grab') {
     sample.live = t <= 0.24
-    if (sample.live) sample.strokes.push([17, -h * 0.49, Math.min(116, spec.reach * 0.7), -h * 0.43, 17])
+    if (sample.live)
+      sample.strokes.push([
+        17,
+        -h * 0.49,
+        Math.min(116, spec.reach * (d.weapon === 'shell' ? 0.86 : 0.7)),
+        -h * 0.43,
+        17,
+      ])
     return sample
   }
   const size = f.boss ? 1.43 : 1
@@ -285,7 +302,6 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
   }
   const y = -h * 0.48
   const { form } = spec.style
-  if (move === 'rise' && spec.style.path === 'piston') sample.beat = t < 0.51 ? 1 : 2
   if (
     artIndex(f) > heroArt &&
     move !== 'special' &&

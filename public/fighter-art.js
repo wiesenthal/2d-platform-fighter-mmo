@@ -254,7 +254,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     '/' +
     (action ? action.move : pose) +
     '/' +
-    (action?.bladePose ? action.joints.join(',') : action?.grip ? action.grip + action.gripFrame : step)
+    (action?.joints ? action.joints.join(',') : action?.grip ? action.grip + action.gripFrame : step)
   if (bank.has(code)) return bank.get(code)
   const image = document.createElement('canvas')
   image.width = 184

@@ -43,6 +43,10 @@ export function preview(kind, move, rival = false) {
     f.y -= plunges ? 545 : 290
     f.vy = -103
   }
+  if (kind === 2 && move === 'rise') {
+    f.ground = -1
+    f.y -= 25
+  }
   if (rival || aim || clinch) {
     const followRange = {
       shell: 135,
@@ -124,7 +128,9 @@ export function preview(kind, move, rival = false) {
                     : move === 'special'
                       ? 55
                       : aerials.has(move)
-                        ? 64
+                        ? kind === 2 && move === 'dive'
+                          ? 73
+                          : 64
                         : 50
   for (let i = 0; i < length; i++) {
     // Let a live opponent trigger the parry instead of staging a free hit.
@@ -136,11 +142,16 @@ export function preview(kind, move, rival = false) {
       f.mask =
         aim || [keys.down, keys.up, keys.left, keys.up, keys.right, keys.left, keys.down, keys.up][kind]
     if (drawing && i === 21) f.mask = 0
+    if (kind === 2 && move === 'rise') match.input(f, i === 9 || i === 17 ? keys.special : 0)
     if (move === 'rise' && roster[kind].style.path === 'jets')
       f.mask = i < 44 ? keys.rise | (i > 12 ? keys.right : 0) : 0
     if (move === 'rise' && roster[kind].style.path === 'float') f.mask = keys.rise
     if (move === 'held' && i === Math.ceil(roster[kind].kit.special.hold * 60) + 1) f.mask = 0
-    if ((i === 17 && smashes.has(move)) || (move === 'attack' && f.combo === 3)) f.mask = 0
+    if (
+      (i === 17 && smashes.has(move)) ||
+      (move === 'attack' && f.combo === roster[kind].discipline.beats.length)
+    )
+      f.mask = 0
     if (move === 'follow') {
       if (i === 19) match.input(f, keys.special)
       if (i === 20) match.input(f, 0)
@@ -154,7 +165,7 @@ export function preview(kind, move, rival = false) {
       frame.push(Math.round(f.lock * 60), Math.round(f.landing * 60) || 0)
     }
     sequence.push(frame)
-    if (move === 'attack' && f.combo === 3 && !f.attack && !f.lock) break
+    if (move === 'attack' && f.combo === roster[kind].discipline.beats.length && !f.attack && !f.lock) break
   }
   if (cache.size >= 384) cache.delete(cache.keys().next().value)
   cache.set(key, sequence)

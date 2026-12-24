@@ -48,7 +48,7 @@ There are no stage edges. A hard hit draws a line from the point of impact. Cros
 | Aim up | W or ↑ |
 | Drop through a raised ledge | S or ↓ + Space |
 | Fall faster | S or ↓ |
-| Three-hit jab | Hold J with no direction |
+| Jab combo | Hold J with no direction |
 | Side, up or down tilt | Hold a direction, then J |
 | Dash attack | Double-tap left or right, then J while running |
 | Neutral, forward, back, up or down air | Press J in the air alone or with a direction. Forward and back use your facing when you jump. |
@@ -85,7 +85,7 @@ Press F to see all eight fighters. Each has 25 playable entries including tap, h
 
 Select Specials, Ground, Air, Smash or Throws in the fighter menu and click any move to watch it at 40% speed. Select another portrait to compare the same input. The Rival button toggles a practice opponent and shows the damage you deal. This simulation has no effect on your world. Drag the slider to freeze a frame. Press V or click Hitboxes. Red shows where an attack can connect and cyan shows where the fighter can be hit. The animation and the server evaluate the same moving shapes each simulation step. A glow or spark outside these shapes deals no damage.
 
-Hold J on the ground with no direction for one three-hit chain. Release and press again to attack after the finisher. Aerials, tilts and smashes each need a fresh press. The finisher can carry, pull, throw, stun or launch the opponent, depending on your fighter. Double-tap a direction and press J for a running attack.
+Hold J on the ground with no direction for a single combo. Turtle Lord punches twice. The other fighters strike three times. Release and press again to attack after the finisher. Aerials, tilts and smashes each need a fresh press. The finisher can carry, pull, throw, stun or launch the opponent, depending on your fighter. Double-tap a direction and press J for a running attack.
 
 For [King Lizard](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=0), hold left or right briefly, then press J to clap. Side + B throws a crown that steers back to you and can connect a second time. Tap B for a bouncing cannonball or keep B held after the shot to draw a rival in front of the barrel. Release to launch them forward, or hold up before release to launch them skyward. Up + B fires the jetpack. Hold for more height and steer sideways. Down + B stomps the ground or dives feet first in midair.
 
@@ -107,7 +107,7 @@ Tap B for the quick neutral special. Hold B until the meter fills for the other 
 
 Press B twice for a follow-up. King Lizard shatters the cannonball into rising shards. Archera splits a bolt into five thorns. Captain Man reverses his sprint into a kick. The Special button lights up while the second input is available.
 
-All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. A hit during the first two jabs lets you jump, shield or use a special. Sexa can follow a successful aerial with a jump, dodge or special after the opening hit. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
+All four directions of B have separate cooldowns. K also works for every special. A neutral special leaves your upward recovery available. A jab hit before the finisher lets you jump, shield or use a special. Sexa can follow a successful aerial with a jump, dodge or special after the opening hit. S + Shift gives a short parry window. A successful parry stuns a melee attacker or returns a standard projectile and refreshes your dodge.
 
 | Fighter | Hold J | Double-tap side + J | B | Hold B | B B | Side + B | Down + B | Neutral air | Up + B | Side smash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -132,12 +132,19 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 | --- | --- | ---: | ---: | ---: | --- |
 | King Lizard | [King K. Rool](https://www.ssbwiki.com/King_K._Rool_%28SSBU%29) | 385 | 1.29 | 148 | Fire a cannonball, draw the opponent into the barrel, then launch them upward. Chase with the jetpack or stomp when they land. |
 | Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 362 | 1.18 | 180 | Land a falling neutral air, down tilt or down throw. Jump after the rival with up air. Watch for a dodge if you start the swing early. |
-| Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 434 | 1.37 | 123 | Hold B and angle your fire up or down. Steer Side + B during the grab to throw a rival behind you. The heaviest fighter in the roster. |
+| Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 465 | 1.40 | 123 | The heaviest fighter. Spin out of shield on the ground or steer a grab over a ledge and slam on landing. |
 | Sexa | [Bayonetta](https://www.ssbwiki.com/Bayonetta_%28SSBU%29) | 482 | 0.86 | 121 | Chain small hits in the air. Rebound off the opponent and weave sideways on recovery. |
 | Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 382 | 1.02 | 175 | Keep opponents at spear-tip distance. Split a bolt in flight, aim a charged arrow, or grapple forward. |
 | Troll | [Ganondorf](https://www.ssbwiki.com/Ganondorf_%28SSBU%29) | 318 | 1.26 | 154 | Wait for a miss. Force a hard choice between the circling stone and an armored overhead blow. |
 | Robutt | [R.O.B.](https://www.ssbwiki.com/R.O.B._%28SSBU%29) | 393 | 1.13 | 127 | Steer in the air and control the ground with two homing drones. Time their detonation at a choke point. |
 | Captain Man | [Captain Falcon](https://www.ssbwiki.com/Captain_Falcon_%28SSBU%29) | 558 | 0.99 | 119 | Close the gap at a sprint and reverse into a kick when the opponent chases. The fastest runner. |
+
+**Turtle Lord** can take damage without flinching from weak jabs or embers at low percent. The last few frames before a tilt or smash can absorb one light hit. Grabs still work. Hold B and aim up or down to breathe fire. Each pulse loses reach until you let the flame cool.
+
+- **Side + B** catches one rival through a shield. Hold left or right to steer and throw that way on landing. Release to toss behind you. A parry stops the catch.
+- **Up + B** spins along the ground, even out of shield. In the air, tap B up to three more times for height. Steering sideways costs height.
+- **Down + B** scoops at close range on the ground. From the air it dives directly. The dive breaks shields and bounces rivals off the floor. Waves on landing can catch a second rival. **Down + J** in the air stalls first, then spikes on an early hit.
+- **Up throw into forward air** works at low damage. Press U, hold up until release, then jump and attack toward the rival. Try the same follow-up after landing all three hits of neutral air. Use back air to finish a chase.
 
 With Side + B, each fighter has a different way to control space. King Lizard can curve a returning crown. Mike charges to travel farther and brakes on contact. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera chases with a hook. Troll roots in place and can crush an airborne target. Robutt spins to reflect incoming shots. Captain Man crosses a gap and vaults on contact.
 

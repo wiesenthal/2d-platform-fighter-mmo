@@ -40,6 +40,7 @@ test('all eight weapon silhouettes differ even after removing reach, size, color
   ]) {
     const fingerprints = new Set()
     for (const [kind, spec] of roster.entries()) {
+      if (move === 'jab3' && spec.discipline.beats.length < 3) continue
       // Sample with a common contact schedule and normalize each pose to its bounding box.
       const frames = [1, 5, 10].map((t) => {
         const f = { kind, skin: -1 }
@@ -98,7 +99,7 @@ test('each dash takes a different route, and the same opponent can take every no
           f.name,
         )
       if (move === 'attack') {
-        assert.equal(new Set(rows.map(([, , rival]) => rival[7])).size, 4, f.name)
+        assert.equal(new Set(rows.map(([, , rival]) => rival[7])).size, f.discipline.beats.length + 1, f.name)
       }
     }
   }

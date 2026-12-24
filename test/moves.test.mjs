@@ -53,7 +53,8 @@ test('side inputs can toss behind, spring into the air, grapple or blink', () =>
   for (const kind of [2, 3, 4, 7]) {
     const { a, t, press } = fight(kind, kind === 4 ? 290 : 140)
     press(k.right, 2)
-    press(k.right | k.special, kind === 2 ? 22 : 15)
+    press(k.right | k.special, 15)
+    if (kind === 2) press(0, 23)
     assert(t.damage > 0, roster[kind].name)
     if (kind === 2) assert(a.x > t.x && t.vx < 0)
     if (kind === 3) assert(a.vy < -300 && a.jumps > 0)
@@ -89,7 +90,7 @@ test('down specials connect as guards, landing waves, melee or a delayed mine', 
     assert(t.damage > 0, roster[kind].name)
   }
 })
-test('aerial kick recharges recovery, while an airborne shell spikes downward', () => {
+test('aerial kick recharges recovery, while an airborne shell links into a pop', () => {
   for (const kind of [3, 2]) {
     const { a, t, press } = fight(kind, 80)
     a.ground = t.ground = -1
@@ -97,16 +98,20 @@ test('aerial kick recharges recovery, while an airborne shell spikes downward', 
     a.riseCd = 0.7
     press(k.attack, 9)
     assert(t.damage > 0)
-    if (kind === 2) assert(t.vy > 1000)
+    if (kind === 2) {
+      assert(t.vy < 220)
+      press(0, 22)
+      assert(t.damage === 16 && t.vy < -400)
+    }
     if (kind === 3) assert(a.riseCd === 0 && a.vy < 0)
   }
 })
-test('a held combo links three strikes for every fighter', () => {
+test('a held combo links every punch without looping', () => {
   for (const kind of roster.keys()) {
     const { b, t, press } = fight(kind, 91)
     press(k.attack, 48)
     const chain = b.events.filter((e) => e[0] === 'combo').at(-1)
-    assert.equal(chain?.[2], 3, 'fighter ' + kind)
+    assert.equal(chain?.[2], kind === 2 ? 2 : 3, 'fighter ' + kind)
     assert.equal(chain[3], t.damage)
   }
 })

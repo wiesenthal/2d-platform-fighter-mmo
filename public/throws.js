@@ -16,8 +16,8 @@ export const throws = {
   shell: {
     forward: ['Undercurrent', 'Drive them away with a low shell check.', 1.97, 70, 2],
     back: ['Tidal Roll', 'Sling them high over the shell.', 1.67, 349, 4],
-    up: ['Blowhole', 'Throw high and drift the rival out in front.', 0.55, 870, 2],
-    down: ['Reef Pin', 'Drop the shell. The long stun gives you the next move.', 76, 152, 1],
+    up: ['Blowhole', 'Pop them just ahead, then jump straight into a claw swipe.', 0.32, 539, -3],
+    down: ['Reef Pin', 'Crush them under the shell for damage at close range.', 141, 209, 6],
   },
   silk: {
     forward: ['Partner Step', 'Launch on a diagonal and follow through the air.', 0.94, 418, -1],
@@ -108,7 +108,11 @@ export function launchThrow(f, b, face, dir, force, weapon) {
       if (dir === 'back') f.vx = -face * 138
       break
     case 'shell':
-      if (low) f.lock = 0.162
+      if (low) f.lock = 0.236
+      if (dir === 'up') {
+        f.lock = 0.094
+        b.stun = 0.48
+      }
       break
     case 'silk':
       if (dir === 'back' || dir === 'up') f.sideCd = 0

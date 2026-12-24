@@ -194,7 +194,10 @@ export function equipment(c, kind, s, f, time) {
       for (let i = 0; i < 6; i++) spark(c, -19 - i * 7, -25 - i * 10, 4 + charge * 6, i % 2 ? gold : lava)
   } else if (kind === 2 && special) {
     poly(c, '#b33926', [19, -87, 42, -82, 42, -73, 21, -70], ink, 3)
-    if (charge > 0.1 || live) flame(c, 54, -76, 11 + Math.sin(time * 0.045) * 3, time)
+    if (charge > 0.08 || live) {
+      const size = 1 - charge * 0.4
+      flame(c, 52 + 11 * size, -76, (17 + Math.sin(time * 0.045) * 2) * size, time)
+    }
   } else if (kind === 3 && special) {
     for (const side of [-1, 1]) {
       c.save()

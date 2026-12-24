@@ -229,6 +229,10 @@ test('jump attacks, upward specials and charged up strikes can come directly out
 test('all eight recoveries respond to input after takeoff', () => {
   function fly(kind, steer) {
     const { f, hold } = duel(kind)
+    if (kind === 2) {
+      f.ground = -1
+      f.y -= 45
+    }
     hold(k.up | k.special)
     hold(steer, 18)
     return { x: f.x, height: 580 - f.y }

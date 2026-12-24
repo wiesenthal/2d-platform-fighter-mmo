@@ -43,7 +43,7 @@ test('holding attack never repeats an aerial, tilt or smash, or starts jabs on l
     assert.deepEqual(smash.swings(), ['upPower'])
     const ground = scene(i)
     ground.play(k.attack, 147)
-    assert.deepEqual(ground.swings(), ['attack', 'attack', 'attack'])
+    assert.deepEqual(ground.swings(), Array(i === 2 ? 2 : 3).fill('attack'))
   }
 })
 test('aerial hit windows and landing recovery belong to the move. Landing early or late cancels safely', () => {
@@ -245,7 +245,7 @@ test('an interrupted pummel has no delayed impact or phantom throw', () => {
 test('a rolling shell has a round hurtbox. One light strike is absorbed during a roll, including from behind', () => {
   const { game, hero, enemy } = scene(2, -40)
   game.start(hero, 'dashAttack')
-  hero.attack.age = 0.12
+  hero.attack.age = groundedFrames[2].dashAttack[0] / 60
   const sample = actionFrame(hero)
   const [x, y, u, v, r] = body(hero)
   assert.deepEqual([x, y, u, v], sample.roll.slice(0, 4))

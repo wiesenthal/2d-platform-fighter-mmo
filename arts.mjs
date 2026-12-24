@@ -1,6 +1,6 @@
 import { travelOnCast } from './public/movement.js'
 import { actionFrame, contact, intersects, shotGeometry } from './public/motion.js'
-import { keys, limit, step } from './public/world.js'
+import { keys, limit, step, roster } from './public/world.js'
 
 const tau = Math.PI * 2
 const reflectable = new Set(['fan', 'slug', 'seek', 'bounce', 'lance', 'snake', 'needle', 'return'])
@@ -75,6 +75,9 @@ export function castArt(battle, f, attack, art) {
         s.x = art.beam ? x + face * s.radius : (x + f.x) / 2
         break
       case 'wave':
+        // The two fronts meet at the landing point. A direct hit or one
+        // wave already struck this rival, so the other cannot stack on top.
+        if (art.plunge) s.hit = i ? battle.shots.at(-1).hit : new Set(attack.followUp)
         s.face = i ? 1 : -1
         s.vx = s.face * speed
         s.x = x + 23 * s.face
@@ -414,7 +417,8 @@ export function impact(effect, f, b, face, force, damage) {
       b.vx = limit((f.x + face * 68 - b.x) / 0.28, -1840, 1840)
       b.vy = -212
       b.stun = 0.325
-      if (f.attack?.move === 'attack' && f.combo !== 3) f.lock = Math.min(0.108, f.lock)
+      if (f.attack?.move === 'attack' && f.combo !== roster[f.kind].discipline.beats.length)
+        f.lock = Math.min(0.108, f.lock)
       break
     case 'chase':
       f.vx = face * 1430

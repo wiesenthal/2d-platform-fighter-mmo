@@ -82,6 +82,8 @@ test('a throw takes a single opponent up and over the shell, then launches them 
   assert(t.carried && t.y < a.y - 100 && !other.carried)
   assert.equal(t.damage, 0)
   advance(10)
+  assert(t.carried && !t.damage && a.ground < 0)
+  advance(13)
   assert(t.x < a.x && t.vx < 0 && !t.carried)
   assert.equal(t.damage, 21)
   assert.equal(other.damage, 0)
