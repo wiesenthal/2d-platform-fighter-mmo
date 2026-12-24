@@ -929,6 +929,7 @@ export class Stage {
               combo: animation[4],
               grip: animation[5],
               gripFrame: animation[6],
+              detail: animation[7],
               charging: state === 'charge',
               charge: charge / 100,
             }
@@ -2180,7 +2181,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
     c.translate(Math.sin((f.y * Math.PI) / 48) * 4, 0)
     c.rotate(0.048 * Math.cos((f.y * Math.PI) / 48))
   }
-  const gear = sample?.bladePose ?? sample
+  const gear = sample?.weaponPose ?? sample?.bladePose ?? sample
   const parts = gear?.parts?.length
   if (parts) strikeArt(c, gear, f.kind, false)
   else if (sample && !sample.lizard) drawStrokes(c, sample, f.kind)
@@ -2188,7 +2189,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   if (f.flash > time) c.filter = 'brightness(3.6)'
   else if (f.warn > 0) c.filter = 'brightness(1.44) saturate(1.7)'
   let sprite = tex
-  if (sample?.sideStep != null && k >= heroArt && !sample.bladePose)
+  if (sample?.sideStep != null && k >= heroArt && !sample.bladePose && !sample.weaponPose)
     sprite = fighterSprite(k - heroArt, 'side', sample.sideStep)
   else if (sample?.step != null && k >= heroArt)
     sprite = fighterSprite(k - heroArt, pose, sample.step, sample)
@@ -2234,7 +2235,8 @@ function previewViews(stage, sequence) {
         bottom = Math.max(bottom, y + b + w, y + d + w)
       }
     }
-    if (sample) include(f.x, f.y, f.face, sample.bladePose?.strokes ?? sample.strokes)
+    if (sample)
+      include(f.x, f.y, f.face, sample.weaponPose?.strokes ?? sample.bladePose?.strokes ?? sample.strokes)
     if (f.kind === 2 && f.attack?.grip && target) {
       const height = roster[target[1]].height
       top = Math.min(top, target[4] - height - 12)
@@ -2244,7 +2246,15 @@ function previewViews(stage, sequence) {
     for (const [, k, x, y, face, type, life, delay, radius, , vy, vx] of shots) {
       include(x, y, face, shotTrace(type, radius, life, delay, k, vx, vy))
     }
-    return { l, r, top, bottom, x: f.x, y: f.y - h * 0.48, blade: !!sample?.bladePose }
+    return {
+      l,
+      r,
+      top,
+      bottom,
+      x: f.x,
+      y: f.y - h * 0.48,
+      equipment: !!(sample?.bladePose || sample?.weaponPose),
+    }
   })
   stage.fighters.clear()
   return views
@@ -2414,7 +2424,7 @@ export function movePreview(canvas, kind, move, settings, sequence, toggleRival)
 // through a vault without shrinking both fighters to fit the entire jump.
 function attackCamera(stage, clip, maxScale, carrying) {
   const views = previewViews(stage, clip)
-  if (!carrying && !views.some((v) => v.blade)) return
+  if (!carrying && !views.some((v) => v.equipment)) return
   const l = Math.min(...views.map((v) => v.l)),
     r = Math.max(...views.map((v) => v.r))
   const top = Math.min(...views.map((v, i) => v.top - clip[i][0][4]))
@@ -2444,7 +2454,7 @@ export function comparisonPlayer(ctx, clip, move, kind) {
       downPower: 0.84,
     }[move] ?? 0.93
   const carrying = kind === 2 && clip.some(([a]) => a[25]?.[5])
-  const framing = (kind === 1 || carrying) && attackCamera(stage, clip, baseScale, carrying)
+  const framing = (kind === 1 || kind === 4 || carrying) && attackCamera(stage, clip, baseScale, carrying)
   const scale = framing?.scale ?? baseScale
   const initial = clip[0][0][4]
   const inAir = aerials.has(move)

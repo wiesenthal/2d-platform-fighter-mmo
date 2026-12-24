@@ -192,6 +192,7 @@ test('simulation and transmitted action frames agree for each move. No active ar
           delay: delay / 1000,
           duration: duration / 1000,
           combo,
+          detail: row[25][7],
           charge: row[20] / 100,
           charging: row[6] === 'charge',
         })

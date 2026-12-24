@@ -974,6 +974,12 @@ export function mount(prior, updateBuild) {
         ? 'Tap Jump. Attack near the top, then tap Jump + forward + Attack on landing.'
         : 'Tap Space. Press J near the top, then Space + forward + J on landing.'
     }
+    if (f.discipline.weapon === 'arrow') {
+      tip.Ground = 'Hold ↓, then attack to pull a rival in. Jump + ↑ + Attack catches them overhead.'
+      tip.Air = 'Land mid-spin for a low hit. Forward and back thrusts hit hardest at the spearhead.'
+      tip.Throws = 'Grab, then hold ↓ to bounce a rival forward. Jump and thrust toward them.'
+      tip.Smash = 'Charge a side thrust, then aim ↑ or ↓. Down smash swings in front, then behind.'
+    }
     if (f.discipline.weapon === 'fork') {
       tip.Air = matchMedia('(pointer: coarse)').matches
         ? 'Tap Jump. Attack as you fall, then tap Jump + ↑ + Attack.'

@@ -210,8 +210,10 @@ export function equipment(c, kind, s, f, time) {
       c.restore()
     }
   } else if (kind === 4 && special) {
-    c.translate(9, -58)
-    bow(c, charge)
+    c.translate(4, -55)
+    c.rotate(s.drawAngle || 0)
+    bow(c, s.draw ?? (part === 0 ? charge : 0))
+    if (charge >= 0.54 && part === 0) spark(c, 72 - 28 * charge, 0, 6 + 5 * charge, white)
   } else if (kind === 5 && special) {
     c.translate(part === 0 ? -18 : 49, -59)
     c.rotate(part === 0 ? -0.64 : 0)

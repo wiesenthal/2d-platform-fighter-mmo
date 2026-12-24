@@ -89,11 +89,12 @@ export function cast(battle, f, a) {
       const at = battle.shots.length
       castArt(battle, f, a, {
         ...art,
-        speed: 1256 + power * 853,
-        damage: art.damage + power * 15,
+        speed: full ? 2280 : art.speed + power * 380,
+        damage: full ? 34 : art.damage + power * 6,
         effect: full ? 'push' : 'slow',
+        charged: full,
       })
-      battle.shots[at].vy = power * 808 * vertical(f.mask)
+      battle.shots[at].vy = battle.shots[at].vx * a.face * Math.tan((a.detail?.angle || 0) * 0.38)
       return
     }
     case 'stone':

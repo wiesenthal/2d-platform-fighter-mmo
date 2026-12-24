@@ -489,7 +489,13 @@ export function fighterSprite(k, pose, step = 0, action = null) {
       gem(10, 0, 5, '#e23f33', gold)
       c.restore()
     }
-    if (front && k === 4 && !['special', 'grab'].includes(action?.move) && !action?.strokes.length) {
+    if (
+      front &&
+      k === 4 &&
+      !action?.weaponPose &&
+      !['special', 'grab'].includes(action?.move) &&
+      !action?.strokes.length
+    ) {
       c.save()
       c.translate(u, v)
       c.rotate(pose === 'upper' ? 1.1 : -0.16)

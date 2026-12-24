@@ -115,12 +115,12 @@ All four directions of B have separate cooldowns. K also works for every special
 | Mike | Forged in Three | Drawbridge | Forge Strike | Kiln Break | Overtone | Rail Cut | Toll Twice | Bell Arc | Counterweight | Foundry Edge |
 | Turtle Lord | Reef Breaker | Undertow | Cinder Spit | Furnace Breath | Pearl Drop | Reef Toss | Reef Crash | Reef Spin | Spouting Reef | Breaker |
 | Sexa | Silk Reels | Quickstep | Twin Needles | Crossfire | Encore | Air Partner | Silk Slip | Moon Dance | Night Waltz | Unravel |
-| Archera | Grove Keeper | Switchback | Heartwood | Canopy Shot | Branch Point | Thorn Harpoon | Taproot | Fletching | Canopy Line | Longthorn |
+| Archera | Grove Keeper | Switchback | Heartwood | Canopy Shot | Branch Point | Briar Sweep | Taproot | Fletching | Canopy Line | Longthorn |
 | Troll | Crag Splitter | Rockslide | Quarry Fist | Deep Fault | Loose Boulder | Basalt Break | Ravine | Avalanche | Uproot | Mountain Fall |
 | Robutt | Electrodes | Reverse Gear | Scout Pair | Arc Weld | Scrap Burst | Rotor Guard | Rolling Dynamo | Centrifuge | Altitude Lock | Magnetic Field |
 | Captain Man | Relay Rush | Overtake | Redline | Afterburn Punch | Hairpin | Slipstream | Starting Blocks | Slip Kick | Tailwind | Photo Finish |
 
-Try Up + B with Mike, Sexa and Captain Man. Mike rises and drops straight down, Sexa weaves up through a narrow space and Captain Man glides across a large gap. Hold a direction for a moment, then press J for a tilt. Archera hits hardest with the tip. Troll hits twice if the rival stays close. Sexa throws them behind her.
+Try Up + B with Mike, Sexa and Captain Man. Mike rises and drops straight down, Sexa weaves up through a narrow space and Captain Man glides across a large gap. Hold a direction for a moment, then press J for a tilt. Archera's tilts use a short blade or vine. Switch to an aerial thrust to catch someone farther away. Troll hits twice if the rival stays close. Sexa throws them behind her.
 
 ### Matchups and references
 
@@ -134,7 +134,7 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 | Mike | [Ike](https://www.ssbwiki.com/Ike_%28SSBU%29) | 362 | 1.18 | 180 | Land a falling neutral air, down tilt or down throw. Jump after the rival with up air. Watch for a dodge if you start the swing early. |
 | Turtle Lord | [Bowser](https://www.ssbwiki.com/Bowser_%28SSBU%29) | 465 | 1.40 | 123 | The heaviest fighter. Spin out of shield on the ground or steer a grab over a ledge and slam on landing. |
 | Sexa | [Bayonetta](https://www.ssbwiki.com/Bayonetta_%28SSBU%29) | 482 | 0.86 | 121 | Chain small hits in the air. Rebound off the opponent and weave sideways on recovery. |
-| Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 382 | 1.02 | 175 | Keep opponents at spear-tip distance. Split a bolt in flight, aim a charged arrow, or grapple forward. |
+| Archera | [Byleth](https://www.ssbwiki.com/Byleth_%28SSBU%29) | 352 | 1.03 | 175 | Catch a rival with the spearhead, reel them in with a vine or cover their landing with an axe. |
 | Troll | [Ganondorf](https://www.ssbwiki.com/Ganondorf_%28SSBU%29) | 318 | 1.26 | 154 | Wait for a miss. Force a hard choice between the circling stone and an armored overhead blow. |
 | Robutt | [R.O.B.](https://www.ssbwiki.com/R.O.B._%28SSBU%29) | 393 | 1.13 | 127 | Steer in the air and control the ground with two homing drones. Time their detonation at a choke point. |
 | Captain Man | [Captain Falcon](https://www.ssbwiki.com/Captain_Falcon_%28SSBU%29) | 558 | 0.99 | 119 | Close the gap at a sprint and reverse into a kick when the opponent chases. The fastest runner. |
@@ -146,7 +146,11 @@ The linked [SmashWiki](https://www.ssbwiki.com/Super_Smash_Bros._Ultimate) pages
 - **Down + B** scoops at close range on the ground. From the air it dives directly. The dive breaks shields and bounces rivals off the floor. Waves on landing can catch a second rival. **Down + J** in the air stalls first, then spikes on an early hit.
 - **Up throw into forward air** works at low damage. Press U, hold up until release, then jump and attack toward the rival. Try the same follow-up after landing all three hits of neutral air. Use back air to finish a chase.
 
-With Side + B, each fighter has a different way to control space. King Lizard can curve a returning crown. Mike charges to travel farther and brakes on contact. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera chases with a hook. Troll roots in place and can crush an airborne target. Robutt spins to reflect incoming shots. Captain Man crosses a gap and vaults on contact.
+[Archera](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=4&group=Air) can change weapons mid-combo. Hold ↓ before pressing Attack for a low vine pull. Jump and attack upward to juggle the rival. After a down throw, jump and attack forward instead. A neutral aerial spins the bow and can finish low on landing. Aim a side smash up or down during the charge, or use down smash to chop to the front and back in sequence.
+
+For [Archera’s specials](https://2d-platform-fighter-mmo.vercel.app/compare.html?fighter=4&group=Specials), start with B alone to draw the bow. Turn, jump or shield during the first half of the draw. Release early to slow a rival or commit to a full draw to pierce a shield. Hold a side with Up + B to reach for a platform in that direction. The vine can also catch someone overhead and vault you past them. Down + B braces against light hits on the ground. Turn or tap ↓ again during the windup to strike through a platform.
+
+With Side + B, each fighter has a different way to control space. King Lizard can curve a returning crown. Mike charges to travel farther and brakes on contact. Turtle Lord can pick up one fighter at a time, but a third player can interrupt the throw. Sexa needs to connect to vault into another attack. Archera plants her feet for a rising spear sweep or holds forward to step in. Troll roots in place and can crush an airborne target. Robutt spins to reflect incoming shots. Captain Man crosses a gap and vaults on contact.
 
 Down + B gives every fighter a different way to deal with pressure. King Lizard lifts a foot for a stomp that hits on landing. Mike swings toward his attacker, hitting harder after a stronger blow. Sexa moves through her attacker and slows them. Turtle Lord dives and only makes waves on landing. Archera commits to a long overhead strike, Troll slides low, Robutt rolls a mine along the ground and Captain Man dives diagonally from the air.
 

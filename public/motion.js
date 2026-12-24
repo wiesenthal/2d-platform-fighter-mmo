@@ -1,3 +1,4 @@
+import { redwoodPose } from './redwood.js'
 import { greatbladePose } from './greatblade.js'
 import { strike, shellRoll } from './attacks.js'
 import { gripPose } from './grips.js'
@@ -212,7 +213,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
       throw: ['guard', 'strike', 'reverse', 'wind'],
       vaultKick: ['low', 'kick', 'air', 'guard'],
       crush: ['upper', 'strike', 'low', 'reel'],
-      hook: ['low', 'strike', 'air', 'wind'],
+      reap: ['low', 'strike', 'upper', 'wind'],
       well: ['wind', 'upper', 'guard', 'air'],
       rotor: ['guard', 'upper', 'strike', 'air'],
       blink: ['run', 'reverse', 'kick', 'guard'],
@@ -265,6 +266,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
     gripPose(sample, f.kind, a, d.weapon)
     return sample
   }
+  if (artIndex(f) === heroArt + 4 && redwoodPose(sample, f, a, age, charge, poseOnly)) return sample
   if (artIndex(f) === heroArt + 1 && greatbladePose(sample, f, age, charge, poseOnly)) return sample
   if (artIndex(f) === heroArt && lizardPose(sample, a, age, poseOnly, f.ground < 0)) return sample
   if (!live || poseOnly) return sample
@@ -274,7 +276,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
       sample.strokes.push([
         17,
         -h * 0.49,
-        Math.min(116, spec.reach * (d.weapon === 'shell' ? 0.86 : 0.7)),
+        d.weapon === 'arrow' ? 68 : Math.min(116, spec.reach * (d.weapon === 'shell' ? 0.86 : 0.7)),
         -h * 0.43,
         17,
       ])
@@ -407,6 +409,12 @@ export function intersects([ax, ay, bx, by, r], [cx, cy, dx, dy, s]) {
   )
 }
 export function contact(strokes, x, y, face, b) {
+  return contactIndex(strokes, x, y, face, b) >= 0
+}
+
+// Sample each opponent once. Archera draws her weapon edge last so it
+// can take priority over the haft. Robutt's jet has its core first.
+export function contactIndex(strokes, x, y, face, b, edgeFirst = false) {
   const [x1, y1, x2, y2, r] = body(b)
   const target = [
     (b.x - x + x1 * b.face) * face,
@@ -415,7 +423,11 @@ export function contact(strokes, x, y, face, b) {
     b.y - y + y2,
     r,
   ]
-  return strokes.some((shape) => intersects(shape, target))
+  for (let n = 0; n < strokes.length; n++) {
+    const i = edgeFirst ? strokes.length - 1 - n : n
+    if (intersects(strokes[i], target)) return i
+  }
+  return -1
 }
 
 // Shots use the same local-coordinate strokes as limbs and weapons. Telegraphs

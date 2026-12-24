@@ -46,7 +46,7 @@ test('aiming a drawn bolt is different from starting the recovery input', () => 
     const { game, play } = fight(4, 890)
     play(k.special, 21)
     assert.equal(game.shots.length, 0)
-    play(k.special | (sign < 0 ? k.up : k.down), 24)
+    play(k.special | (sign < 0 ? k.up : k.down), 44)
     assert(sign * game.shots[0].vy > 760)
   }
 })
@@ -78,11 +78,11 @@ test('shell landing creates the waves, a planted chop waits, and low rushes chan
   assert(crash.a.ground < 0 && !crash.game.shots.length && crash.target.damage === 23)
   crash.play(0, 8)
   assert(crash.a.ground === 0 && crash.game.shots.length === 2)
-  const tree = fight(4, 255)
+  const tree = fight(4, 212)
   tree.play(k.down | k.special)
-  tree.play(0, 20)
+  tree.play(0, 36)
   assert(!tree.a.x && !tree.target.damage)
-  tree.play(0, 16)
+  tree.play(0, 15)
   assert(tree.target.damage > 25)
   const skid = fight(5, 900),
     spring = fight(7, 900)
@@ -169,13 +169,14 @@ test('all six special inputs, three swing directions and eleven ground and air c
         const anim = a[25]
         if (!anim) continue
         const s = actionFrame(
-          { kind: i, id: 1, ground: a[26], face: a[5] },
+          { kind: i, id: 1, x: a[3], y: a[4], ground: a[26], face: a[5] },
           {
             move: anim[0],
             age: anim[1] / 60,
             delay: anim[2] / 1000,
             duration: anim[3] / 1000,
             combo: anim[4],
+            detail: anim[7],
             charging: a[6] === 'charge',
             charge: a[20] / 100,
           },
@@ -207,7 +208,8 @@ test('a grab breaks guard and reads all four directions after contact for all ei
       if (dir === k.left) assert(target.vx < 0 && target.x < a.x)
       if (dir === k.right) assert(target.vx > 0 && target.x > a.x)
       if (dir === k.up) assert(target.vy < -500)
-      if (dir === k.down) assert(target.stun > 0.2 && Math.abs(target.vx) < 200)
+      if (dir === k.down)
+        assert(target.stun > 0.2 && (kind === 4 ? target.vx > 240 : Math.abs(target.vx) < 200))
     }
     const miss = fight(kind, 290)
     miss.play(k.attack | k.dash)

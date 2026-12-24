@@ -69,7 +69,8 @@ test('aerial hit windows and landing recovery belong to the move. Landing early 
       hero.y = floor - 1
       hero.vy = 480
       play(0)
-      assert.equal(hero.attack, null)
+      if (i === 4 && move === 'aerial') assert(hero.attack?.detail?.land && actionFrame(hero).live)
+      else assert.equal(hero.attack, null)
       assert.equal(Math.round(hero.lock * 60), landing)
     }
   }

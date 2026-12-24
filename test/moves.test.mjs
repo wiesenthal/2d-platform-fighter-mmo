@@ -49,16 +49,16 @@ test('a timed parry stops melee and reflects a wisp back at its owner', () => {
     else assert.equal(a.damage, 19)
   }
 })
-test('side inputs can toss behind, spring into the air, grapple or blink', () => {
+test('side inputs can toss behind, spring into the air, step into a sweep or blink', () => {
   for (const kind of [2, 3, 4, 7]) {
-    const { a, t, press } = fight(kind, kind === 4 ? 290 : 140)
+    const { a, b, t, press } = fight(kind, kind === 4 ? 290 : 140)
     press(k.right, 2)
-    press(k.right | k.special, 15)
+    press(k.right | k.special, kind === 4 ? 20 : 15)
     if (kind === 2) press(0, 23)
     assert(t.damage > 0, roster[kind].name)
     if (kind === 2) assert(a.x > t.x && t.vx < 0)
     if (kind === 3) assert(a.vy < -300 && a.jumps > 0)
-    if (kind === 4) assert(a.vx > 900)
+    if (kind === 4) assert(a.x > 85 && !b.shots.length)
     if (kind === 7) assert(a.x > 270 && t.damage === 13)
   }
 })

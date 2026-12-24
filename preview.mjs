@@ -61,20 +61,20 @@ export function preview(kind, move, rival = false) {
     const position =
       {
         grab: 78,
-        power: [173, 221, 143, 171, 227, 177, 161, 171][kind],
-        dashAttack: kind === 1 ? 201 : 85,
-        backAir: kind === 1 ? -146 : -85,
-        forwardAir: kind === 1 ? 162 : 85,
+        power: [173, 221, 143, 171, 278, 177, 161, 171][kind],
+        dashAttack: kind === 1 ? 201 : kind === 4 ? 210 : 85,
+        backAir: kind === 1 ? -146 : kind === 4 ? -248 : -85,
+        forwardAir: kind === 1 ? 162 : kind === 4 ? 230 : 85,
         aerial: kind === 1 ? 119 : 85,
         upAir: 24,
-        dive: kind === 1 ? 42 : 17,
-        rise: 42,
+        dive: kind === 1 ? 42 : kind === 4 ? 59 : 17,
+        rise: kind === 4 ? 64 : 42,
         follow: followRange[roster[kind].discipline.weapon] ?? 268,
         side:
-          { rotor: 119, hook: 363, well: 305, blink: 212, return: 230, cleave: 343, vaultKick: 208 }[
+          { rotor: 119, reap: 261, well: 305, blink: 212, return: 230, cleave: 343, vaultKick: 208 }[
             roster[kind].kit.side.pattern
           ] ?? 132,
-        low: kind === 1 ? 104 : 100,
+        low: kind === 1 ? 104 : kind === 4 ? 212 : 100,
         held: [242, 238, 168, 195, 365, 148, 361, 211][kind],
         special: kind === 0 ? 303 : kind === 1 ? 97 : 157,
         tilt: kind === 0 ? 101 : kind === 1 ? 161 : 85,
@@ -82,6 +82,10 @@ export function preview(kind, move, rival = false) {
       }[move] ?? 85
     const target = match.add(2, { ...newProfile('Rival'), fighter: kind === 0 ? 1 : 0, position }, () => {})
     target.face = position < 0 ? 1 : -1
+    if (kind === 4 && move === 'rise') {
+      target.ground = -1
+      target.y -= 267
+    }
     if (aerials.has(move)) {
       target.ground = -1
       target.y =
@@ -89,7 +93,7 @@ export function preview(kind, move, rival = false) {
         (move === 'dive'
           ? plunges
             ? 202
-            : kind === 1
+            : kind === 1 || kind === 4
               ? 173
               : 108
           : move === 'upAir'
@@ -122,9 +126,13 @@ export function preview(kind, move, rival = false) {
               : move === 'attack'
                 ? 80
                 : smashes.has(move)
-                  ? 84
+                  ? kind === 4
+                    ? 102
+                    : 84
                   : move === 'low'
-                    ? 67
+                    ? kind === 4
+                      ? 94
+                      : 67
                     : move === 'special'
                       ? 55
                       : aerials.has(move)

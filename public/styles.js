@@ -50,11 +50,16 @@ export function fly(f, style) {
         if (dir && age < turn) f.vy += 10
       }
       break
-    case 'vault':
-      f.vx = speed * (age < turn ? 0.13 : 1)
-      if (dir === -f.attack.face && age >= turn) f.vx = dir * 360
-      if (age === turn) f.vy *= 0.69
+    case 'vault': {
+      const pin = f.attack.detail?.pin
+      if (f.attack.hit.size) break
+      if (pin && age < 22 && dir !== -f.attack.face) {
+        f.vx = Math.max(-566, Math.min(566, (pin[0] - f.x) * 9))
+      } else {
+        f.vx = dir * (age < turn ? 298 : vx)
+      }
       break
+    }
     case 'zigzag':
       // Lean into a crossing to widen the weave or turn against it to stack hits.
       f.vx = speed * (Math.floor(phase) % 2 ? -1 : 1) + dir * 340

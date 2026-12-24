@@ -202,7 +202,9 @@ test('B followed by back reverses a neutral cast and drift once. Back before B r
     assert(f.vx < 0 && f.face === -1 && f.attack.face === -1, spec.name)
     hold(k.special)
     hold(k.right | k.special)
-    assert.equal(f.attack.face, -1)
+    // Archera can turn her bow again during the early draw without reversing momentum twice.
+    assert.equal(f.attack.face, spec.kit.special.cancelUntil ? 1 : -1)
+    assert(f.vx < 0, spec.name)
     const side = duel(kind)
     side.hold(k.jump, 10)
     side.hold(k.left | k.special)

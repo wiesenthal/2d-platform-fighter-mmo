@@ -28,8 +28,8 @@ export const throws = {
   arrow: {
     forward: ['Long Cast', 'Push them out to spear-tip range.', 1.63, 137, 0],
     back: ['Briar Sling', 'Cast the rival behind you and slow their retreat.', 1.42, 258, 1],
-    up: ['High Branch', 'Lift to one side for a harpoon chase.', 0.77, 730, -1],
-    down: ['Root Bind', 'Hold them near the ground and slow their escape.', 144, 214, 0],
+    up: ['High Branch', 'Send them overhead for a vine chase.', 0.23, 652, 1],
+    down: ['Root Bind', 'Bounce them in front. Jump into a forward thrust.', 369, 488, -3],
   },
   stone: {
     forward: ['Quarry Punt', 'Finish the lift with a crushing forward blow.', 2.11, 122, 4],
@@ -86,7 +86,7 @@ export function launchThrow(f, b, face, dir, force, weapon) {
       fork: 0.405,
       shell: 0.453,
       silk: 0.315,
-      arrow: 0.359,
+      arrow: 0.48,
       stone: 0.492,
       magnet: 0.352,
       thruster: 0.324,
@@ -124,7 +124,11 @@ export function launchThrow(f, b, face, dir, force, weapon) {
       }
       break
     case 'arrow':
-      if (low || dir === 'back') b.slow = 0.8
+      if (dir === 'back') b.slow = 0.8
+      if (dir === 'up') {
+        f.lock = 0.145
+        b.stun = 0.378
+      }
       break
     case 'stone':
       f.lock = low ? 0.158 : 0.245

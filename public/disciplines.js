@@ -20,7 +20,7 @@ export const groundPatterns = {
   fault: 'Smash the floor. Two cracks spread outward.',
   inward: 'Pull both sides toward you.',
   rake: 'Rake low in front. The return swipe hits harder behind you.',
-  garden: 'Grow spikes from the floor.',
+  timber: 'Chop low in front, then behind. A charged axe head cracks shields.',
   late: 'A second wave reaches farther.',
   reverse: 'Sweep behind you before turning forward.',
 }
@@ -30,7 +30,7 @@ const overhead = {
   fork: 'Cut in one long arc from the ground over your shoulder.',
   shell: 'Brace under a jump. The rising shell hits hardest on the way up.',
   silk: 'Cross both threads. The opening is wider than the finish.',
-  arrow: 'Sweep a broad axe over your head. Catch them at the crest.',
+  arrow: 'Scoop a nearby rival into a rising spiral of thorns.',
   stone: 'Punch straight up. A shorter spike guards your back.',
   magnet: 'Scoop nearby targets into a vertical blast between the clamps.',
   thruster: 'Kick up from the front and finish behind your head.',

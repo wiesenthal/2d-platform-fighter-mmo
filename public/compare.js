@@ -1,3 +1,4 @@
+import { timberTurn, timberFrontEnd, timberBackStart } from './redwood.js'
 import { turningBlade, frontEnd, backStart } from './greatblade.js'
 import { airFrames, groundedFrames } from './commands.js'
 import { roster } from './fighters.js'
@@ -126,7 +127,7 @@ const draw = () => {
               ? 'Ready'
               : age == null
                 ? 'Recovery'
-                : card.twoCuts && turningBlade(age)
+                : card.turn?.(age)
                   ? 'Turning'
                   : age < wind
                     ? 'Windup'
@@ -215,7 +216,7 @@ async function loadMove(i = 0) {
       card.el.querySelector('strong').textContent = title
       card.el.querySelector('p').textContent = hint
       const timing = airFrames[kind][move] ?? groundedFrames[kind][move]
-      card.twoCuts = kind === 1 && move === 'downPower'
+      card.turn = move === 'downPower' ? (kind === 1 ? turningBlade : kind === 4 ? timberTurn : null) : null
       card.timing = timing
       card.clip = clips[k]
       const details = card.el.querySelector('.frames')
@@ -226,7 +227,9 @@ async function loadMove(i = 0) {
           'Hit ' +
           wind +
           '–' +
-          (card.twoCuts ? frontEnd + ', ' + backStart + '–' : '') +
+          (card.turn
+            ? (kind === 4 ? timberFrontEnd + ', ' + timberBackStart : frontEnd + ', ' + backStart) + '–'
+            : '') +
           (wind + active - 1) +
           '  ·  Total ' +
           (wind + active + recover) +

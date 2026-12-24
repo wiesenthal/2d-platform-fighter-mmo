@@ -14,6 +14,8 @@ const wrap = new Set([
   'strut',
   'haft',
   'bow',
+  'string',
+  'vine',
   'trail',
   'arc',
   'jet',
@@ -109,6 +111,28 @@ function piece(c, part, L, t, k, rotation) {
       poly(c, '#2818366f', [0, 4, L + 8, 2, L + 4, 12, 2, 13])
       break
     }
+    case 'leaf':
+      p('#257456', [-6, -9, 6, -19, L * 0.55, -17, L + 15, -7, L * 0.84, 7, L * 0.35, 16, 1, 11])
+      poly(c, '#bcf595', [1, -15, L * 0.62, -14, L + 15, -7, L * 0.6, -3, 4, 2])
+      poly(c, cream, [3, 10, L * 0.42, 6, L + 14, -7, L * 0.83, 6, L * 0.35, 15])
+      p(amber, [-4, -21, 6, -29, 12, -8, 11, 8, 3, 24, -5, 16], ink, 3)
+      disk(c, 5, 0, 6, '#f88237')
+      break
+    case 'string':
+      box(c, 0, -4, L, 8, cream)
+      break
+    case 'vine':
+    case 'clasp':
+      p('#349568', [-7, -7, L * 0.28, -15, L + 6, -9, L + 6, 7, L * 0.37, 14, -7, 10], ink, 4)
+      poly(c, '#d2fc9c', [-3, -5, L * 0.26, -12, L + 4, -6, L * 0.72, -1])
+      disk(c, 0, 0, 13, ink)
+      disk(c, 0, 0, 8, amber)
+      if (part === 'clasp') {
+        p('#75d871', [L - 25, -8, L - 12, -19, L + 18, 0, L - 12, 19, L - 26, 5])
+        poly(c, cream, [L - 21, -8, L - 12, -16, L + 17, 0, L - 8, -4])
+        disk(c, L - 10, 0, 6, amber)
+      } else poly(c, '#99d151', [L * 0.32, 8, L * 0.67, 23, L * 0.74, 8])
+      break
     case 'axe': {
       p('#cde7da', [-14, 1, -8, -20, L * 0.48, -12, L + 9, -19, L + 15, 5, L * 0.8, 17, L * 0.26, 16])
       poly(c, '#287159', [-7, -12, L * 0.48, -8, L + 8, -13, L + 10, 1, L * 0.61, 10, 3, 8])
@@ -235,14 +259,14 @@ function piece(c, part, L, t, k, rotation) {
 }
 const pi = Math.PI
 // Draw long trails and hafts behind the body. Paint striking limbs in front.
-function edgeTrail(c, [x, y, angle, length, sweep]) {
+function edgeTrail(c, [x, y, angle, length, sweep], green) {
   if (!sweep) return
   // A tapered strip along the trailing edge. Only the steel can strike.
   c.save()
   c.translate(x, y)
   for (const [offset, width, color] of [
-    [0, 0.21, '#ff54286b'],
-    [0.01, 0.08, '#ffb13a'],
+    [0, 0.21, green ? '#25bc8467' : '#ff54286b'],
+    [0.01, 0.08, green ? '#9cee79' : '#ffb13a'],
     [0.14, 0.023, cream],
   ]) {
     const strip = []
@@ -262,7 +286,7 @@ function edgeTrail(c, [x, y, angle, length, sweep]) {
 }
 
 export function strikeArt(c, s, k, front) {
-  if (!front && s.arc) edgeTrail(c, s.arc)
+  if (!front && s.arc) edgeTrail(c, s.arc, k === 4)
   for (let i = 0; i < s.parts.length; i++) {
     const part = s.parts[i]
     if (wrap.has(part) === front) continue

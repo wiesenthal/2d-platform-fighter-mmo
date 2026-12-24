@@ -85,7 +85,7 @@ test('a reflected seed hurts its original owner and drones only deal damage on c
   drones.run(0, 30)
   assert(drones.b.damage > 0)
 })
-test('blink, returning disc, slowing arrow and grapple change spacing in live combat', () => {
+test('blink, returning disc, slowing arrow and spear step change spacing in live combat', () => {
   const blink = pair(7, 202)
   blink.run(k.right | k.special, 8)
   assert(blink.a.x > blink.b.x && blink.b.damage > 0)
@@ -100,7 +100,7 @@ test('blink, returning disc, slowing arrow and grapple change spacing in live co
   slow.run(k.special, 1)
   slow.run(0, 21)
   assert(slow.b.slow > 1)
-  const jump = pair(4, 285)
-  jump.run(k.right | k.special, 16)
-  assert(jump.a.vx > 1000 && jump.b.damage > 0)
+  const step = pair(4, 285)
+  step.run(k.right | k.special, 20)
+  assert(step.a.x > 85 && step.b.damage > 0 && !step.battle.shots.length)
 })

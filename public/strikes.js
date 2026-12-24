@@ -45,13 +45,13 @@ export const forms = {
     ['guard', 'strike', 'reverse', 'upper'],
   ),
   lance: form(
-    ['Long thrust', 'Strike with the tip for extra launch and damage.'],
-    ['Skewer', 'Extend your point straight out. Aim for the tip.'],
-    ['Hatchet Vault', 'Drop an axe beneath you. A hit vaults you back up.'],
-    84,
-    155,
-    321,
-    1320,
+    ['Leaf Cutter', 'Cut across the ground in front. Catch a jump with the rising edge.'],
+    ['Skewer', 'Stab straight ahead. The distant spearhead hits harder than the shaft.'],
+    ['Wood Splitter', 'Swing the axe below you. Only its edge spikes an airborne rival.'],
+    131,
+    118,
+    138,
+    0,
     ['wind', 'strike', 'run', 'wind'],
   ),
   claw: form(
@@ -105,7 +105,7 @@ export function setPace(f, move, spec) {
     else if (f.vy >= -115) f.vy = style.fall
   }
   if (move === 'forwardAir') {
-    const speed = { claw: 340, lance: 725, talon: 588 }[form]
+    const speed = { claw: 340, talon: 588 }[form]
     if (speed !== undefined) f.vx = speed * f.face
     const delay = form === 'maul' ? 0.127 : form === 'fist' ? 0.038 : style.start / 1000
     return [delay, 0.177]
