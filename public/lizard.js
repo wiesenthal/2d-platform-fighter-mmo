@@ -53,6 +53,11 @@ export function lizardPose(s, a, age, poseOnly, air) {
   const trace = live && !poseOnly
   if (move === 'tilt') {
     s.joints = track(s.step, clap)
+    if (s.angle) {
+      const lift = -s.angle * 32 * Math.min(1, s.step / 4, (16 - s.step) / 4)
+      for (const index of [3, 5]) s.joints[index] += lift
+      s.joints[1] += lift * 0.22
+    }
     if (trace) {
       const [, , fx, fy, bx, by] = s.joints
       const x = s.dx + unit * fx,

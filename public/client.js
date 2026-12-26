@@ -58,7 +58,7 @@ export function mount(prior, updateBuild) {
       'Shift',
       'Shield',
       9,
-      'Hold to block. Tap left or right to roll. Aim in the air to dodge.',
+      'Hold to block. Release just before a hit to parry. Tap sideways to roll. Aim in the air to dodge.',
     ],
     ['grab', 'U', 'Grab', 10, 'Tap Attack during a grab to pummel once. Aim to throw.'],
     ['jump', 'Space', 'Jump', 4, 'Tap to hop. Hold for height. Press again in the air to double jump.'],
@@ -979,6 +979,18 @@ export function mount(prior, updateBuild) {
       tip.Air = 'Land mid-spin for a low hit. Forward and back thrusts hit hardest at the spearhead.'
       tip.Throws = 'Grab, then hold ↓ to bounce a rival forward. Jump and thrust toward them.'
       tip.Smash = 'Charge a side thrust, then aim ↑ or ↓. Down smash swings in front, then behind.'
+    }
+    if (f.discipline.weapon === 'silk') {
+      tip.Air = 'After both forward kicks connect, tap Attack again to finish. Each air special adds landing time.'
+    }
+    if (f.discipline.weapon === 'stone') {
+      tip.Air = 'Land after the first kick, then jump forward and attack before your rival recovers.'
+    }
+    if (f.discipline.weapon === 'magnet') {
+      tip.Air = 'During your climb, tap ↓ to cut power or press ↑ + Attack to juggle a rival above you.'
+    }
+    if (f.discipline.weapon === 'thruster') {
+      tip.Air = 'Attack as you fall. Land after the first kick, then jump forward and attack for a knee strike.'
     }
     if (f.discipline.weapon === 'fork') {
       tip.Air = matchMedia('(pointer: coarse)').matches

@@ -106,7 +106,7 @@ export function cast(battle, f, a) {
       return
     case 'magnet':
       if (!a.primed) castArt(battle, f, a, art)
-      if (full) extra('blink', 13, 'shock', 0, 0.132, { beam: 575 })
+      if (full) extra('beam', 13, 'shock', 0, 0.132, { beam: 578, angle: (a.detail?.angle || 0) * 0.39 })
       return
     case 'thruster':
       if (full) {

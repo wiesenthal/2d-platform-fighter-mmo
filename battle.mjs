@@ -66,6 +66,8 @@ export class Battle extends Movement {
       ground: path[3],
       jumps: 2,
       airDodge: 0,
+      silkDebt: 0,
+      shieldHeld: 0,
       damage: 0,
       dead: 0,
       lastHit: 0,
@@ -362,14 +364,21 @@ export class Battle extends Movement {
             ? Math.sign(b.x - f.x) || face
             : face
       const grip = move === 'grab'
-      const vault = side?.pattern === 'throw'
+      const pin = side?.pattern === 'crush' && atk.detail?.snare
+      const vault = side?.pattern === 'throw' || pin
       if ((grip || vault) && b.carried) continue
       if (grip && b.boss) continue
       if (grip || (vault && !b.boss && !b.parry && !this.guard(b, f))) {
         // The grip ends immediately if a third fighter interrupts either end.
         atk.grabbed = b.id
         b.guardTime = b.parry = b.slamBounce = 0
-        if (vault) {
+        if (pin) {
+          atk.grip = 'pin'
+          atk.gripFrame = 0
+          f.lock = 2.3
+          f.vx = f.jumpGrace = f.hopWindow = 0
+          if (f.ground < 0) f.vy = 1130
+        } else if (vault) {
           atk.grip = 'vault'
           atk.gripFrame = 0
           f.lock = 2.6
@@ -397,6 +406,14 @@ export class Battle extends Movement {
         animation,
         animation.parts?.[index],
       )
+      if (side?.pattern === 'pursuit') {
+        // A block stops the rush. Only a clean hit earns the follow-up.
+        if (f.attack === atk) {
+          atk.detail = { ...atk.detail, stopped: Math.round(atk.age * 60) }
+          if (!atk.detail.connected) f.vx = -face * 108
+        }
+        break
+      }
       if (side?.pattern === 'vaultKick' || atk.detail?.catchAt) break
       if (side?.pattern === 'throw') break
       if (f.attack !== atk) break
@@ -459,11 +476,38 @@ export class Battle extends Movement {
       }
       return
     }
+    if (atk.grip === 'pin') {
+      const p = Math.min(1, atk.gripFrame / 13)
+      const arc = Math.sin(p * Math.PI)
+      b.x = f.x + dx * (1 - p) + atk.face * (99 * p + 14 * arc)
+      b.y = f.y + dy * (1 - p) - 76 * arc - 5 * p
+      b.stun = 0.09
+      if (atk.gripFrame > 110 || (f.ground >= 0 && p === 1)) {
+        b.carried = null
+        f.attack = null
+        f.lock = 0.35
+        if (f.ground >= 0) {
+          this.hit(f, b, 'side', atk.face, 0, false, {
+            ...roster[f.kind].kit.side,
+            pattern: 'pin',
+            effect: 'hold',
+            damage: 17,
+          })
+          this.emit('land', f.id, r(b.x), r(f.y))
+        }
+      }
+      return
+    }
     // Keep the passenger attached until real terrain stops the drop.
     // A missed landing over a chasm must not create an invisible impact.
     const n = atk.gripFrame
     const lift = Math.min(1, n / 6)
     const drop = limit((n - 15) / 10, 0, 1)
+    // Throw weight stays with the healthier fighter. The passenger
+    // can contest the landing without changing the thrower's final facing.
+    const resistance = b.bot ? 0 : horizontal(b.mask)
+    const pull = resistance * r(limit(228 + (f.damage - b.damage) * 3.6, 66, 605))
+    if (pull !== (atk.detail?.pull || 0)) atk.detail = pull ? { pull } : undefined
     const dir = horizontal(f.mask) || -atk.face
     b.x = f.x + dx * (1 - lift) + dir * 79 * drop
     b.y = f.y + dy * (1 - lift) - 138 * lift + 119 * drop
@@ -541,7 +585,7 @@ export class Battle extends Movement {
         backAir: pow + 8,
         dive: 18,
         aerial: pow + 4,
-        side: kit.side.damage + charge * 15,
+        side: (art?.damage ?? kit.side.damage) + charge * 15,
         low: kit.low.plunge ? 12 : kit.low.damage,
         grab: pow + throws[discipline.weapon][art?.direction ?? 'forward'][4],
         power: pow + 5 + charge * 23,
@@ -553,6 +597,12 @@ export class Battle extends Movement {
         rain: 11,
         mist: 15,
       }[move] ?? (finisher ? pow + 7 : pow)
+    const relay = !f.bot && discipline.weapon === 'thruster'
+    const twinKick = move === 'aerial' && !f.bot && (relay || discipline.weapon === 'stone')
+    const coils = move === 'upAir' && !f.bot && discipline.weapon === 'magnet'
+    if (twinKick) base = relay ? (animation?.beat === 1 ? 4 : 8) : animation?.beat === 1 ? 7 : 13
+    if (coils) base = animation?.beat === 3 ? 7 : 3
+    if (move === 'forwardAir' && animation?.encore) base = 8
     const archer = !f.bot && discipline.weapon === 'arrow'
     const point = archer && part === 'point'
     const axe = archer && part === 'axe'
@@ -738,7 +788,9 @@ export class Battle extends Movement {
     }
     if (
       ((b.kind === 0 &&
-        (b.attack?.move === 'dashAttack' || (b.attack?.move === 'aerial' && actionFrame(b).live))) ||
+        (b.attack?.move === 'dashAttack' ||
+          (b.attack?.move === 'aerial' && actionFrame(b).live) ||
+          (b.attack?.move === 'tilt' && b.attack.age >= 4 * dt && b.attack.age < b.attack.delay))) ||
         (b.kind === 1 &&
           b.attack?.move === 'special' &&
           !b.attack.charging &&
@@ -806,7 +858,15 @@ export class Battle extends Movement {
         multiplier *
         precision *
         freshness *
-        (shell || archer ? 1 : late ? 0.6 : comboHit === 1 ? 0.43 : comboHit === 2 ? 0.79 : 1),
+        (shell || archer || twinKick || coils
+          ? 1
+          : late
+            ? 0.6
+            : comboHit === 1
+              ? 0.43
+              : comboHit === 2
+                ? 0.79
+                : 1),
     )
     this.recordHit(f, b, move, damage)
     if (
@@ -898,11 +958,21 @@ export class Battle extends Movement {
                 ? { ice: 'slow', hook: 'sky' }[kit?.rise.type]
                 : null)
     if (effect) impact(effect, f, b, face, force, damage)
-    if (art?.pattern === 'blink' && form === 'talon' && !b.boss) {
-      f.vy = -575
+    if (art?.pattern === 'pursuit' && relay && f.attack && !b.boss) {
+      const air = f.attack.fromAir
+      f.attack.detail = { ...f.attack.detail, connected: true }
+      f.vx = face * (air ? 109 : 251)
+      f.vy = air ? -649 : -506
       f.ground = -1
-      f.lock = 0.085
-      b.vx = -face * 175
+      f.lock = air ? 0.22 : 0.116
+      b.vx = face * (air ? 164 : limit((90 - (b.x - f.x) * face) * 4.8 + force * 0.14, -269, 412))
+      b.vy = air && b.ground < 0 ? 1057 + force * 0.43 : -558 - force * 0.37
+      b.stun = 0.412
+    }
+    if (art?.pattern === 'pin' && !b.boss) {
+      b.vy = -127
+      b.vx = face * 158
+      b.stun = 0.48
     }
     if (move === 'grab') launchThrow(f, b, face, art?.direction ?? 'forward', force, discipline.weapon)
     if (move === 'low') {
@@ -1017,10 +1087,28 @@ export class Battle extends Movement {
           impact('spring', f, b, face, force, damage)
           b.vx *= precision > 1 ? 1.62 : 0.86
         }
-        if (form === 'ribbon' && comboHit === 2) f.sideCd = 0
+        if (form === 'ribbon' && f.attack) {
+          // Both heels must land on the same rival. Contacts with a shield
+          // are recorded for collision suppression, but never open the link.
+          if (comboHit === 1) (f.attack.firstHeel ??= new Set()).add(b.id)
+          if (comboHit === 2) {
+            f.sideCd = 0
+            if (f.attack.firstHeel?.has(b.id)) f.attack.detail = { linked: true }
+          }
+        }
         if (form === 'fist') impact('lift', f, b, face, force, damage)
         if (form === 'claw') b.vx *= 1.14
         if (form === 'orbit' || form === 'ribbon') impact('pull', f, b, face, force, damage)
+        if (form === 'ribbon' && comboHit === 2) {
+          b.vx = f.vx * 0.53 + face * 101
+          b.vy = f.vy * 0.67 - 169
+          b.stun = 0.276
+        }
+        if (form === 'ribbon' && animation?.encore) {
+          b.vx = face * force * 0.69
+          b.vy = -502 - force * 1.21
+          f.vy = -308
+        }
       }
       if (move === 'backAir') {
         if (form === 'claw' && b.ground < 0 && animation?.t > 0.33) b.vy = 1195
@@ -1041,6 +1129,26 @@ export class Battle extends Movement {
         }
         if (form === 'orbit') b.slow = 0.75
         if (form === 'fist') b.vy *= 1.22
+      }
+      if (twinKick) {
+        if (comboHit === 1) {
+          b.vx = limit(f.vx * 0.68 + (f.x + face * (relay ? 82 : 67) - b.x) * 3, -470, 470)
+          b.vy = f.vy * 0.36 - (relay ? 272 : 195)
+          b.stun = relay ? 0.46 : 0.37
+        } else {
+          b.vx = face * force * (relay ? 1.38 : 1.88)
+          b.vy = -(relay ? 290 : 156) - 0.57 * force
+        }
+      }
+      if (coils) {
+        if (comboHit < 3) {
+          b.vx = limit((f.x - b.x) * 4.3 + f.vx, -510, 510)
+          b.vy = f.vy - 258
+          b.stun = 0.244
+        } else {
+          b.vx = face * 0.24 * force
+          b.vy = -624 - force * 1.23
+        }
       }
       if (move === 'upTilt' && form === 'talon') {
         f.vy = -512
@@ -1105,6 +1213,13 @@ export class Battle extends Movement {
         if (move === 'side') {
           b.vx = face * force * 1.28
           b.vy = -(point ? 310 : 164) - force * (0.48 + 0.52 * (animation?.t ?? 0))
+          if (point && animation?.angle === 1 && b.ground < 0 && b.y > f.y + 41) {
+            b.vy = 1021 + force * 0.37
+            b.vx *= 0.36
+          } else if (animation?.angle === -1) {
+            b.vy -= 259
+            b.vx *= 0.71
+          }
         }
         if (move === 'low') {
           b.vx = face * force * 0.87
@@ -1175,6 +1290,13 @@ export class Battle extends Movement {
           if (comboHit === 2) b.slamBounce = Math.min(2280, 591 + force * 1.57)
           b.stun = 0.34
         }
+      }
+      if (blade && move === 'side' && art?.pattern === 'cleave' && f.attack?.move === 'side') {
+        f.attack.detail = { connected: true }
+      }
+      if (move === 'tilt' && animation?.angle && ['frill', 'fork', 'shell'].includes(discipline.weapon)) {
+        b.vy = animation.angle < 0 ? -434 - force * 0.93 : -116 - force * 0.26
+        b.vx *= animation.angle < 0 ? 0.74 : 1.09
       }
       if (blade) {
         // Launch the opponent into the next cut. Mike keeps his own jump arc.
@@ -1292,7 +1414,10 @@ export class Battle extends Movement {
     const players = this.players
     for (const f of this.fighters.values()) {
       if (f.carried) continue
-      if (f.attack?.grip === 'vault' && this.fighters.get(f.attack.grabbed)?.carried?.by !== f.id) {
+      if (
+        (f.attack?.grip === 'vault' || f.attack?.grip === 'pin') &&
+        this.fighters.get(f.attack.grabbed)?.carried?.by !== f.id
+      ) {
         f.attack = null
         f.lock = 0.16
       }

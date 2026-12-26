@@ -108,10 +108,23 @@ export function strike(s, weapon, charge) {
           for (const d of reachPair) tool('scale', 13, 58 + d * 8, reach, 60 + d * (29 - 20 * t), 19)
           break
         }
-        case 'tilt':
-          pose(12 + 7 * wave, -11, 46 + 22 * wave, 45, -17 - 14 * wave, 46, 28, 4, -27, 4)
-          rake(22, 60, 0.035 - 0.12 * t, 72 + 28 * wave, 25)
+        case 'tilt': {
+          const aim = s.angle || 0
+          pose(
+            12 + 7 * wave,
+            -11 - aim * 5,
+            46 + 22 * wave,
+            45 - aim * 22,
+            -17 - 14 * wave,
+            46,
+            28,
+            4,
+            -27,
+            4,
+          )
+          rake(22, 60 - aim * 5, 0.035 - 0.12 * t - aim * 0.39, 72 + 28 * wave, 25)
           break
+        }
         case 'upTilt': {
           const angle = 0.07 + 2.88 * t
           pose(14 * turn, -11 + 9 * wave, 54 * turn, 54 + 42 * wave, -22 * turn, 32, 22, 4, -24, 4)
@@ -258,6 +271,13 @@ export function strike(s, weapon, charge) {
           thread(-4, 41, -79 * turn, 45 - 68 * wave, -0.21)
           break
         case 'forwardAir': {
+          if (s.encore) {
+            const h = 34 + 104 * t
+            heel(107 + 25 * wave - 32 * t, h)
+            thread(-12, 51, -47 - 44 * wave, 19 + 74 * t, -0.27)
+            s.joints = [-9, 3, 19, 73, -35, 47, 56 - 21 * t, 25 + 76 * t, -30, 13].map(Math.round)
+            break
+          }
           const u = double(s, 0.54)
           heel(74 + Math.sin(u * pi) * 41, s.beat === 1 ? 45 + 18 * u : 28 + 62 * u)
           break
@@ -333,10 +353,26 @@ export function strike(s, weapon, charge) {
         case 'dashAttack':
           punch(52 + 34 * t, 58 + 29 * t, 42)
           break
-        case 'aerial':
-          punch(65 * turn, 46 - 61 * t, 36)
-          punch(-64 * turn, 74 - 66 * t, 29)
+        case 'side':
+          if (!s.snare) return false
+          punch(64 + 28 * wave, 51 - 21 * t, 21)
+          s.joints = [13, -11, 54, 42, 26, 44, 30, 4, -30, 5]
           break
+        case 'aerial': {
+          const p = double(s, 0.47)
+          const second = s.beat === 2
+          const kick = Math.sin(pi * p)
+          const x = (second ? 89 : 70) + kick * (second ? 36 : 32)
+          const y = second ? 76 - 61 * p : 34 + 22 * kick
+          const leg = [x * 0.52, y * 0.74]
+          s.joints = [-14, -7, 19, 73, -43, 50, ...(second ? [-23, 17, ...leg] : [...leg, -19, 27])].map(
+            Math.round,
+          )
+          tool('stone', 0, 33, x * 0.85, y, 19)
+          hit('boot', x, y, second ? 26 : 21)
+          swing('shard', x - 21, y + 9, 2.23, 21, 9)
+          break
+        }
         case 'forwardAir':
           punch(111 - 40 * t, 47 + 99 * t, 31)
           break
@@ -428,9 +464,16 @@ export function strike(s, weapon, charge) {
         case 'backAir':
           jet(-13, 41, -133 - 42 * wave, 24 * turn, 27)
           break
-        case 'upAir':
-          for (const d of reachPair) piston(d * (39 + 31 * turn), 110 + 39 * wave, 14, d * 6)
+        case 'upAir': {
+          s.beat = 1 + Math.min(2, Math.floor(t * 3))
+          const p = t * 3 - (s.beat - 1)
+          const open = Math.cos(pi * p)
+          const height = 99 + 40 * Math.sin(pi * p) + (s.beat === 3 ? 46 * p : 0)
+          const x = 45 + 32 * open
+          for (const d of reachPair) piston(d * x, height, 15, d * 6)
+          s.joints = [0, 0, x * 0.63, height * 0.64, -x * 0.63, height * 0.64, 17, 9, -17, 9].map(Math.round)
           break
+        }
         case 'dive':
           jet(0, 14, 10 * turn, -89 - 41 * wave, 26)
           break
@@ -488,10 +531,30 @@ export function strike(s, weapon, charge) {
         case 'dashAttack':
           elbow(51 + 31 * wave, 59 + 13 * t)
           break
-        case 'aerial':
-          skate(82 * turn, 41 + 32 * wave)
-          skate(-76 * turn, 47 - 27 * wave, 13)
+        case 'side': {
+          const y = s.airRun ? 80 - 63 * t : 34 + 72 * t
+          const x = 67 + 33 * wave
+          elbow(x, y)
+          s.joints = [19, -14, 54, Math.min(93, y), -33, 45, 24, 9, -41, 16].map(Math.round)
           break
+        }
+        case 'aerial': {
+          const p = double(s, 0.52)
+          const last = s.beat === 2
+          const high = last ? 31 + 66 * p : 70 - 39 * p
+          const reach = (last ? 91 : 81) + 21 * Math.sin(pi * p)
+          skate(reach, high, last ? 18 : 14)
+          s.joints = [
+            -10,
+            1,
+            18,
+            64,
+            -27,
+            56,
+            ...(last ? [-21, 21, 63, high * 0.78] : [57, high * 0.74, -25, 18]),
+          ].map(Math.round)
+          break
+        }
         case 'forwardAir':
           skate(84 + 25 * wave, 43 + 16 * turn, 22)
           break

@@ -70,7 +70,23 @@ export const timers = [
 ]
 const r = Math.round
 
-// The thrower moves on the same tick as the cast, even for a retreat or a blink.
+// On the final frozen tick the perpendicular component of the stick bends
+// a launch. Rotate velocity once, preserving the force of the incoming hit.
+function steerLaunch(f) {
+  const x = horizontal(f.mask),
+    y = vertical(f.mask)
+  if (!x && !y) return
+  const { vx, vy } = f
+  const length = Math.hypot(x, y) * Math.hypot(vx, vy)
+  if (!length) return
+  const angle = (0.218 * (vx * y - vy * x)) / length
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+  f.vx = vx * c - vy * s
+  f.vy = vx * s + vy * c
+}
+
+// The thrower moves on the same tick as the cast, including a retreat.
 export function travelOnCast(f, attack) {
   const { face, move } = attack
   if (move === 'follow') return secondStep(f, attack)
@@ -98,12 +114,6 @@ export function travelOnCast(f, attack) {
     if (ready) f.inv = 0.132
     f.vy = -(art.hop || 0)
     if (art.hop) f.ground = -1
-  }
-  if (art.pattern === 'blink') {
-    f.x += face * (art.range || 255)
-    f.inv = 0.115
-    f.vx = 0
-    f.ground = -1
   }
 }
 
@@ -327,6 +337,7 @@ export class Movement {
     if (move === 'shield') {
       if (!ground || f.dashCd > 0) return false
       f.attack = null
+      f.shieldHeld = 1
       f.guardTime = 1.45
       f.lock = 0.062
       f.vx *= 0.2
@@ -337,6 +348,7 @@ export class Movement {
     if (move === 'parry') {
       if (f.dashCd) return false
       f.dashCd = dashTime
+      f.shieldHeld = 0
       f.parry = 0.205
       f.guardTime = ground ? 0.77 : 0
       f.lock = 0.32
@@ -403,10 +415,6 @@ export class Movement {
         case 'float':
           f.vy = -35
           break
-        case 'swoop':
-          f.vx = f.face * 784
-          f.vy = 92
-          break
         case 'drop':
           f.vx = f.face * 281
           break
@@ -424,10 +432,6 @@ export class Movement {
         case 'brake':
           f.vx = -367 * f.face
           f.vy = -90
-          break
-        case 'rocket':
-          f.vx = f.face * 1366
-          f.vy = -233
           break
         case 'reverse':
           f.vx = -338 * f.face
@@ -476,6 +480,7 @@ export class Movement {
         f.lock = delay + duration + art.recovery
         if (art.hold) heldBy = keys.special
         if (art.pattern === 'crush' || art.pattern === 'chop') f.vx = 0
+        if (art.pattern === 'pursuit' && !ground) detail = { airRun: true }
         if (art.pattern === 'rebound') {
           f.vx = -f.face * 745
           f.ground = -1
@@ -573,6 +578,9 @@ export class Movement {
       duration = (Math.ceil(((wind + active - 1) * 1000) / 60) - Math.floor((wind * 1000) / 60)) / 1000
       if (!smashes.has(move)) f.lock = totalFrames(timing) / 60
     }
+    if (!f.bot && kind.discipline.weapon === 'silk' && (move === 'rise' || (move === 'side' && !ground))) {
+      f.silkDebt = Math.min(3, (f.silkDebt || 0) + 1)
+    }
     f.jabHeld = move === 'attack' && f.combo < beats.length && !!(f.mask & keys.attack)
     f.attack = {
       move,
@@ -597,6 +605,11 @@ export class Movement {
     const atk = f.attack
     if (!atk) return
     const spec = roster[f.kind]
+    if (atk.detail?.stopped) {
+      atk.age += dt
+      if (Math.round(atk.age * 60) > atk.detail.stopped + 4) f.attack = null
+      return
+    }
     if (atk.detail?.catchAt) {
       atk.age += dt
       if (Math.round(atk.age * 60) >= atk.detail.catchAt + 6) f.attack = null
@@ -608,10 +621,23 @@ export class Movement {
       else this.melee(f, atk, actionFrame(f, atk))
       return
     }
+    if (
+      !f.bot &&
+      !atk.fired &&
+      atk.move === 'tilt' &&
+      ['frill', 'fork', 'shell'].includes(spec.discipline.weapon)
+    ) {
+      const angle = vertical(f.mask)
+      if (angle && angle !== atk.detail?.angle) atk.detail = { angle }
+    }
+    if (atk.move === 'side' && atk.fromAir && !atk.fired && spec.kit.side.pattern === 'reap') {
+      const angle = vertical(f.mask)
+      if (angle && angle !== atk.detail?.angle) atk.detail = { angle }
+    }
     if (atk.charging) {
       if (
-        spec.style.form === 'lance' &&
-        (atk.move === 'special' || atk.move === 'power') &&
+        ((spec.style.form === 'lance' && (atk.move === 'special' || atk.move === 'power')) ||
+          (spec.style.form === 'orbit' && atk.move === 'special')) &&
         f.mask & atk.heldBy
       ) {
         const angle = vertical(f.mask)
@@ -679,6 +705,14 @@ export class Movement {
       f.lock = atk.delay + atk.duration + spec.kit.side.recovery
     }
     atk.age += dt
+    if (atk.grip === 'pin') {
+      atk.gripFrame++
+      if (!atk.grabbed && ((atk.gripFrame >= 13 && f.ground >= 0) || atk.gripFrame > 110)) {
+        f.lock = 0.35
+        f.attack = null
+      }
+      return
+    }
     if (atk.grip === 'vault') {
       atk.gripFrame++
       if (f.ground >= 0 || atk.gripFrame > 140) {
@@ -776,7 +810,8 @@ export class Movement {
           f.vx = face * 992
           if (f.ground < 0) f.vy = 315
         }
-        if (pattern === 'crush') f.vx = 0
+        if (pattern === 'crush' && !atk.detail?.snare) f.vx = 0
+        if (pattern === 'pursuit') f.vx = face * 1190
       }
     }
     if (!animation.live) {
@@ -794,6 +829,7 @@ export class Movement {
     }
     if (f.freeze) {
       f.freeze = Math.max(0, f.freeze - dt)
+      if (!f.freeze && !f.bot && f.launchTime && f.stun) steerLaunch(f)
       return
     }
     // Do not make a fractional rounding residue cost a full input frame.
@@ -837,6 +873,53 @@ export class Movement {
       f.queuedInput = 0
       const repeat = !ai && f.queue === keys.special && f.attack?.move === 'special'
       f.buffer = repeat ? Math.max(0.145, f.lock + 0.13) : 0.145
+    }
+    if (
+      !ai &&
+      !f.stun &&
+      spec.discipline.weapon === 'silk' &&
+      f.attack?.move === 'forwardAir' &&
+      f.attack.detail?.linked &&
+      tap & keys.attack &&
+      f.ground < 0
+    ) {
+      // A fresh button press after the second heel connects commits to the
+      // finisher. Holding Attack never loops the sequence.
+      const freshness = f.attack.freshness
+      f.attack = null
+      this.start(f, 'forwardAir')
+      f.attack.freshness = freshness
+      f.attack.detail = { encore: true }
+      f.vx = f.face * 365
+      f.vy = Math.min(f.vy, -153)
+      f.lock = 33 * dt
+      f.queue = f.buffer = 0
+    }
+    if (
+      !ai &&
+      !f.stun &&
+      spec.style.path === 'float' &&
+      f.attack?.move === 'rise' &&
+      f.attack.age >= 12 * dt &&
+      f.ground < 0 &&
+      (f.queue & (keys.attack | keys.power | keys.shield) || tap & keys.down)
+    ) {
+      if (tap & keys.down && !(f.queue & buttons)) f.vy = Math.max(198, f.vy)
+      f.attack = null
+      f.lock = 0
+    }
+    if (
+      !ai &&
+      !f.stun &&
+      spec.style.form === 'blade' &&
+      f.attack?.move === 'side' &&
+      f.attack.detail?.connected &&
+      f.queue & keys.jump &&
+      (f.jumpGrace || f.jumps)
+    ) {
+      // A clean cut can be jumped out of. A block still makes Mike stop.
+      f.attack = null
+      f.lock = 0
     }
     if (!ai && !f.stun && spec.style.form === 'lance' && f.attack) {
       const a = f.attack
@@ -888,8 +971,15 @@ export class Movement {
       if (escape && !f.stun && !f.parry) {
         f.guardTime = f.lock = 0
         f.queue &= ~keys.shield
-      } else if (!guarding || f.stun || f.ground < 0) f.guardTime = 0
-      else if (mask & keys.shield && horizontal(tap) && !f.parry && !f.dashCd) {
+      } else if (!guarding || f.stun || f.ground < 0) {
+        // A normal shield must settle before its release can parry. A
+        // missed release costs recovery. Shield hitstun cannot be skipped.
+        if (!ai && f.shieldHeld && f.ground >= 0 && !f.stun && !f.parry && f.lock <= 2 * dt && !f.queue) {
+          f.parry = 4 * dt
+          f.lock = 10 * dt
+        }
+        f.guardTime = 0
+      } else if (mask & keys.shield && horizontal(tap) && !f.parry && !f.dashCd) {
         f.face = horizontal(tap)
         f.guardTime = f.lock = 0
         f.queue = keys.dash | (tap & directions)
@@ -1025,17 +1115,37 @@ export class Movement {
         const reach = dir === f.attack.face
         if (step && f.ground < 0) {
           f.vx = f.attack.face * (reach ? 743 : 389)
-          f.vy = Math.min(f.vy, 119)
+          const aim = f.attack.detail?.angle
+          f.vy = aim === 1 ? Math.max(f.vy, 326) : Math.min(f.vy, aim === -1 ? -136 : 119)
         } else f.vx = step && reach ? f.attack.face * 706 : approach(f.vx, 0, 156)
       } else if (f.attack.grip === 'vault') {
-        f.vx = approach(f.vx, dir * 493, 71)
+        const pull = f.attack.detail?.pull || 0
+        f.vx = approach(f.vx, limit(dir * 493 + pull, -493, 493), 71)
         if (f.attack.gripFrame >= 17) f.vy = 1240
       } else if (style === 'vaultKick' && f.ground < 0 && f.attack.fired && mask & keys.down) {
         f.vx = f.attack.face * 776
         f.vy = 945
+      } else if (style === 'pursuit') {
+        const stopped = f.attack.hit.size || age >= delay + f.attack.duration - dt
+        f.vx =
+          !fired || stopped
+            ? approach(f.vx, 0, stopped ? 342 : 156)
+            : f.attack.face * (f.attack.fromAir ? 989 : 1190)
+        if (fired && !stopped && f.attack.fromAir) f.vy = Math.min(f.vy, 107)
       } else if (style === 'crush') {
-        f.vx = approach(f.vx, 0, 145)
-        if (!fired && age > 0.14) f.inv = dt * 2
+        if (!fired && age >= 6 * dt && age < 9 * dt && dir === f.attack.face && !f.attack.detail) {
+          f.attack.detail = { snare: true }
+          f.attack.delay = 0.216
+          f.attack.duration = 0.157
+        }
+        if (f.attack.detail?.snare) {
+          const caught = f.attack.grip === 'pin'
+          f.vx = caught ? 0 : age < f.attack.delay + 5 * dt ? f.attack.face * 633 : approach(f.vx, 0, 111)
+          if (caught && f.ground < 0) f.vy = 1130
+        } else {
+          f.vx = approach(f.vx, 0, 145)
+          if (!fired && age > 0.14) f.inv = dt * 2
+        }
       } else if (style === 'vaultKick' && fired) f.vx *= 0.969
       else if (style === 'cleave' && fired) {
         if (f.attack.hit.size || age + dt > delay + f.attack.duration) f.vx = 0
@@ -1078,7 +1188,6 @@ export class Movement {
       const { flight } = spec.discipline
       const elapsed = Math.round((f.attack.age - f.attack.delay) * 60)
       if (flight === 'float' && elapsed < 9) f.vy = -1900 * dt
-      if (flight === 'swoop' && elapsed === 3) f.vy = 580
     }
     f.x += f.vx * dt
     if (f.ground >= 0 && (f.x < f.path[0] || f.x > f.path[1])) {
@@ -1130,6 +1239,8 @@ export class Movement {
             if (f.vy > 460) this.emit('land', f.id, r(f.x), y)
             f.y = y
             f.frillUsed = f.waltzUsed = 0
+            const debt = f.silkDebt || 0
+            f.silkDebt = 0
             f.vy = 0
             f.ground = i
             if (f.launchTime) {
@@ -1179,6 +1290,10 @@ export class Movement {
               } else f.attack = null
               const link = (spin || spec.style.form === 'blade') && f.queue & keys.jump
               if (!link && f.queue & (keys.attack | keys.power)) f.queue = f.buffer = 0
+            }
+            if (debt && !f.stun && !f.bot && spec.discipline.weapon === 'silk') {
+              f.landing = f.lock = Math.max(f.lock, f.landing || 0, (5 + debt * 6) * dt)
+              if (f.attack?.move === 'rise' || f.attack?.move === 'side') f.attack = null
             }
             f.riseCd = 0
           }
@@ -1255,6 +1370,8 @@ const carry = [
   'evadeLanding',
   'breathHeat',
   'slamBounce',
+  'shieldHeld',
+  'silkDebt',
 ]
 export function ownerState(f, seq = 0, applied = 0) {
   const a = f.attack

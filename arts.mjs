@@ -70,6 +70,15 @@ export function castArt(battle, f, attack, art) {
       case 'hook':
         s.radius = 19
         break
+      case 'beam':
+        // A fixed ray uses its direction in the existing velocity fields,
+        // so browser and host construct the same tilted capsule.
+        s.radius = art.beam / 2
+        s.vx = face * Math.round(1000 * Math.cos(art.angle))
+        s.vy = Math.round(1000 * Math.sin(art.angle))
+        s.x = x + face * 19 + (s.vx * s.radius) / 1000
+        s.y = f.y - 55 + (s.vy * s.radius) / 1000
+        break
       case 'blink':
         s.radius = art.beam ? art.beam / 2 : Math.abs(f.x - x) / 2
         s.x = art.beam ? x + face * s.radius : (x + f.x) / 2
@@ -158,6 +167,8 @@ function moveArt(battle, f, s) {
   const { pattern, speed, life } = s.art
   const age = life - s.life
   switch (pattern) {
+    case 'beam':
+      return true
     case 'trap': {
       if (!s.vx) return true
       const target = s.x + step * s.vx

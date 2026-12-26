@@ -117,7 +117,6 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
     if (['pulse', 'well', 'storm', 'orbit', 'rain', 'spout'].includes(style)) pose = 'upper'
     if (['forge', 'quake', 'wave', 'trap'].includes(style)) pose = 'low'
     if (style === 'rush') pose = art.hop ? 'kick' : art.armor ? 'guard' : 'run'
-    if (style === 'blink') pose = 'reverse'
     if (style === 'hook') pose = 'strike'
     if (style === 'return') pose = 'kick'
   }
@@ -216,7 +215,7 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
       reap: ['low', 'strike', 'upper', 'wind'],
       well: ['wind', 'upper', 'guard', 'air'],
       rotor: ['guard', 'upper', 'strike', 'air'],
-      blink: ['run', 'reverse', 'kick', 'guard'],
+      pursuit: ['run', 'strike', 'upper', 'guard'],
     }[style]
     if (cues) pose = cues[part]
     if (style === 'throw' && live) pose = t < 0.23 ? 'strike' : t < 0.6 ? 'upper' : 'reverse'
@@ -225,6 +224,8 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
   }
   const sample = poseInfo(f, pose, dx, dy)
   Object.assign(sample, { live, t, move, part })
+  if (a.detail?.angle) sample.angle = a.detail.angle
+  if (a.detail?.encore) sample.encore = true
   sample.step = wind
     ? a.charging
       ? 3
@@ -251,6 +252,27 @@ export function actionFrame(f, a = f.attack, poseOnly = false) {
         ? Math.round(12 + recoil * 4)
         : Math.round(4 + 8 * t)
     if (art.hold && charge > 0 && wind) sample.sideStep = 3
+    if (style === 'crush' && a.grip === 'pin') {
+      const p = clamp(a.gripFrame / 13),
+        height = Math.sin(Math.PI * p)
+      sample.live = false
+      sample.joints = [7, -12 + 14 * height, 52, 34 + 51 * height, 36, 22 + 51 * height, 28, 4, -26, 4].map(
+        Math.round,
+      )
+      return sample
+    }
+    if (a.detail?.snare) {
+      sample.snare = true
+      if (wind) sample.joints = [11, -11, 28 + Math.round((19 * age) / first), 37, 12, 48, 26, 4, -28, 5]
+    }
+    if (style === 'pursuit') {
+      sample.airRun = a.detail?.airRun || false
+      if (a.detail?.stopped && age > a.detail.stopped) {
+        sample.live = false
+        sample.sideStep = 12 + Math.min(4, age - a.detail.stopped)
+        return sample
+      }
+    }
     if (style === 'throw' && a.grip === 'vault') {
       const n = a.gripFrame
       sample.live = false
@@ -446,6 +468,12 @@ export function shotTrace(type, radius, life, delay, kind, vx = 0, vy = 0) {
     }
     case 'storm':
       return [[0, -360, 0, 27, 25]]
+    case 'beam': {
+      const theta = Math.atan2(vy, Math.abs(vx))
+      const x = radius * Math.cos(theta),
+        y = radius * Math.sin(theta)
+      return [[-x, -y, x, y, 17]]
+    }
     case 'blink':
       return [[-radius, 0, radius, 0, 26]]
     case 'quarry':

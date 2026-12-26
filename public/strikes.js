@@ -5,7 +5,7 @@ function form(tilt, fair, dive, start, active, step, fall, pose) {
 }
 export const forms = {
   blade: form(
-    ['Draw Cut', 'Plant your feet and cut straight ahead at waist height.'],
+    ['Draw Cut', 'Cut across at the waist. Aim up or down during windup.'],
     ['Falling Edge', 'Cut down in front to send a rival outward.'],
     ['Point First', 'Spike a rival directly below with the early thrust.'],
     162,
@@ -15,7 +15,7 @@ export const forms = {
     ['wind', 'strike', 'low', 'guard'],
   ),
   maul: form(
-    ['Breakwater', 'Brace against a light hit and drive your fist straight out.'],
+    ['Breakwater', 'Brace and strike. Aim high or low during the windup.'],
     ['Riptide', 'Sweep a wide arc in front to push rivals away.'],
     ['Crater Drop', 'Pause, then dive. Catch a rival underneath you early to spike.'],
     125,
@@ -55,7 +55,7 @@ export const forms = {
     ['wind', 'strike', 'run', 'wind'],
   ),
   claw: form(
-    ['Thunder Clap', 'Hold a direction, then press J. Hit as the palms meet.'],
+    ['Thunder Clap', 'Aim high or low before the clap. Brace against one frontal light hit.'],
     ['Twin Boots', 'Extend both legs forward. The first impact is strongest.'],
     ['Heel Drop', 'Tuck, then kick down without diving. Spike with the first hit.'],
     43,
@@ -76,7 +76,7 @@ export const forms = {
   ),
   ribbon: form(
     ['Back toss', 'Snag a rival and fling them behind you.'],
-    ['Double Stitch', 'Two heel strikes. The second restores your side special.'],
+    ['Double Stitch', 'Land both kicks, then tap Attack again for a rising heel.'],
     ['Silk sweep', 'Sweep a trailing loop below you.'],
     69,
     225,

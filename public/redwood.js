@@ -240,13 +240,13 @@ export function redwoodPose(s, f, a, age, charge, poseOnly) {
       break
     }
     case 'side': {
-      const sweep = 1.8 * t ** 1.5
+      const sweep = angle === 1 ? 0.33 - 1.52 * t : angle === -1 ? 0.74 + 1.09 * t : 1.8 * t ** 1.5
       spear(
         wind ? 5 + 14 * prep : 27 + 11 * lift,
         wind ? 58 - 14 * prep : 42 + 21 * t,
-        wind ? 1.32 * (1 - prep) - 0.23 : -0.22 + sweep,
+        wind ? 1.32 * (1 - prep) - 0.23 - angle * 0.28 : -0.22 + sweep,
         wind ? 142 + 43 * prep : mix(224 + 17 * lift, 98, recovery),
-        0.18 + 0.76 * t,
+        (angle === 1 ? -1 : 1) * (0.18 + 0.76 * t),
       )
       break
     }

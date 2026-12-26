@@ -71,7 +71,7 @@ export function preview(kind, move, rival = false) {
         rise: kind === 4 ? 64 : 42,
         follow: followRange[roster[kind].discipline.weapon] ?? 268,
         side:
-          { rotor: 119, reap: 261, well: 305, blink: 212, return: 230, cleave: 343, vaultKick: 208 }[
+          { rotor: 119, reap: 261, crush: 192, pursuit: 212, return: 230, cleave: 343, vaultKick: 208 }[
             roster[kind].kit.side.pattern
           ] ?? 132,
         low: kind === 1 ? 104 : kind === 4 ? 212 : 100,
@@ -82,6 +82,7 @@ export function preview(kind, move, rival = false) {
       }[move] ?? 85
     const target = match.add(2, { ...newProfile('Rival'), fighter: kind === 0 ? 1 : 0, position }, () => {})
     target.face = position < 0 ? 1 : -1
+    if (kind === 5 && move === 'side') match.input(target, keys.shield)
     if (kind === 4 && move === 'rise') {
       target.ground = -1
       target.y -= 267
@@ -150,6 +151,11 @@ export function preview(kind, move, rival = false) {
       f.mask =
         aim || [keys.down, keys.up, keys.left, keys.up, keys.right, keys.left, keys.down, keys.up][kind]
     if (drawing && i === 21) f.mask = 0
+    // Show the held grab through a shield and the optional third heel.
+    // Both use the same inputs and checks as a player on the road.
+    if (rival && kind === 5 && move === 'side') f.mask = i < 18 ? keys.right : 0
+    if (rival && kind === 3 && move === 'forwardAir')
+      match.input(f, f.attack?.detail?.linked ? keys.attack : 0)
     if (kind === 2 && move === 'rise') match.input(f, i === 9 || i === 17 ? keys.special : 0)
     if (move === 'rise' && roster[kind].style.path === 'jets')
       f.mask = i < 44 ? keys.rise | (i > 12 ? keys.right : 0) : 0

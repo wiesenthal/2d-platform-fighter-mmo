@@ -221,7 +221,13 @@ export function equipment(c, kind, s, f, time) {
     fist(c, false)
     if (charge > 0.33) spark(c, 4, -17, 13, gold)
   } else if (kind === 6 && (special || move === 'follow')) {
-    c.translate(19, -72)
+    c.translate(19, -55)
+    c.rotate((s.angle || 0) * 0.39)
+    if (special && charge > 0.35) {
+      box(c, 6, -4, 21, 8, '#6accef')
+      box(c, 9, -1, 20, 2, white)
+      spark(c, 29, 0, 5, white)
+    }
     disk(c, 0, 0, 13, ink)
     disk(c, 0, 0, 10, '#517bb8')
     disk(c, 0, 0, 6, aqua)

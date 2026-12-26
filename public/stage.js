@@ -1419,6 +1419,31 @@ export class Stage {
       }
       path(c, [-32, -23, 27, 0, -32, 23, -10, 0], color)
       path(c, [-22, -14, 22, 0, -22, 14, 0, 0], '#fffaf4')
+    } else if (type === 'beam') {
+      c.rotate(Math.atan2(vy, Math.abs(vx)))
+      const h = 7 + 7 * Math.min(1, life / 85)
+      path(
+        c,
+        [
+          -radius,
+          -6,
+          -radius + 25,
+          -h,
+          radius - 14,
+          -h,
+          radius,
+          0,
+          radius - 14,
+          h,
+          -radius + 25,
+          h,
+          -radius,
+          6,
+        ],
+        color,
+      )
+      rect(c, -radius, -4, 2 * radius - 4, 8, '#fcffde')
+      for (let x = -radius + 27; x < radius - 35; x += 68) rect(c, x, -h - 2, 4, 2 * h + 4, '#fff9b9')
     } else if (type === 'rush' || type === 'blink') {
       const w = type === 'rush' ? 129 : radius
       for (let i = -2; i <= 2; i++) {
@@ -2189,7 +2214,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   if (f.flash > time) c.filter = 'brightness(3.6)'
   else if (f.warn > 0) c.filter = 'brightness(1.44) saturate(1.7)'
   let sprite = tex
-  if (sample?.sideStep != null && k >= heroArt && !sample.bladePose && !sample.weaponPose)
+  if (sample?.sideStep != null && k >= heroArt && !sample.bladePose && !sample.weaponPose && !sample.joints)
     sprite = fighterSprite(k - heroArt, 'side', sample.sideStep)
   else if (sample?.step != null && k >= heroArt)
     sprite = fighterSprite(k - heroArt, pose, sample.step, sample)

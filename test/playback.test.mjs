@@ -57,7 +57,7 @@ test('a jump renders before the round trip and does not repeat when acknowledged
   assert.equal(f.ground, 0)
   assert(Math.abs(local.sample(frame, 82 * ms).y - f.y) < 0.1)
 })
-test('replaying every directional special agrees with the server including blink, rush and retreat', () => {
+test('replaying every directional special agrees with the server including rushes, jumps and retreats', () => {
   for (const k of roster.keys())
     for (const dir of [0, keys.right, keys.down, keys.up]) {
       const { f, road, local, receive } = fixture(k)

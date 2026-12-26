@@ -17,7 +17,7 @@ function track(s, age) {
     case 'jab3':
       return [-0.23 + 1.18 * t, 153 + 18 * wave, 43, 14, 16, 0.43]
     case 'tilt':
-      return [0.14 - 0.23 * t, 159 + 22 * wave, 58, 12 + 11 * wave, 17, -0.15]
+      return [0.14 - 0.23 * t - (s.angle || 0) * 0.32, 159 + 22 * wave, 58, 12 + 11 * wave, 17, -0.15]
     case 'upTilt':
       return [0.21 + 1.55 * Math.min(1, t * 2.4), 156, 48 + 18 * wave, 23, 18, t < 0.5 ? 0.71 : 0]
     case 'sweep':

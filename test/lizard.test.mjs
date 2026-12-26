@@ -97,6 +97,8 @@ test('an interrupted vacuum ends without firing and cannot pull through a shield
   assert(rival.x >= 140)
   game.input(rival, 0)
   input(k.special, 4)
+  assert(rival.parry && !rival.stun)
+  input(k.special, 1)
   assert(rival.stun)
   game.hit(rival, hero, 'attack', -1)
   input(k.special)

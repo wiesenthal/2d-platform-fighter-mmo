@@ -186,7 +186,9 @@ test('Archera vaults on a high target, Troll breaks a guard, Robutt reflects a s
   assert.equal(robot.hero.damage, 0)
   const captain = scene(7, 210)
   captain.play(k.special | k.right, 6)
-  assert(captain.hero.vy < 0 && captain.hero.ground < 0)
+  assert(!captain.enemy.damage && captain.hero.ground === 0)
+  captain.play(0, 6)
+  assert(captain.hero.vy < 0 && captain.hero.ground < 0 && captain.enemy.damage === 13)
 })
 
 test('a hit never makes any of the 56 directional ground strikes ready during contact', () => {
