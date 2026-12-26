@@ -8,7 +8,7 @@ const ink = '#281634',
   mint = '#63f8e2',
   deep = '#137285'
 const tau = Math.PI * 2
-function crown(c, x, y, scale, turn = 0) {
+export function crown(c, x, y, scale, turn = 0) {
   c.save()
   c.translate(x, y)
   c.rotate(turn)
@@ -161,10 +161,10 @@ function stamp(c, s) {
   }
   spark(c, foot, y, 25 - 13 * t, pale)
 }
-export function drawLizard(c, f, s, time, dy) {
+export function drawLizard(c, f, s, time, dy, sprite) {
   const side = s.move === 'side'
   const joints = side ? sideJoints(0, s.sideStep) : s.move ? actionJoints(0, s) : null
-  const [x, y] = joints ?? [0, 0]
+  const [x, y] = joints ?? [sprite?.rootX ?? 0, sprite?.rootY ?? 0]
   const unit = s.h / 116
   const headX = s.dx + (x + 1) * unit,
     headY = dy + (14 - y) * unit

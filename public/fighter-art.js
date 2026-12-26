@@ -104,7 +104,7 @@ export function actionJoints(k, s) {
   const low = ['downPower', 'sweep', 'low'].includes(s.move)
   const twist = s.move === 'backAir'
   const casting = s.move === 'special' || s.move === 'follow'
-  const rest = inAir ? poses.air : poses.idle
+  const rest = inAir ? poses.air : stances[k]
   const charged = chargeCues[k]?.[chargeIndex[s.move]]
   const prepare =
     charged ??
@@ -246,21 +246,131 @@ export function actionJoints(k, s) {
   if (step > 12) return blendJoints(p, rest, (step - 12) / 4)
   return p
 }
+// Resting balance and stride are separate from the attack tracks. The hand and
+// foot targets on active frames stay in the same 116-unit space as the weapons.
+// prettier-ignore
+const stances = [
+  [  0, -2, 38, 47, -31, 42, 21, 4, -23, 4], // broad, low and open
+  [ -3,  0, 25, 41,   8, 34, 21, 4, -21, 4], // two hands at the guard
+  [  8, -7, 46, 42, -27, 33, 25, 4, -25, 4], // shoulder ahead of the shell
+  [ -6,  2, 29, 65, -26, 36, 14, 5, -16, 8], // raised wrist, weight on the back heel
+  [  2,  0, 36, 53,  -8, 59, 18, 4, -24, 4],
+  [  1, -3, 42, 37, -35, 32, 23, 4, -27, 4], // hanging stone fists
+  [  0,  1, 34, 54, -31, 37,  0, 0,   0, 0],
+  [  8, -5, 36, 65,  -8, 51, 22, 4, -29, 5], // sprinter's high guard
+]
+const tempos = [0.74, 0.86, 0.65, 1.06, 0.83, 0.62, 1.16, 1.24]
+export function restFrame(k, time, key = 0) {
+  return Math.floor(time * tempos[k] * 0.006 + key * 5) % 12
+}
+export function travelJoints(k, pose, step) {
+  const rest = stances[k]
+  const p = (poses[pose] || rest).slice()
+  if (pose === 'idle') {
+    const breath = Math.sin((step * Math.PI) / 6)
+    const swing = Math.cos((step * Math.PI) / 6)
+    const lift = k === 6 ? 5 : k === 0 || k === 5 ? 3 : 2
+    return rest.map((v, i) =>
+      Math.round(
+        v +
+          (i === 1
+            ? breath * lift
+            : i === 3
+              ? breath * 2 + swing * 2
+              : i === 5
+                ? breath * 3 - swing
+                : i === 2
+                  ? swing * 2
+                  : i === 4
+                    ? -swing
+                    : 0),
+      ),
+    )
+  }
+  if (pose === 'run') {
+    const reach = [26, 34, 27, 33, 32, 28, 0, 43][k]
+    const a = (step * Math.PI) / 6,
+      wave = Math.sin(a),
+      lift = Math.cos(a)
+    const lean = [12, 17, 18, 10, 16, 14, 13, 26][k]
+    const gait = [17, 26, 17, 29, 26, 17, 0, 34][k]
+    const sweep = [22, 6, 25, 34, 11, 29, 6, 42][k]
+    return [
+      lean + 3 * lift,
+      -10 + (k === 6 ? 5 * Math.sin(2 * a) : 5 * Math.abs(wave)),
+      (k === 1 || k === 4 ? 33 : lean) - sweep * wave,
+      (k === 1 ? 41 : 46) + 11 * lift - (k === 7 ? wave * 11 : 0),
+      (k === 1 ? 19 : k === 6 ? -23 : 0) + sweep * wave,
+      (k === 1 ? 34 : 44) - 10 * lift + 8 * wave,
+      reach * wave,
+      4 + Math.max(0, -gait * lift),
+      -reach * wave,
+      4 + Math.max(0, gait * lift),
+    ].map(Math.round)
+  }
+  if (pose === 'air') {
+    const rise = Math.max(0, -step) / 4,
+      fall = Math.max(0, step) / 4
+    const pull = [7, 15, 9, 19, 14, 7, 11, 21][k]
+    return [
+      rest[0] + pull * (rise - fall) * 0.5,
+      1 - 6 * fall,
+      rest[2] - 7 * rise + 8 * fall,
+      rest[3] + (k === 1 ? 10 : 26) * rise + 14 * fall,
+      rest[4] - 8 * fall,
+      rest[5] + 27 * fall - 19 * rise,
+      rest[6] + 10 * rise - 9 * fall,
+      23 + 14 * rise - 17 * fall,
+      rest[8] - 10 * rise,
+      9 + 17 * fall,
+    ].map(Math.round)
+  }
+  if (pose === 'guard') return [rest[0] - 4, -9, 32, 69, 19, 52, rest[6] + 3, 4, rest[8] - 3, 4]
+  if (pose === 'wind')
+    return [
+      rest[0] - 6,
+      -10,
+      rest[2] - 4,
+      rest[3] - 9,
+      rest[4] - 6,
+      rest[5] - 4,
+      rest[6] + 6,
+      4,
+      rest[8] - 4,
+      4,
+    ]
+  if (pose === 'evade') {
+    const tuck = Math.sin((step * Math.PI) / 6)
+    return p.map((v, i) => Math.round(v + [-8, -7, -12, -21, 31, -9, 7, 11, 12, 6][i] * tuck))
+  }
+  return p
+}
+
 const sequences = new Map()
 export function fighterSprite(k, pose, step = 0, action = null) {
-  const bank = action ? sequences : sheets
+  const bank = action || pose === 'side' ? sequences : sheets
   const code =
     k +
     '/' +
     (action ? action.move : pose) +
     '/' +
-    (action?.joints ? action.joints.join(',') : action?.grip ? action.grip + action.gripFrame : step)
+    (action?.joints ? action.joints.join(',') : action?.grip ? action.grip + action.gripFrame : '') +
+    '/' +
+    pose +
+    '/' +
+    step
   if (bank.has(code)) return bank.get(code)
   const image = document.createElement('canvas')
-  image.width = 184
-  image.height = 116
+  // Overscan animated frames so raised weapons, feet and fins are never
+  // cropped to the idle rectangle. The feet remain the origin.
+  const compact = !action && pose === 'idle'
+  const extended = bank === sequences || (k === 1 && !compact)
+  image.width = compact ? 184 : extended ? 250 : 216
+  image.height = compact ? 128 : extended ? 180 : 148
+  image.rigHeight = 116
+  image.baseline = compact ? 124 : extended ? 151 : 135
   const c = image.getContext('2d')
-  c.translate(92, 115)
+  c.translate(image.width / 2, image.baseline - 1)
   c.scale(1, -1)
   const [dark, shade, skin, lit, coat, cloth, trim] = palettes[k]
   const poly = (fill, ...p) => {
@@ -348,54 +458,20 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     box(x + 2, y - 2, 2, 4, ink)
     box(x - 1, y, 2, 2, '#ffffff')
   }
-  const bulky = [0, 2, 5].includes(k)
+  const bulky = k === 0 || k === 2 || k === 5
   const runner = pose === 'run' && !action
-  const wave = Math.sin((step * Math.PI) / 4),
-    lift = Math.cos((step * Math.PI) / 4)
+  const idle = pose === 'idle' && !action
+  const wave = Math.sin((step * Math.PI) / (idle || runner ? 6 : 8))
+  const lift = Math.cos((step * Math.PI) / (idle || runner ? 6 : 8))
   let [x, y, fx, fy, bx, by, toe, ty, heel, hy] = action
     ? actionJoints(k, action)
     : pose === 'side'
       ? sideJoints(k, step)
-      : poses[pose] || poses.idle
-  if (!action && pose === 'evade') {
-    // Fold both knees under the chest, protect the face and unfold to drift.
-    const tuck = Math.sin((step * Math.PI) / 6)
-    x -= 8 * tuck
-    y -= 7 * tuck
-    fx -= 12 * tuck
-    fy -= 21 * tuck
-    bx += 31 * tuck
-    by -= 9 * tuck
-    toe += 7 * tuck
-    heel += 12 * tuck
-    ty += 11 * tuck
-    hy += 6 * tuck
-  }
-  if (!action && pose === 'air') {
-    // A rising knee opens into a braced landing as vertical velocity changes.
-    const rise = Math.max(0, -step) / 4
-    const fall = Math.max(0, step) / 4
-    x += (bulky ? 5 : 9) * (rise - fall)
-    fx -= 16 * rise
-    fy += 22 * rise + 13 * fall
-    by += 26 * fall - 24 * rise
-    bx -= 8 * fall
-    toe += 8 * rise - 9 * fall
-    ty += 7 * rise - 21 * fall
-    heel -= 12 * rise
-    hy += 12 * fall
-  }
-  if (runner) {
-    toe = 29 * wave
-    heel = -toe
-    ty += Math.max(0, -15 * lift)
-    hy = 4 + Math.max(0, 15 * lift)
-    fx = 10 - 31 * wave
-    bx = 12 + 32 * wave
-    fy += 6 * lift
-    by -= 7 * lift
-    y += Math.abs(lift) * 5
-  }
+      : travelJoints(k, pose, step)
+  image.rootX = x
+  image.rootY = y
+  const stream = runner ? 1 : pose === 'air' ? 0.68 : action || pose === 'side' ? 0.45 : 0
+  const flutter = wave * (idle ? 4 : 8)
   if (pose === 'reverse' && !action?.parts?.length && !action?.joints) {
     c.scale(-1, 1)
     fx = 59
@@ -403,60 +479,173 @@ export function fighterSprite(k, pose, step = 0, action = null) {
     toe = 19
     heel = -18
   }
-  const hip = 35 + y * 0.85
-  const shoulder = 60 + y
-  const wide = bulky ? 1.32 : 1
+  const hip = (bulky ? 33 : k === 3 ? 44 : 40) + y * 0.74
+  const shoulder = (bulky ? 61 : 65) + y
+  const wide = bulky ? 1.31 : k === 3 ? 0.79 : k === 4 ? 0.91 : 1
+
   const joint = (front) => {
-    const side = front ? 1 : -1,
-      foot = front ? toe : heel,
+    const side = front ? 1 : -1
+    const foot = front ? toe : heel,
       z = front ? ty : hy
-    const knee = foot * 0.57 + side * (bulky ? 11 : 8) + (runner ? 9 : 0)
-    const kneeY = hip * 0.54 + z * 0.68 + (front ? 4 : 0)
-    shaft(side * 8, hip + 1, knee, kneeY, 9 * wide, front ? coat : midnight, ink, front ? cloth : coat)
-    shaft(knee, kneeY, foot, z + 4, 7 * wide, front ? cloth : coat, midnight, front ? trim : cloth)
-    plate(knee, kneeY, 8 * wide, 6.5, front ? cloth : coat, midnight, front ? gold : honey)
-    const tint = k === 7 ? '#75eada' : trim
-    poly(
-      '!' + (front ? cloth : coat),
-      foot - 8,
-      z + 6,
-      foot + 6,
-      z + 9,
-      foot + 14,
-      z + 3,
-      foot + 13,
-      z - 2,
-      foot - 8,
-      z - 2,
-    )
-    box(foot - 7, z - 2, 19, 2, front ? tint : honey)
-    if (k === 7) {
-      box(foot - 9, z - 3, 25, 2, ice)
-      box(foot - 9, z - 1, 4, 4, '#25bbb5')
+    const knee = foot * 0.56 + side * (bulky ? 13 : 7) + (runner ? 10 : 0)
+    const ky = hip * 0.51 + z * 0.57 + (front ? 3 : 0)
+    const metal = k === 1 || k === 7
+    shaft(side * 7, hip, knee, ky, 9 * wide, front ? coat : midnight, ink, front ? cloth : coat)
+    shaft(knee, ky, foot, z + 4, 7 * wide, front ? cloth : coat, midnight, front ? trim : cloth)
+    if (!bulky) {
+      shaft(
+        knee,
+        ky - 3,
+        (knee + foot) * 0.5,
+        (ky + z) * 0.5,
+        6 * wide,
+        front ? cloth : coat,
+        midnight,
+        front ? (metal ? pearl : trim) : shade,
+      )
     }
-    if (bulky)
-      for (let i = 0; i < 3; i++)
-        poly(front ? pearl : honey, foot + i * 6, z + 5, foot + i * 6 + 5, z - 1, foot + i * 6 - 1, z)
+    plate(knee, ky, 7.4 * wide, 5, front ? cloth : coat, midnight, front ? trim : cloth)
+    if (front && !bulky)
+      poly(
+        metal ? pearl : gold,
+        knee - 4,
+        ky + 3,
+        knee + 6,
+        ky + 3,
+        knee + 6,
+        ky + 1,
+        knee,
+        ky + 1,
+        knee + 2,
+        ky - 3,
+      )
+    c.save()
+    c.translate(foot, z)
+    if (z > 13) c.rotate(Math.atan2(z - hip, foot) * 0.45)
+    if (k === 3) {
+      poly('!' + coat, -6, 9, 4, 9, 7, 4, 15, 0, 15, -2, 4, -2, -2, 2, -5, -4, -7, -4)
+      poly(trim, -5, 7, 4, 8, 8, 2, -2, 5, -6, 2)
+      box(4, -2, 11, 2, pearl)
+    } else if (bulky) {
+      plate(1, 3, 14, 6, front ? skin : shade, dark, front ? lit : skin)
+      for (let j = 0; j < 3; j++) {
+        const a = -5 + j * 8
+        poly('!' + (front ? pearl : honey), a, 4, a + 3, 6, a + 8, -2, a - 1, -2)
+        poly(gold, a, 2, a + 8, -2, a, -2)
+      }
+    } else {
+      poly('!' + (front ? cloth : coat), -8, 6, 5, 9, 10, 4, 16, 2, 16, -2, -8, -2)
+      poly(front ? trim : shade, -7, 6, 1, 8, 8, 4, 3, 4, -1, 2)
+      box(-7, -2, 22, 2, front ? pearl : honey)
+      if (k === 7) {
+        box(-10, -2, 25, 2, ice)
+        poly('!#1598a0', -13, 7, 1, 4, -5, 1, -12, 2)
+        box(-13, 4, 7, 2, '#98ffff')
+      }
+    }
+    c.restore()
   }
   const arm = (front) => {
     const side = front ? 1 : -1
-    const a = x + side * 11,
+    const a = x + side * (bulky ? 16 : 11),
       b = shoulder - 1
     const u = front ? fx : bx,
       v = front ? fy : by
-    const elbow = (a + u) / 2 - side * 4,
-      ey = (b + v) / 2 - 10
-    const r = wide * (k === 3 ? 5.5 : 7)
+    const elbow = (a + u) * 0.5 - side * (bulky ? 3 : 6)
+    const ey = (b + v) * 0.5 - (k === 6 ? 14 : Math.min(13, Math.max(5, 22 - Math.abs(u - a) * 0.32)))
+    const r = wide * (k === 6 ? 5 : 6.6)
+    if (k === 6) {
+      shaft(a, b, elbow, ey, 5, shade, dark, ice)
+      shaft(elbow, ey, u, v, 7, shade, ink, skin)
+      plate(elbow, ey, 7, 7, cloth, coat, trim)
+      gem(elbow, ey, 3, trim, pearl)
+      plate(u, v, 9, 8, skin, dark, ice)
+      for (const s of [-1, 1]) {
+        poly(
+          '!' + coat,
+          u + 3,
+          v + 3 * s,
+          u + 12,
+          v + 7 * s,
+          u + 16,
+          v + 4 * s,
+          u + 13,
+          v + 11 * s,
+          u + 3,
+          v + 9 * s,
+        )
+        box(u + 5, v + 7 * s, 6, 2, trim)
+      }
+      return
+    }
     shaft(a, b, elbow, ey, r, front ? skin : shade, dark, lit)
     shaft(elbow, ey, u, v, r + 1, front ? cloth : coat, midnight, front ? trim : shade)
-    plate(a, b, r + 3, r + 2, front ? cloth : coat, midnight, front ? gold : honey)
-    if (k === 5 || k === 0 || k === 2) {
-      plate(u, v, r + 4, r + 3, front ? skin : shade, dark, lit)
-      for (let j = 0; j < 3; j++) box(u + 2 + j * 4, v - 3, 2, 7, shade)
+    plate(a, b, r + 3, r + 2, front ? cloth : coat, midnight, front ? trim : honey)
+    if (k === 1 || k === 7 || k === 5 || k === 2) {
+      const rim = k === 7 ? ice : k === 1 ? '#c1ebff' : gold
+      poly(
+        '!' + (front ? cloth : coat),
+        a - 10,
+        b + 2,
+        a - 5,
+        b + 11,
+        a + 6,
+        b + 10,
+        a + 13,
+        b + 2,
+        a + 5,
+        b - 5,
+        a - 5,
+        b - 4,
+      )
+      poly(front ? rim : honey, a - 10, b + 2, a - 5, b + 11, a + 6, b + 10, a + 11, b + 5, a - 3, b + 7)
+      poly(front ? trim : cloth, a - 6, b + 1, a + 3, b + 4, a + 10, b + 2, a + 3, b - 3)
+      if (k === 5) gem(a + 2, b + 2, 5, '#1b5b54', '#86ffbd')
+    }
+    if (bulky) {
+      const stone = k === 5
+      const size = stone ? 16 : k === 0 ? 13 : 12
+      plate(u, v, size, size - 1, front ? skin : shade, dark, lit)
+      for (let j = 0; j < 3; j++) {
+        const digit = u + size - 12 + j * 4
+        box(digit, v - 5, 2, 8, shade)
+        if (k === 2) poly(pearl, digit, v, digit + 3, v + 4, digit + 5, v - 5)
+        else box(digit - 1, v + 4, 3, 2, lit)
+      }
+      if (stone) {
+        poly(
+          '!#254547',
+          u - 16,
+          v + 1,
+          u - 12,
+          v + 13,
+          u + 3,
+          v + 14,
+          u + 13,
+          v + 7,
+          u - 2,
+          v + 7,
+          u - 8,
+          v - 9,
+          u - 13,
+          v - 8,
+        )
+        poly('#97dc5b', u - 12, v + 12, u + 3, v + 13, u + 9, v + 9, u - 9, v + 9, u - 12, v + 1)
+        gem(u - 7, v + 5, 4, '#13ad9a', ice)
+      } else {
+        poly(dark, u - 11, v + 1, u - 6, v + 4, u + 2, v, u - 2, v - 6, u - 9, v - 4)
+        poly(skin, u - 11, v + 2, u - 6, v + 6, u + 1, v + 1, u - 3, v - 3, u - 10, v - 2)
+      }
     } else {
       plate(u, v, r + 1, r, front ? coat : midnight, ink, front ? trim : honey)
       box(u + 2, v - 4, 4, 6, front ? lit : shade)
+      if (k === 3) gem(u - 2, v + 4, 4, '#eb269a', pearl)
+      if (k === 7) {
+        box(u - 5, v + 2, 9, 2, ice)
+        box(u - 3, v - 1, 7, 1, '#21f0ef')
+      }
     }
+
     if (
       front &&
       k === 1 &&
@@ -472,7 +661,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
         pose === 'side' && step < 4
           ? 2.7
           : ready
-            ? 1.14
+            ? 0.94 - stream * 0.39 + 0.043 * wave
             : pose === 'upper'
               ? 1.7
               : pose === 'low'
@@ -481,7 +670,7 @@ export function fighterSprite(k, pose, step = 0, action = null) {
       )
       shaft(-16, 0, 12, 0, 3, honey, dark, gold)
       plate(9, 0, 4, 14, gold, honey, pearl)
-      const blade = ready ? 59 : 38
+      const blade = ready ? 74 : 43
       poly('!#c6dffd', 12, -9, blade - 8, -9, blade + 6, 0, blade - 8, 9, 12, 9)
       poly('#64759b', 12, 0, blade + 5, 0, blade - 8, 7, 12, 7)
       poly('#fff7dd', 13, -8, blade - 8, -8, blade + 4, -1, blade - 9, -5, 13, -5)
@@ -508,276 +697,689 @@ export function fighterSprite(k, pose, step = 0, action = null) {
       c.restore()
     }
   }
-  // Tail, silk, wings and packs sit behind the joints.
+  // Cloth, fins and wings articulate behind the shoulders and hips.
+  c.save()
   if (k === 0) {
-    poly('!' + shade, 1, 51 + y, -30, 28, -54, 34, -65, 47, -69, 36, -64, 21, -43, 14, -20, 15, 3, 31 + y)
-    poly(skin, -7, 38 + y, -28, 20, -48, 21, -61, 28, -54, 19, -35, 15, -14, 21)
-    for (let i = 0; i < 4; i++) poly(gold, -53 + i * 8, 28, -55 + i * 8, 39 + i, -46 + i * 8, 30)
-  }
-  if (k === 1 || k === 7) {
-    const hue = k === 7 ? '#47e2da' : '#f04731'
+    c.translate(0, hip)
+    const bend = 6 * lift - 11 * stream
     poly(
-      '!' + hue,
-      x,
-      74 + y,
-      -21,
-      73 + y,
-      -44,
-      81 + y,
+      '!' + shade,
+      5,
+      18,
+      -27,
+      -4,
+      -48,
+      -2,
+      -65,
+      10 + bend,
+      -75,
+      32 + bend,
+      -77,
+      14 + bend,
       -70,
-      73 + y,
-      -46,
-      68 + y,
-      -63,
-      55 + y,
-      -33,
-      61 + y,
-      -20,
-      56 + y,
-      x,
-      64 + y,
+      -4 + bend,
+      -49,
+      -19,
+      -25,
+      -19,
+      4,
+      -5,
     )
-    poly(k === 7 ? '#196484' : '#921d36', -4, 65 + y, -28, 70 + y, -56, 60 + y, -36, 62 + y, -18, 55 + y)
-    poly(pearl, -19, 71 + y, -42, 80 + y, -59, 75 + y, -41, 77 + y)
-  }
-  if (k === 2) {
-    plate(x - 14, 55 + y, 34, 31, '#1b6873', '#12334e', '#74d0a8')
-    for (const [u, v] of [
-      [-28, 48],
-      [-27, 65],
-      [-13, 74],
-      [-14, 38],
-    ])
-      gem(x + u, v + y, 10, '#137172', '#5ed790')
-    poly('!#ee7441', x - 48, 78 + y, x - 30, 87 + y, x - 23, 100 + y, x - 16, 86 + y, x + 2, 77 + y)
-    box(x - 39, 77 + y, 35, 4, gold)
-  }
-  if (k === 3) {
-    for (const side of [-1, 1]) {
+    poly(
+      skin,
+      1,
+      6,
+      -26,
+      -7,
+      -50,
+      -6,
+      -68,
+      7 + bend,
+      -75,
+      28 + bend,
+      -72,
+      6 + bend,
+      -55,
+      -9,
+      -37,
+      -13,
+      -22,
+      -13,
+    )
+    poly(lit, -63, -7 + bend, -45, -16, -18, -15, -26, -19, -48, -18)
+    for (let i = 0; i < 5; i++) {
+      const u = -63 + i * 8,
+        v = 7 - 10 * Math.sin(i * 0.65) + bend * (1 - i / 4)
+      poly('!' + gold, u - 5, v + 11, u + 1, v + 1, u + 7, v - 2, u, v - 3)
+    }
+  } else if (k === 1 || k === 4) {
+    c.translate(x - 6, shoulder + 7)
+    c.rotate(-stream * 0.4)
+    const cape = k === 1 ? '#bf263e' : '#196653',
+      edge = k === 1 ? '#ff7137' : '#ade350'
+    const end = -52 + flutter
+    poly(
+      '!' + cape,
+      6,
+      2,
+      -14,
+      1,
+      -31,
+      -16,
+      -46,
+      -27,
+      -64,
+      end + 5,
+      -46,
+      end,
+      -36,
+      end + 4,
+      -32,
+      end - 6,
+      -12,
+      end + 3,
+      0,
+      -17,
+    )
+    poly(
+      k === 1 ? '#641d38' : '#13354a',
+      1,
+      -8,
+      -20,
+      -6,
+      -39,
+      -33,
+      -55,
+      end + 6,
+      -30,
+      -38,
+      -31,
+      end - 2,
+      -12,
+      end + 4,
+    )
+    poly(edge, -12, 0, -32, -16, -50, -30, -63, end + 6, -47, -35, -30, -23)
+    poly(
+      gold,
+      -54,
+      end + 6,
+      -42,
+      end + 7,
+      -34,
+      end + 12,
+      -31,
+      end,
+      -23,
+      end + 3,
+      -33,
+      end - 3,
+      -36,
+      end + 7,
+      -45,
+      end + 4,
+    )
+    if (k === 1) {
+      poly('#ff4732', -6, -3, -23, -12, -41, -39, -22, -24, -23, -37, -8, -23)
+      poly('!#fe4c32', 5, 7, -21, 9, -40, 4 + flutter, -57, 12 + flutter, -44, -4 + flutter, -21, 1, -4, -3)
+      poly(gold, -20, 7, -38, 5 + flutter, -46, 7 + flutter, -40, 2 + flutter)
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const u = -25 + i * 6,
+          v = 12 + i * 5
+        shaft(0, -35, u, v, 1.6, honey, ink, gold)
+        poly('!#f46b37', u, v - 2, u - 9, v + 4, u - 8, v + 14, u + 1, v + 7)
+        poly(gold, u - 8, v + 11, u - 6, v + 3, u, v)
+      }
+      poly('!#b94f28', -16, -7, -33, 4, -34, 0, -21, -20, -9, -29, 0, -22)
+      box(-27, -8, 7, 3, pearl)
+    }
+  } else if (k === 2) {
+    c.translate(x - 18, shoulder - 9)
+    // The hollow reef is a dome of overlapping hexagonal scutes.
+    plate(-6, 1, 40, 39, '#f8d993', '#a55239', pearl)
+    plate(-6, 3, 37, 35, '#143f58', '#0e293a', '#42beac')
+    for (const [xx, yy, r] of [
+      [-13, -18, 12],
+      [-23, 16, 14],
+      [3, 24, 12],
+      [-32, -4, 11],
+      [-9, 3, 15],
+      [11, -7, 12],
+    ]) {
+      plate(xx, yy, r, r, '#127c79', '#17445c', '#66e6b4')
+      poly('#27be91', xx - r + 3, yy, xx, yy + r - 3, xx + 6, yy + 3, xx, yy + 2, xx - 4, yy - 5)
+    }
+    for (const [xx, yy, turn, h] of [
+      [-37, -10, 1.7, 14],
+      [-39, 9, 1.05, 19],
+      [-26, 26, 0.7, 20],
+      [-6, 35, 0.15, 19],
+    ]) {
       c.save()
-      c.translate(x, 56 + y)
-      c.scale(side === 1 ? 1 : -1, 1)
-      poly('!#6b326e', 2, 1, 21, 30, 47, 42, 43, 16, 29, 1, 40, -6, 28, -25, 11, -16)
-      poly('#fb7bc8', 6, 3, 22, 26, 43, 38, 34, 16, 18, 8)
-      poly('#91499c', 16, -4, 32, -6, 27, -20, 14, -14)
-      gem(28, 20, 6, '#652766', pearl)
-      gem(21, -11, 4, gold, pearl)
+      c.translate(xx, yy)
+      c.rotate(turn)
+      poly('!#db422d', -8, -3, -6, 6, 1, h, 8, 4, 9, -3, 0, -5)
+      poly('#ff8241', -6, 1, 1, h, 1, 0, 6, -2, 0, -4)
+      poly(pearl, -3, h * 0.59, 1, h, 3, h * 0.62, 0, h * 0.29)
       c.restore()
     }
-  }
-  if (k === 4) {
-    for (let j = 0; j < 4; j++) {
-      const u = x - 29 + j * 5,
-        v = 79 + y + j * 2
-      shaft(x - 13, 43 + y, u, v, 1.5, honey, ink, gold)
-      poly('!#f48d52', u, v, u - 7, v + 7, u - 4, v + 15, u + 2, v + 6)
+  } else if (k === 3) {
+    c.translate(x, shoulder - 4)
+    // The near and far wings beat on offset phases, folding in a sprint.
+    for (const far of [true, false]) {
+      c.save()
+      c.rotate((far ? -0.42 : 0.08) + stream * 0.27 + wave * (idle ? 0.09 : 0.22))
+      c.scale(far ? 0.65 : 1, far ? 0.82 : 1)
+      poly(
+        '!#411c59',
+        -6,
+        3,
+        -27,
+        31,
+        -57,
+        43,
+        -68,
+        39,
+        -64,
+        14,
+        -52,
+        2,
+        -31,
+        -6,
+        -51,
+        -10,
+        -53,
+        -21,
+        -36,
+        -36,
+        -33,
+        -26,
+        -22,
+        -30,
+        -6,
+        -10,
+      )
+      poly('#a5329a', -10, 4, -32, 28, -64, 39, -57, 13, -35, 1)
+      poly('#ff67bc', -17, 6, -40, 23, -57, 29, -43, 11)
+      poly('#ffa5de', -34, 27, -59, 42, -65, 38, -52, 31)
+      poly('#d649a7', -16, -7, -48, -13, -50, -20, -37, -30, -29, -17, -25, -26)
+      for (const [u, v, r] of [
+        [-45, 18, 9],
+        [-37, -17, 6],
+      ]) {
+        gem(u, v, r, '#4b217d', '#884ac7')
+        gem(u, v, r * 0.5, '#ffbb53', '#fff2bc')
+      }
+      for (let i = 0; i < 3; i++) box(-62 + 4 * i, 24 - i * 9, 3, 4, pearl)
+      c.restore()
+    }
+    poly('!#8f268d', 4, -14, -19, -24, -27, -40, -38, -45 + flutter, -30, -49 + flutter, -11, -40, 2, -31)
+    poly('#ff71ba', -10, -23, -25, -41, -38, -45 + flutter, -29, -45 + flutter)
+  } else if (k === 5) {
+    c.translate(x - 10, shoulder - 5)
+    for (const [u, v, size, turn] of [
+      [-25, -4, 18, 1.22],
+      [-22, 13, 28, 0.6],
+      [-9, 14, 30, 0.21],
+      [6, 13, 21, 0.1],
+    ]) {
+      c.save()
+      c.translate(u, v)
+      c.rotate(turn)
+      poly('!#4f427a', -13, -5, -12, size * 0.7, 1, size, 11, size - 9, 11, -10)
+      poly('#9675bd', -12, size * 0.7, 1, size, 5, size - 7, -4, 6)
+      poly(
+        '#afe350',
+        -12,
+        size * 0.6,
+        -13,
+        size * 0.8,
+        0,
+        size + 2,
+        8,
+        size - 3,
+        9,
+        size - 10,
+        1,
+        size - 5,
+        -6,
+        size * 0.58,
+        -8,
+        size * 0.3,
+      )
+      poly('#c9f88e', -9, size * 0.8, -1, size + 2, 6, size - 1, 0, size - 1)
+      c.restore()
+    }
+  } else if (k === 6) {
+    c.translate(x - 11, shoulder - 8)
+    plate(-9, 0, 13, 17, '#33548a', ink, ice)
+    for (let i = 0; i < 3; i++) box(-21, -5 + i * 6, 9, 3, trim)
+  } else {
+    c.translate(x, shoulder + 5)
+    for (const i of [1, -1]) {
+      const u = i === 1 ? -71 : -57,
+        v = i * 9 + flutter - 5
+      poly('!#18b8b6', 0, 4, -24, 6 * i, -42, v + 5, u, v + 3, -47, v - 4, -37, v - 3, -22, -4, -3, -4)
+      poly(i === 1 ? '#c8fff3' : '#61f7f9', -9, 1, -42, v + 5, u, v + 3, -43, v + 1)
     }
   }
-  if (k === 5) {
-    for (const [a, b] of [
-      [-30, 64],
-      [-14, 72],
-      [20, 69],
-    ])
-      poly(
-        '!' + shade,
-        x + a - 12,
-        b - 14 + y,
-        x + a - 6,
-        b + 13 + y,
-        x + a + 5,
-        b + 17 + y,
-        x + a + 9,
-        b + y,
-      )
-  }
+  c.restore()
   if (k !== 6) joint(false)
   else {
-    plate(0, 19, 20, 17, midnight, ink, shade)
-    plate(0, 19, 13, 12, shade, dark, lit)
-    gem(0, 19, 8, '#67d4fc', pearl)
-    for (let j = -1; j < 2; j++) box(j * 10 - 2, 1, 6, 4, skin)
+    const float = idle ? 3 * wave : 0
+    c.save()
+    c.translate(0, 16 + float * 0.5)
+    c.rotate(runner ? -0.23 : 0)
+    for (let i = -1; i < 2; i++) {
+      const u = i * 14
+      poly('!#237bcd', u - 5, -5, u + 5, -5, u, -16 - 2 * wave)
+      poly(ice, u - 3, -4, u + 3, -4, u, -13 - 2 * wave)
+    }
+    plate(0, 4, 26, 10, skin, dark, lit)
+    plate(0, 2, 22, 6, coat, ink, shade)
+    for (let i = -2; i < 3; i++) box(i * 8 - 2, 0, 5, 4, i === 0 ? pearl : ice)
+    gem(0, 8, 7, cloth, gold)
+    shaft(0, 14, x, 31 + y, 6, shade, ink, lit)
+    c.restore()
   }
   arm(false)
+
   c.save()
-  c.translate(x * 0.55, hip)
-  const width = bulky ? 24 : k === 3 ? 12 : 17
-  poly('!' + coat, -width + 5, -3, -width - 3, 22, width - 2, 30, width + 4, 14, width - 5, -5)
-  poly(cloth, -width - 1, 21, width - 2, 27, width + 2, 14, 4, 6, -11, 11)
-  poly(trim, -width, 19, 2, 8, width + 1, 20, 3, 14)
-  poly(gold, -width + 2, 6, width - 3, 3, width - 4, -3, -width + 2, -1)
-  gem(3, 2, 6, shade, pearl)
-  if (k === 3 || k === 4) {
-    poly('!' + cloth, -9, 5, -22, -14, 0, -9, 14, -13, 8, 2)
-    poly(trim, -7, 1, -14, -10, -3, -8)
+  c.translate(x * 0.5, hip)
+  c.rotate(-x * 0.008)
+  const w = [27, 18, 25, 12, 15, 26, 18, 17][k]
+  const top = shoulder - hip + 4
+  poly('!' + coat, -w + 5, -4, -w - 3, top - 7, -w + 3, top + 3, w - 6, top + 4, w + 4, top - 6, w - 6, -5)
+  poly(cloth, -w - 1, top - 6, w - 4, top + 3, w + 2, top - 6, w - 3, 6, 5, 5, -w + 7, 11)
+  if (k === 0 || k === 2) {
+    const body = k === 0 ? '#ffbd51' : '#ffe28d'
+    plate(6, 10, w - 4, 21, body, k === 0 ? '#db6537' : '#bc7141', pearl)
+    for (let i = 0; i < 3; i++) {
+      const v = i * 9
+      poly(k === 0 ? '#ab4539' : '#cc7e42', -11, v + 5, 4, v, 22, v + 2, 19, v - 1, 4, v - 3, -10, v + 1)
+      poly('#fff3ae', -11, v + 5, 4, v + 3, 19, v + 5, 4, v + 1, -7, v + 4)
+    }
+    poly('!' + coat, -w - 1, top, -3, top - 5, 18, top + 4, 8, top - 4, -4, top - 12, -19, top - 7)
+    gem(-3, top - 7, 8, gold, pearl)
+    gem(-3, top - 7, 4, k === 0 ? '#119e9c' : '#ef4435', ice)
+  } else if (k === 6) {
+    plate(0, 15, 18, 14, skin, shade, ice)
+    plate(3, 15, 13, 9, midnight, ink, dark)
+    gem(3, 15, 7, '#ff6c29', gold)
+    box(2, 13, 4, 5, pearl)
+    box(-10, 1, 20, 3, trim)
+  } else {
+    if (k === 3 || k === 4 || k === 1 || k === 5) {
+      poly('!' + cloth, -w + 6, 6, -w - 9, -19, -3, -9, w, -18, w - 6, 5)
+      poly(trim, -w + 7, 0, -w - 6, -16, -4, -7)
+      poly(coat, 0, -9, w - 6, 2, w - 1, -16)
+    }
+    if (k === 5) {
+      poly('!' + shade, -23, top - 1, -10, top + 5, 15, top - 4, 22, 12, 13, 4, -18, 6)
+      for (let i = 0; i < 3; i++)
+        poly(lit, -13 + i * 9, top, -8 + i * 9, top - 3, -13 + i * 8, top - 13, -16 + i * 9, top - 8)
+      shaft(-16, 4, 17, top, 4, coat, ink, trim)
+      gem(0, 15, 8, gold, pearl)
+      gem(0, 15, 4, '#2bd997', ice)
+    } else {
+      poly(trim, -w, top - 6, 4, 10, w, top - 4, w - 2, top - 10, 4, 5, -w + 3, top - 12)
+      poly(pearl, -w + 1, top - 6, -1, 15, -w + 3, top - 9)
+      if (k === 4 || k === 1) shaft(-w + 4, 6, w - 1, top, 2.7, honey, ink, gold)
+      if (k === 3) gem(4, 14, 5, '#ff5caa', pearl)
+      if (k === 7) poly(ice, -6, top, 1, top + 1, 10, top - 6, 4, top - 6, 13, top - 14, 3, top - 11)
+    }
+    box(-w + 5, 0, w * 2 - 9, 5, honey)
+    box(-w + 5, 3, w * 2 - 9, 2, gold)
+    gem(5, 2, 5, trim, pearl)
   }
-  if (k === 0 || k === 5) for (let j = 0; j < 3; j++) box(-10 + j * 5, 10 + j * 5, 22 - j * 4, 3, lit)
   c.restore()
   if (k !== 6) joint(true)
   arm(true)
   c.save()
-  c.translate(x + 4, 80 + y)
+  const head = [0.94, 0.85, 1, 0.81, 0.83, 0.98, 1.02, 0.83][k]
+  c.translate(x + [7, 4, 14, 2, 4, 7, 5, 9][k], [79, 86, 79, 86, 87, 80, 80, 85][k] + y)
+  c.rotate(
+    (runner ? -0.13 : pose === 'reel' ? 0.32 : pose === 'guard' ? -0.11 : 0) + (idle ? wave * 0.025 : 0),
+  )
+  c.scale(head, head)
+
+  // Expressions are bound to the same pose key as the body. On a heavy
+  // blow the jaw and brow open together, while a guard tucks the chin.
+  const shout =
+    !!action &&
+    step >= 4 &&
+    step <= 11 &&
+    ['power', 'upPower', 'downPower', 'rise', 'low', 'dashAttack'].includes(action.move)
+  const flinch = pose === 'reel'
+  const gaze = (u, v, color) => {
+    if (flinch) poly(ink, u - 7, v + 4, u + 4, v, u - 6, v - 3, u - 1, v)
+    else eye(u, v, color)
+  }
   if (k === 0) {
-    // A desert frill of amber shards and berry-colored scales.
+    // Broad sun-frill, three tiers of amber scales and a split fang.
     for (let i = 0; i < 7; i++) {
       c.save()
-      c.rotate(-1.16 + i * 0.4)
-      poly('!' + shade, -3, -10, -37, 0, -30, 12, -8, 12)
-      poly(skin, -12, 1, -37, 0, -30, 12)
-      box(-33, 3, 5, 4, gold)
+      c.rotate(-1.01 + i * 0.33 + 0.023 * lift)
+      poly('!' + shade, -5, -6, -29, -5, -40, 3, -33, 12, -7, 9)
+      poly(skin, -11, 1, -40, 3, -33, 12)
+      poly(gold, -31, 4, -37, 5, -32, 11, -21, 8)
       c.restore()
     }
-    plate(2, 1, 23, 18, skin, dark, lit)
-    poly('!' + skin, 4, 3, 29, 3, 35, -6, 26, -14, 0, -12, -6, -4)
-    poly(lit, 3, 2, 28, 1, 29, -3, 1, -5)
-    box(26, -3, 4, 2, ink)
-    box(11, -10, 18, 2, dark)
-    eye(10, 6, '#75f4ca')
-    gem(-6, 16, 10, gold, pearl)
-    gem(-6, 16, 5, '#5ae8da', '#fffcc8')
+    plate(1, -1, 22, 18, skin, dark, lit)
+    poly('!#722d48', -9, -4, 14, -10, 31, -9, 28, -18 - (shout ? 6 : 0), 6, -20 - (shout ? 4 : 0), -9, -13)
+    poly('#fb6a48', 6, -14, 24, -13, 26, -16 - (shout ? 6 : 0), 7, -17 - (shout ? 5 : 0))
+    poly('!' + skin, -9, 0, 10, 5, 28, 5, 36, 1, 38, -7, 27, -11, 0, -9, -10, -5)
+    poly(lit, 4, 2, 30, 4, 36, 0, 21, 0, 13, -3, -6, -4)
+    poly('#ad3643', -14, 7, -9, 2, -11, -3, 8, -10, -8, -10, -18, -4)
+    for (const n of [5, 15, 28]) poly(pearl, n - 3, -8, n + 3, -8, n, -15)
+    box(28, 0, 4, 3, dark)
+    gaze(9, 8, '#23bcaa')
+    poly('!#cc4641', -6, 16, 2, 16, 17, 11, 14, 9, 0, 12)
+    poly(gold, -4, 16, 4, 16, 15, 11, 7, 12)
+    gem(-11, 10, 7, gold, pearl)
+    gem(-11, 10, 4, '#0fa693', ice)
   }
   if (k === 1) {
-    plate(3, 0, 16, 18, skin, shade, lit)
+    plate(2, 0, 16, 18, skin, shade, lit)
     poly(
-      '!#793039',
-      -11,
-      -5,
-      -17,
-      -17,
-      -31,
-      -5,
-      -25,
-      1,
-      -38,
-      7,
-      -26,
-      11,
-      -32,
-      21,
-      -15,
-      18,
+      '!#a53432',
+      -8,
       -6,
-      26,
-      5,
-      21,
-      13,
-      25,
+      -20,
+      -3,
+      -26,
+      9,
+      -36,
+      11,
+      -25,
+      16,
+      -30,
       23,
-      10,
-      8,
-      13,
-      3,
+      -14,
+      21,
+      -19,
+      28,
+      1,
+      23,
+      12,
+      27,
+      17,
+      19,
+      26,
+      16,
+      22,
       5,
-      -10,
-      8,
+      17,
+      10,
+      10,
+      3,
+      7,
+      11,
+      -6,
+      5,
     )
-    poly('#e8542b', -25, 14, -16, 16, -7, 23, 1, 17, 14, 21, 20, 12, 5, 15, -6, 12)
-    poly(gold, -22, 16, -7, 23, -1, 19, -9, 19)
-    plate(-12, -1, 6, 7, shade, dark, lit)
-    eye(10, 3, ice)
-    box(7, -10, 9, 2, dark)
-    box(1, -10, 4, 5, shade)
-    poly('!#d02c31', -14, -11, -2, -16, 16, -13, 11, -22, -8, -24)
-    box(-6, -18, 15, 2, gold)
+    poly(
+      '#f45e2c',
+      -30,
+      12,
+      -20,
+      16,
+      -24,
+      20,
+      -10,
+      19,
+      -15,
+      25,
+      2,
+      19,
+      12,
+      26,
+      15,
+      19,
+      21,
+      16,
+      21,
+      11,
+      13,
+      15,
+      8,
+      11,
+      -5,
+      15,
+      -15,
+      8,
+      -7,
+      7,
+      -17,
+      -2,
+    )
+    poly('#ffba46', -17, 22, -7, 19, 0, 21, 9, 18, 14, 22, 16, 18, 21, 15, 12, 16, 7, 14, -5, 17)
+    poly(dark, -24, 8, -11, 10, -8, 1, -4, -13, -17, -9)
+    plate(-10, -2, 5, 6, skin, shade, lit)
+    gem(-12, -6, 3, honey, pearl)
+    poly(shade, -5, -5, 1, -12, 16, -14, 11, -18, -3, -16)
+    gaze(10, 3, ice)
+    poly(dark, 4, 9, 16, 7, 17, 5, 9, 6)
+    box(8, -10, 9, shout ? 5 : 2, dark)
+    box(11, -9, 5, 1, pearl)
+    poly('!#e23629', -19, -10, 1, -16, 16, -14, 13, -22, -2, -26, -17, -21)
+    poly('#ff8f30', -16, -11, 2, -17, 14, -15, 7, -19, -6, -18)
+    gem(-13, -17, 4, gold, pearl)
   }
   if (k === 2) {
-    plate(3, 0, 19, 18, skin, shade, lit)
-    plate(15, -6, 15, 10, '#a9dc87', shade, pearl)
-    box(17, -10, 11, 2, ink)
-    poly('!#244e54', -18, 8, 0, 25, 16, 18, 23, 9, 13, 7, -8, 4)
-    poly(gold, -17, 8, 1, 17, 22, 9, 0, 13)
-    gem(5, 17, 6, '#e75e3a', pearl)
-    eye(13, 3, '#e96741')
-    box(-11, -6, 5, 7, lit)
+    plate(4, -2, 20, 19, skin, shade, lit)
+    poly('!#246151', -7, -5, 10, -10, 30, -8, 25, -21 - (shout ? 6 : 0), 9, -22 - (shout ? 5 : 0), -4, -15)
+    poly('#f9da82', 1, -15, 16, -15, 27, -12, 23, -19 - (shout ? 5 : 0), 10, -20 - (shout ? 4 : 0))
+    poly('!#aedb79', -2, -3, 12, 3, 28, 2, 33, -3, 32, -12, 24, -10, 14, -14, 2, -11)
+    poly('#f5f2aa', 5, 0, 24, 2, 31, -1, 27, -4, 15, -2, 9, -5)
+    poly(pearl, 5, -10, 10, -12, 8, -18)
+    box(24, -4, 4, 2, dark)
+    poly('!#0b424e', -21, 0, -18, 14, -6, 22, 8, 22, 21, 13, 22, 8, 4, 9, -11, 2, -13, -10)
+    poly('#21878a', -19, 7, -17, 15, -4, 21, 9, 20, 18, 14, -6, 14)
+    poly(gold, -19, 3, -2, 14, 20, 10, 10, 8, 0, 11, -15, 0)
+    gem(3, 18, 7, '#c3402e', gold)
+    poly('!#f5b142', -11, 9, -22, 14, -24, 22, -17, 20, -4, 15)
+    gaze(13, 4, '#ef4d34')
+    poly('#198474', -4, 4, 3, 8, 16, 6, 20, 4, 7, 5, 1, 2)
+    for (let i = 0; i < 3; i++) box(-11 + i * 4, -9 - i, 3, 4 - i, lit)
   }
   if (k === 3) {
-    poly('!#472451', -11, 18, -29, 8, -22, 1, -35, -22, -23, -17, -27, -31, 3, -9, 17, 10)
-    plate(3, -1, 15, 17, skin, shade, lit)
-    poly('!#643571', -11, -8, -23, 10, -14, 21, -2, 19, 11, 24, 23, 9, 7, 11, 1, 5, -8, 0)
-    poly('#ed7ac6', -17, 14, -8, 18, 1, 15, 13, 21, 20, 12, 10, 14, -4, 8)
+    const t = flutter
+    poly(
+      '!#381a44',
+      -7,
+      19,
+      -28,
+      8,
+      -31,
+      -11,
+      -45,
+      -24 + t,
+      -34,
+      -23 + t,
+      -48,
+      -38 + t,
+      -23,
+      -32,
+      -9,
+      -19,
+      -19,
+      -28,
+      2,
+      -21,
+      15,
+      10,
+    )
+    poly('#8a398d', -18, 12, -26, 3, -29, -15, -39, -20 + t, -26, -18, -41, -33 + t, -24, -26, -13, -10)
+    poly('#f076d3', -25, 6, -22, -10, -32, -19, -26, -11)
+    plate(3, -1, 14, 17, skin, shade, lit)
+    poly(
+      '!#5a235b',
+      -13,
+      -12,
+      -22,
+      4,
+      -17,
+      17,
+      -2,
+      21,
+      9,
+      24,
+      21,
+      20,
+      25,
+      10,
+      15,
+      11,
+      19,
+      6,
+      6,
+      8,
+      -7,
+      -1,
+      -8,
+      -17,
+    )
+    poly('#c54499', -18, 7, -14, 17, -3, 19, 9, 23, 17, 19, 23, 12, 9, 17, -5, 10, -10, 1, -10, -6)
+    poly('#ff96d3', -12, 16, -1, 16, 10, 21, 21, 14, 10, 17, -4, 11, -9, 9)
     for (const [u, v] of [
-      [-11, 13],
-      [-1, 14],
+      [-14, 14],
+      [-5, 19],
     ]) {
-      shaft(u, v, u - 12, 29, 1.4, pearl, gold)
-      box(u - 15, 27, 5, 5, gold)
+      shaft(u, v, u - 9, v + 6, 1.35, gold, honey, pearl)
+      shaft(u - 9, v + 6, u - 17, v + 7 + lift, 1.1, gold, ink, pearl)
+      gem(u - 18, v + 7 + lift, 4, '#ff3881', pearl)
     }
-    eye(10, 2, '#bf3ac8')
-    box(8, -10, 6, 2, '#a42355')
-    gem(-11, -5, 6, '#e647ac', pearl)
+    gaze(11, 1, '#b135b4')
+    poly(ink, 1, 7, 15, 4, 15, 2, 7, 3)
+    box(10, -10, 6, 2, '#a42355')
+    gem(-11, -6, 6, '#e647ac', pearl)
+    gem(-12, -14, 3, gold, pearl)
   }
   if (k === 4) {
-    poly('!' + coat, -21, -12, -22, 9, -10, 20, 3, 23, 20, 7, 12, -12, 5, -20)
+    poly('!' + coat, -21, -14, -27, 6, -13, 18, -3, 22, 18, 12, 18, -12, 8, -21)
     plate(5, -1, 15, 16, skin, shade, lit)
-    poly('!' + cloth, -20, -13, -20, 11, -7, 21, 10, 16, 23, 9, 4, 9, -7, 0, -12, -15)
-    poly(trim, -18, 10, -7, 20, 7, 15, -6, 14, -17, 4)
-    for (const a of [-12, 5]) {
-      poly('!' + gold, a, 8, a - 11, 25, a - 9, 30, a - 3, 21, a - 1, 30, a + 3, 16, a + 7, 11)
-      box(a - 5, 18, 3, 5, pearl)
-    }
-    eye(11, 2, '#9de946')
-    poly('!' + coat, -10, -2, 18, -7, 11, -19, -4, -16)
-    gem(-9, -7, 5, '#fb8f37', pearl)
+    poly('!' + cloth, -22, -13, -24, 9, -11, 21, 8, 19, 24, 8, 3, 11, -6, 1, -13, -15)
+    poly(trim, -22, 10, -10, 20, 7, 18, 19, 11, 2, 15, -11, 14, -19, 3)
+    poly('#bf5431', -9, 10, 6, 13, 16, 9, 4, 10, 1, 1, 0, 7, -8, -6)
+    poly(
+      '!#fca93b',
+      -17,
+      6,
+      -25,
+      13,
+      -31,
+      28,
+      -22,
+      23,
+      -17,
+      16,
+      -15,
+      29,
+      -10,
+      23,
+      -8,
+      13,
+      -3,
+      23,
+      0,
+      17,
+      -7,
+      10,
+    )
+    poly(pearl, -24, 17, -29, 26, -22, 22, -17, 13, -12, 12, -14, 27, -8, 12, -14, 9)
+    gaze(12, 3, '#91ed49')
+    poly('!' + coat, -12, 1, 19, -6, 12, -19, -4, -20, -15, -13)
+    poly(cloth, -8, -3, 17, -7, 6, -10, -9, -6, 4, -13, -3, -13)
+    gem(-13, -5, 7, '#d65429', gold)
+    gem(-13, -5, 3, gold, pearl)
   }
   if (k === 5) {
     plate(1, -1, 23, 20, skin, shade, lit)
-    poly('!' + coat, -19, -5, -26, 8, -19, 22, -7, 20, 5, 27, 13, 18, 25, 16, 19, 7, 2, 10, -16, 2)
-    poly(trim, -23, 10, -17, 22, -8, 20, 5, 26, 10, 16, 18, 17, 20, 11, -7, 14)
-    plate(11, -8, 16, 10, shade, dark, skin)
-    box(4, -9, 20, 3, ink)
-    for (const u of [4, 19]) poly(pearl, u, -11, u + 2, 0, u + 6, -11)
-    eye(12, 5, gold)
-    gem(-16, 2, 7, '#88e6c7', pearl)
+    poly('!' + coat, -19, -5, -26, 8, -19, 22, -7, 20, 4, 27, 11, 20, 23, 17, 17, 8, 3, 11, -16, 2)
+    poly(trim, -23, 10, -17, 22, -8, 20, 4, 26, 10, 16, 18, 17, 19, 11, 1, 14, -11, 9, -15, 16)
+    poly('#d7ff74', -21, 17, -16, 22, -7, 19, 4, 26, 1, 18, -9, 15, -14, 19)
+    poly('!' + shade, -4, -3, 12, -1, 26, -5, 27, -16, 19, -24, -2, -18, -8, -10)
+    poly(dark, -3, -10, 13, -11, 26, -9, 23, -15 - (shout ? 6 : 0), 9, -16 - (shout ? 5 : 0), -3, -14)
+    for (const u of [0, 18]) {
+      poly('!' + pearl, u, -15, u + 1, -7, u - 1, 1, u + 6, -6, u + 7, -16)
+      poly(gold, u + 2, -13, u + 6, -8, u + 7, -16)
+    }
+    gaze(13, 6, gold)
+    poly('#4f3970', -12, 4, -4, 11, 19, 8, 16, 6, -4, 7)
+    poly('#684697', -17, -6, -24, -1, -32, 10, -14, 6, -6, 2)
+    gem(-16, 1, 8, '#28897a', '#75fcd6')
+    gem(-16, 1, 3, ice, pearl)
+    box(-10, -6, 4, 2, lit)
+    box(-8, -10, 3, 2, lit)
   }
   if (k === 6) {
-    shaft(-6, 9, -10, 25, 2, shade, ink, ice)
-    gem(-11, 25, 4, gold, pearl)
+    shaft(-9, 10, -16, 24 + wave * 2, 2, shade, ink, ice)
+    gem(-16, 25 + wave * 2, 4, '#e3423c', gold)
     plate(1, 0, 24, 17, skin, shade, lit)
-    plate(8, 0, 18, 10, midnight, ink, '#547ba9')
-    box(4, -3, 4, 9, ice)
-    box(18, -3, 4, 9, ice)
-    box(10, -6, 5, 2, '#65b2ff')
+    poly('#2779b5', -17, 7, -12, 14, 5, 14, 18, 11, 1, 11, -8, 9)
+    poly(pearl, -15, 12, -9, 16, 6, 16, 1, 14)
+    plate(9, 0, 20, 11, midnight, ink, '#547ba9')
+    for (const u of [2, 17]) {
+      plate(u, 0, 6.5, 7, '#186ead', '#103854', '#4288d5')
+      if (flinch) box(u - 4, 0, 9, 3, gold)
+      else {
+        box(u - 2, -4, 7, 9, ice)
+        box(u, -1, 4, 5, '#ffffff')
+        box(u - 4, -1, 2, 5, '#20bee4')
+      }
+    }
     plate(-20, 1, 6, 10, cloth, dark, gold)
     box(-22, -3, 3, 8, pearl)
     for (let i = 0; i < 3; i++) box(-12 + i * 4, -13, 2, 4, ink)
+    box(7, -14, 8, 2, ice)
   }
   if (k === 7) {
     plate(3, 0, 16, 17, skin, shade, lit)
     poly(
-      '!' + midnight,
-      -12,
-      -11,
-      -21,
+      '!#192843',
+      -15,
+      -9,
+      -25,
       1,
-      -16,
+      -32,
       9,
-      -28,
-      19,
-      -5,
-      18,
-      -11,
-      27,
-      6,
-      20,
-      17,
+      -18,
+      7,
+      -33,
       21,
-      23,
-      8,
+      -4,
+      16,
+      -16,
+      26,
+      10,
+      20,
+      22,
+      10,
+      21,
       6,
-      12,
-      -10,
-      0,
+      2,
+      7,
+      -12,
+      -3,
     )
-    poly('#2d697b', -20, 17, 4, 15, -6, 23, 14, 18, 19, 11, -8, 10)
-    poly('!#31d3cb', -18, 11, 2, 14, 19, 11, 21, 5, 2, 8, -19, 4)
-    eye(10, 1, '#42cfdf')
-    box(8, -10, 8, 3, pearl)
-    plate(-13, -2, 7, 8, cloth, coat, gold)
-    box(-17, -2, 8, 3, ice)
+    poly('#235574', -19, 13, -27, 19, 0, 14, -10, 23, 10, 18, 16, 12, 3, 14, -5, 10)
+    poly('!' + cloth, -22, 6, -13, 16, 7, 15, 21, 9, 15, 5, 0, 9, -19, 0)
+    poly('#ff864c', -11, 15, 5, 15, 14, 11, 1, 12, -18, 6)
+    poly('!#117490', -14, 3, 1, 8, 22, 6, 20, -3, 12, -5, 0, -1, -15, -5)
+    poly('#39f5ee', -8, 4, 6, 7, 21, 5, 17, -1, 9, -2, 4, 2)
+    poly('#eeffff', 4, 6, 14, 6, 8, -1, 4, 0)
+    poly(ink, 2, -8, 15, -10, 19, -7, 17, -12, 5, -12)
+    box(9, -10, 7, 2, pearl)
+    plate(-14, -2, 7, 9, cloth, coat, gold)
+    box(-18, -1, 8, 3, ice)
+    poly('!#17bcb3', -13, -11, -1, -16, 18, -14, 11, -21, -4, -23)
   }
+
   c.restore()
-  // A bounded bank prevents a long session with a rotating crowd from keeping every pose.
-  if (action && bank.size >= 280) bank.delete(bank.keys().next().value)
+  // Cap both banks. Idle and locomotion frames share the hot bank.
+  const maxFrames = bank === sequences ? 144 : 192
+  if (bank.size >= maxFrames) bank.delete(bank.keys().next().value)
   bank.set(code, image)
   return image
 }

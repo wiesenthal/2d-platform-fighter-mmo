@@ -1,7 +1,18 @@
 import { hasGear, gearShot, equipment } from './arsenal.js'
+import {
+  clearLabelY,
+  contactPoint,
+  unpackAttack,
+  guardOrb,
+  hitDirection,
+  impact,
+  previewContact,
+  swingTrail,
+  wakePuff,
+} from './combat-art.js'
 import { strikeArt } from './strike-art.js'
-import { drawLizard, drawLizardShot } from './lizard-art.js'
-import { fighterSprite } from './fighter-art.js'
+import { drawLizard, drawLizardShot, crown } from './lizard-art.js'
+import { fighterSprite, restFrame } from './fighter-art.js'
 import { sprites } from './sprites.js'
 import { Scenery, FrameBudget } from './scenery.js'
 import {
@@ -203,11 +214,28 @@ const focus = [
   [0.55, 0.33],
 ]
 
+// The combat crown is a separate object that leaves the head when thrown.
+let royalPortrait
+function portraitSprite(k) {
+  const body = fighterSprite(k, 'idle')
+  if (k !== 0) return body
+  if (!royalPortrait) {
+    const portrait = document.createElement('canvas')
+    portrait.width = body.width
+    portrait.height = body.height
+    const ctx = portrait.getContext('2d')
+    ctx.drawImage(body, 0, 0)
+    crown(ctx, 93, body.baseline - 102 - body.rootY, 0.52, -0.08)
+    royalPortrait = portrait
+  }
+  return royalPortrait
+}
+
 export function paintFaces(parent = document) {
   for (const canvas of parent.querySelectorAll('canvas[data-fighter]')) {
     const k = +canvas.dataset.fighter
     const resident = canvas.hasAttribute('data-resident')
-    const pic = resident ? frames.idle[k] : fighterSprite(k, 'idle')
+    const pic = resident ? frames.idle[k] : portraitSprite(k)
     if (resident && !pic) loadActions(k)
     if (canvas.dataset.preview) continue
     if (!pic || canvas.art === pic) continue
@@ -233,9 +261,9 @@ export function paintFaces(parent = document) {
     const [cx, cy] = resident
       ? focus[k] || [0.5, 0.29]
       : tile
-        ? [k === 0 ? 0.455 : k === 1 ? 0.467 : k === 7 ? 0.45 : 0.5, 0.433]
+        ? [[0.43, 0.51, 0.47, 0.445, 0.456, 0.47, 0.52, 0.46][k], 0.433]
         : [0.54, 0.367]
-    const scale = h / (pic.height * (resident ? 0.69 : tile ? 1.07 : 0.68))
+    const scale = h / (pic.height * (resident ? 0.69 : tile ? (k === 1 ? 1.042 : 1) : 0.64))
     c.drawImage(
       pic,
       round(w / 2 - pic.width * scale * cx),
@@ -920,24 +948,12 @@ export class Stage {
         ground,
         followTime,
         tether,
-        attack: animation
-          ? {
-              move: animation[0],
-              age: animation[1] / 60,
-              delay: animation[2] / 1000,
-              duration: animation[3] / 1000,
-              combo: animation[4],
-              grip: animation[5],
-              gripFrame: animation[6],
-              detail: animation[7],
-              charging: state === 'charge',
-              charge: charge / 100,
-            }
-          : null,
+        attack: unpackAttack(animation, state, charge),
         drawX: moved ? prev.drawX : x,
         drawY: moved ? prev.drawY : y,
         since: prev?.state === state ? prev.since : now,
         flash: prev?.flash || 0,
+        wake: moved ? prev.wake : null,
       })
     }
     if (!this.fighters.size && current.has(id)) {
@@ -988,15 +1004,23 @@ export class Stage {
     } else if (type === 'hit') {
       const target = this.fighters.get(a)
       if (target) target.flash = performance.now() + 66
-      this.burst(b, c, color, big ? 28 : 14, big ? 530 : 330)
-      this.add('burst', b, c, 0.17, { color, big })
+      this.burst(b, c, color, big ? 13 : 5, big ? 530 : 330)
+      const [hitX, hitY] = contactPoint(f, b, c, e)
+      this.add('impact', hitX, hitY, big ? 0.205 : 1 / 6, {
+        kind: f.kind,
+        angle: hitDirection(target?.vx || 0, target?.vy || 0, e),
+        damage: d,
+        big,
+      })
       this.add('number', b + e * 31, c - 33, 0.64, { text: '+' + d + '%', color: '#ffed97' })
       if (key === this.id || a === this.id) this.shake = big ? 12 : 5
     } else if (type === 'guard' || type === 'parry' || type === 'burst') {
       this.add('ring', a, b, 0.33, { color: type === 'burst' ? color : '#99ffff' })
       if (type !== 'guard') {
-        this.burst(a, b, color, 35, 490)
-        this.add('burst', a, b, 0.27, { color, big: true })
+        this.burst(a, b, color, 14, 490)
+        if (type === 'parry')
+          this.add('impact', a, b, 0.24, { kind: f.kind, angle: 0, damage: 0, parry: true })
+        else this.add('burst', a, b, 0.27, { color, big: true })
         if (type === 'parry') this.add('number', a, b - 54, 0.54, { text: 'Parry!', color: '#88ffe9' })
       }
     } else if (type === 'swing') {
@@ -1188,21 +1212,10 @@ export class Stage {
       time - this.last < 65
     ) {
       const color = trails[f.trail].color || colorOf(kind)
-      if (state === 'dash' || state === 'hurt') {
+      if (state === 'dash') {
         this.add('echo', x, y, 0.14, { face, tex, h: poseInfo(f, pose).h, color })
       }
       if (f.trail) this.burst(x, y - 44, color, 1, 85)
-    }
-    if (state === 'guard') {
-      c.save()
-      c.beginPath()
-      c.ellipse(x, y - 54, 61, 74, 0, 0, TAU)
-      c.fillStyle = '#66cfee44'
-      c.fill()
-      c.strokeStyle = '#a6ecff'
-      c.lineWidth = 4
-      c.stroke()
-      c.restore()
     }
     if (state === 'parry' || state === 'charge') {
       const col = state === 'charge' ? colorOf(kind) : '#77fff4',
@@ -1223,10 +1236,27 @@ export class Stage {
       c.restore()
       if (state === 'charge' && time - this.last < 50) this.burst(x, y - 40, col, 2, 100 + q * 250)
     }
-    if (state === 'hurt' && Math.abs(f.vx) + Math.abs(f.vy) > 1040) {
-      this.add('echo', x, y - 4, 0.19, { face, tex, h: poseInfo(f, pose).h, color: '#ff9b59' })
-      this.burst(x, y - 41, '#ff9460', 3, 130)
-    }
+    const actor = this.fighters.get(key)
+    if (state === 'hurt' && f.vx * f.vx + f.vy * f.vy > 970 * 970 && !this.options.hitboxes) {
+      const prev = actor.wake
+      const gap = this.budget?.level ? 48 : 28
+      if (prev) {
+        const dx = x - prev.x,
+          dy = y - prev.y
+        const distance = Math.hypot(dx, dy)
+        if (distance > gap && distance < 200 && this.effects.length < 150) {
+          const n = Math.min(3, Math.floor(distance / gap))
+          const angle = Math.atan2(dy, dx)
+          for (let i = 0; i < n; i++)
+            this.add('wake', prev.x + (dx * i) / n, prev.y + (dy * i) / n - h * 0.44, 0.29, {
+              angle,
+              large: f.vx * f.vx + f.vy * f.vy > 1600 * 1600,
+            })
+          prev.x = x
+          prev.y = y
+        } else if (distance >= 200) actor.wake = null
+      } else actor.wake = { x, y }
+    } else actor.wake = null
     if (f.level >= 6) {
       if (f.level >= 9) {
         const tint = f.level >= 14 ? '#ffbd45' : '#82faff'
@@ -1274,6 +1304,11 @@ export class Stage {
   }
   tags(c, order) {
     const occupied = []
+    for (const actor of order) {
+      if (actor.key < 0 && !actor.boss) continue
+      const h = stature(actor)
+      occupied.push({ x: actor.drawX, top: actor.drawY - h, bottom: actor.drawY, w: h * 0.75 })
+    }
     for (const f of order) {
       if (Math.abs(f.drawX - this.camera) > 734 || f.drawY + this.scrollY > 890) continue
       const me = f.key === this.id
@@ -1290,17 +1325,12 @@ export class Stage {
       const label = (boss ? '★ ' : '') + 'Lv.' + f.level
       const levelW = bot ? label.length * 7 + 6 : 0
       const w = round(27 + nameW + numW + levelW)
-      let x = f.drawX
-      let y = limit(f.drawY - h - (me ? 34 : 29) * vertical, 20 - this.scrollY, 735 - this.scrollY)
-      let overlap
-      do {
-        overlap = occupied.find(
-          (p) => Math.abs(p.x - x) < (p.w + w * scale) * 0.5 + 4 && Math.abs(p.y - y) < 33 * vertical,
-        )
-        if (overlap) y = overlap.y - 36 * vertical
-      } while (overlap && y >= 4 - this.scrollY)
-      if (y < 4 - this.scrollY && !me) continue
-      occupied.push({ x, y, w: w * scale })
+      const x = f.drawX
+      const above = limit(f.drawY - h - (me ? 34 : 29) * vertical, 20 - this.scrollY, 735 - this.scrollY)
+      const free = clearLabelY(x, above, w * scale, vertical, occupied)
+      if (free < 16 * vertical - this.scrollY && !me) continue
+      const y = Math.max(free, 16 * vertical - this.scrollY)
+      occupied.push({ x, top: y - 14 * vertical, bottom: y + (me ? 26 : 14) * vertical, w: w * scale })
       c.save()
       c.translate(round(x), round(y))
       c.scale(scale, vertical)
@@ -1559,7 +1589,11 @@ export class Stage {
     c.save()
     c.globalAlpha = limit((1 - t) * 2, 0, 1)
     c.translate(x, y)
-    if (type === 'spark') {
+    if (type === 'impact') {
+      impact(c, fx.kind, fx.angle, t, fx.damage, fx.big, fx.parry)
+    } else if (type === 'wake') {
+      wakePuff(c, t, fx.angle, fx.large)
+    } else if (type === 'spark') {
       const size = fx.size * (1 - t)
       rect(c, age * fx.vx, age * fx.vy + age * age * 440, size, size, color)
     } else if (type === 'number') {
@@ -1569,7 +1603,8 @@ export class Stage {
       c.globalAlpha = 0.28 * (1 - t)
       c.scale(fx.face, 1)
       const w = (fx.tex.width / fx.tex.height) * fx.h
-      c.drawImage(fx.tex, -w / 2, -fx.h, w, fx.h)
+      if (fx.tex.rigHeight) drawRig(c, fx.tex, 0, 0, fx.h)
+      else c.drawImage(fx.tex, -w / 2, -fx.h, w, fx.h)
     } else if (type === 'burst' || type === 'ko') {
       if (type === 'ko') c.scale(2.6, 2.6)
       const n = fx.big ? 1.38 : 1
@@ -1645,6 +1680,8 @@ export class Stage {
         alive.push(displayed)
     }
     if (self && !self.dead) alive.push(self)
+    for (const fx of this.effects)
+      if (fx.type === 'wake' && fx.age < fx.life && Math.abs(fx.x - this.camera) < 900) this.fx(c, fx)
     for (const f of alive) {
       const received = this.fighters.get(f.key)
       received.drawX = f.drawX = f.x
@@ -1662,7 +1699,7 @@ export class Stage {
     for (const effect of this.effects) {
       effect.age += elapsedFrame
       if (effect.age > effect.life) continue
-      if (Math.abs(effect.x - this.camera) < 900) this.fx(c, effect)
+      if (effect.type !== 'wake' && Math.abs(effect.x - this.camera) < 900) this.fx(c, effect)
       this.effects[kept++] = effect
     }
     this.effects.length = kept
@@ -1714,7 +1751,7 @@ const posesFallback = {
   step: 'idle',
 }
 function texture(k, pose) {
-  if (k >= heroArt) return fighterSprite(k - heroArt, pose)
+  if (k >= heroArt) return fighterSprite(k - heroArt, 'idle')
   loadActions(k)
   return frames[pose]?.[k] || frames[posesFallback[pose]]?.[k] || frames.idle?.[k]
 }
@@ -2171,6 +2208,18 @@ function drawStrokes(c, sample, kind) {
   c.restore()
 }
 
+function drawRig(c, sprite, x, y, height) {
+  const unit = height / sprite.rigHeight
+  const width = round(sprite.width * unit)
+  c.drawImage(
+    sprite,
+    round(x - width * 0.5),
+    round(y - unit * sprite.baseline),
+    width,
+    round(sprite.height * unit),
+  )
+}
+
 function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   const k = artIndex(f)
   const age = (time - f.since) / 1000
@@ -2184,7 +2233,7 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   const cycle = age * (7 + Math.abs(f.vx) / 76)
   const phase = time * 0.0044 + f.key * 20.25
   const idle = pose === 'idle'
-  let offsetY = idle ? Math.sin(phase) * 1.75 : stride ? -Math.abs(Math.sin(cycle)) * 7 : 0
+  let offsetY = k >= heroArt ? 0 : idle ? Math.sin(phase) * 1.75 : stride ? -Math.abs(Math.sin(cycle)) * 7 : 0
   if (climbing) offsetY = Math.sin((f.y * Math.PI) / 24) * 3
   const side =
     k >= heroArt
@@ -2208,13 +2257,23 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
   }
   const gear = sample?.weaponPose ?? sample?.bladePose ?? sample
   const parts = gear?.parts?.length
+  if (f.state === 'guard' && !debug) guardOrb(c, f.kind, stature(f))
+  if (parts && k >= heroArt && !debug) swingTrail(c, gear, f.kind)
   if (parts) strikeArt(c, gear, f.kind, false)
   else if (sample && !sample.lizard) drawStrokes(c, sample, f.kind)
   if (f.inv > 0 && Math.floor(time / 77) % 2) c.globalAlpha = 0.62
   if (f.flash > time) c.filter = 'brightness(3.6)'
   else if (f.warn > 0) c.filter = 'brightness(1.44) saturate(1.7)'
   let sprite = tex
-  if (sample?.sideStep != null && k >= heroArt && !sample.bladePose && !sample.weaponPose && !sample.joints)
+  if (k >= heroArt && idle && !sample)
+    sprite = fighterSprite(k - heroArt, pose, restFrame(k - heroArt, time, f.key))
+  else if (
+    sample?.sideStep != null &&
+    k >= heroArt &&
+    !sample.bladePose &&
+    !sample.weaponPose &&
+    !sample.joints
+  )
     sprite = fighterSprite(k - heroArt, 'side', sample.sideStep)
   else if (sample?.step != null && k >= heroArt)
     sprite = fighterSprite(k - heroArt, pose, sample.step, sample)
@@ -2222,17 +2281,20 @@ function spriteAction(c, f, time, debug, sample = actionFrame(f)) {
     sprite = fighterSprite(k - heroArt, pose, limit(round(age * 40), 0, 6))
   else if (k >= heroArt && pose === 'air' && !climbing)
     sprite = fighterSprite(k - heroArt, pose, limit(round(f.vy / 210), -4, 4))
-  else if (stride && k >= heroArt) sprite = fighterSprite(k - heroArt, 'run', Math.floor(cycle * 1.33) % 8)
+  else if (stride && k >= heroArt)
+    sprite = fighterSprite(k - heroArt, 'run', Math.floor(cycle * (f.kind === 7 ? 1.71 : 1.33)) % 12)
+  else if (k >= heroArt) sprite = fighterSprite(k - heroArt, pose)
   else if (stride && Math.sin(cycle) < -0.28) sprite = frames.step?.[k] || frames.wind?.[k] || tex
   if (!sample?.roll) {
-    if (sprite === tex || k >= heroArt) c.drawImage(sprite, dx, dy, dw, round(h))
+    if (k >= heroArt) drawRig(c, sprite, posed.dx, dy + h, h)
+    else if (sprite === tex) c.drawImage(sprite, dx, dy, dw, round(h))
     else {
       const sw = round((h * sprite.width) / sprite.height)
       c.drawImage(sprite, round(-sw * 0.53), dy, sw, round(h))
     }
   }
   if (parts) strikeArt(c, gear, f.kind, true)
-  if (k === heroArt) drawLizard(c, f, posed, time, dy)
+  if (k === heroArt) drawLizard(c, f, posed, time, dy, sprite)
   else if (k > heroArt && sample) equipment(c, f.kind, posed, f, time)
   c.filter = 'none'
   c.globalAlpha = 1
@@ -2429,6 +2491,7 @@ export function movePreview(canvas, kind, move, settings, sequence, toggleRival)
       spriteAction(ctx, f, time, debug)
       ctx.translate(-f.x, -f.y)
       for (const shot of shots) stage.shot(ctx, shot, time)
+      if (rival && !debug) previewContact(ctx, sequence, i, kind)
       ctx.restore()
       canvas.dataset.frame = i
       last = i
@@ -2551,6 +2614,7 @@ export function comparisonPlayer(ctx, clip, move, kind) {
     }
     stage.options.hitboxes = debug
     for (const shot of shots) stage.shot(ctx, shot, time)
+    if (!debug) previewContact(ctx, clip, i, kind)
     ctx.restore()
     return target[7]
   }

@@ -246,7 +246,11 @@ The [public game](https://2d-platform-fighter-mmo.vercel.app/) is linked to the 
 
 For a local game, saving gameplay modules, dialogue, the AI bridge, browser code, CSS or art triggers a file watcher. Connected clients receive a version over the existing WebSocket. The server retains the world and sessions. The client keeps the camera, open map, keyboard focus and chat drafts. A stale tab from before live updates were installed needs one refresh. Changes to the watcher itself, the browser bootstrap, launch commands or dependencies require restarting their respective processes.
 
-The browser builds and caches the eight playable fighters from the joint poses in public/fighter-art.js. The opening sheet public/art/arrival.webp contains resident and terrain sprites. Resident animation sheets load as their owners approach. The loader retries failed image requests and can read the original sheets if a compact file is unavailable.
+The browser draws all eight fighters from the joint poses in [fighter-art.js](public/fighter-art.js). Each has a 12-frame idle cycle and stride. The feet stay anchored as cloth, wings, tails and armor move. The renderer caches poses in two bounded sets for locomotion and attacks. Extra space around the drawing keeps raised weapons and wings visible without changing reach.
+
+[Combat effects](public/combat-art.js) use the active limb or weapon for melee sparks and the launch direction for streaks. Press V in the world or check Hitboxes in the [move viewer](https://2d-platform-fighter-mmo.vercel.app/compare.html?move=aerial) to see the contact shapes. Step with the arrow keys to check timing. The viewer rebuilds sparks from damage changes as you scrub.
+
+The opening sheet public/art/arrival.webp contains resident and terrain sprites. Resident animation sheets load as their owners approach. The loader retries failed image requests and can read the original sheets if a compact file is unavailable.
 
 Game art is delivered as WebP to supported browsers when a current copy is available in public/delivery. The source PNGs and the 18 WebP animation atlases are in public/art. After changing source images or crop coordinates, run node tools/pack-sprites.mjs with sharp installed to regenerate the opening and per-fighter sheets. The archive includes the generated WebP files, so playing requires no image tools.
 
