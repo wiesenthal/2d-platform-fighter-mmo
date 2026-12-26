@@ -13,7 +13,7 @@ const holds = {
   shell: [
     1.32,
     'Furnace Breath',
-    'Aim up or down. The flame shrinks as you hold B. Let it cool to regain reach.',
+    'Aim ↑ or ↓. Pause between bursts to regain reach.',
   ],
   silk: [0.72, 'Crossfire', 'Hold to alternate wrist shots, then spring back with a volley.'],
   arrow: [
@@ -290,12 +290,12 @@ export const roster = [
       917,
       28,
       'Spouting Reef',
-      'Spin out of shield on the ground. In the air, tap B again to climb or steer for distance.',
+      'Spin out of shield. In air, tap B to climb or steer.',
     ],
     shot('Cinder Spit', 'Tap B for a quick burst of fire.', 'ember', 6, 'tap', 900, 0.422, { coolTime: 3.6 }),
     shot(
       'Reef Toss',
-      'Grab through shields. Both fighters steer the fall. Aim to throw on landing or let go to throw behind.',
+      'Grab through shields. Both steer. Aim to throw or let go to toss behind.',
       'throw',
       21,
       'push',
@@ -309,7 +309,7 @@ export const roster = [
     ),
     shot(
       'Reef Crash',
-      'Scoop from the ground or dive from the air. Break shields and bounce rivals off the floor.',
+      'Scoop or dive to break shields and bounce rivals.',
       'wave',
       10,
       'lift',

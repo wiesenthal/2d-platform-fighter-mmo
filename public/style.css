@@ -1541,7 +1541,7 @@ canvas.portrait {
 }
 .moves {
   display: grid;
-  grid-template-rows: repeat(var(--rows), 1fr);
+  grid-template-rows: repeat(var(--rows), auto);
   margin: 1rem 0 8rem;
 }
 .moves > .moveRow {
@@ -2181,6 +2181,42 @@ canvas.portrait {
   }
 }
 
+/* The move list and the preview need to stay visible together, including
+   when the selected tile is on the bottom row. Let long moves wrap alone. */
+@media (min-aspect-ratio: 1/1) and (min-height: 571px) {
+  #panel:has(#profileForm) {
+    width: min(1190rem, 96vw);
+    padding-block: 6rem 10rem;
+    max-height: 97dvh;
+  }
+  #panel:has(#profileForm) header {
+    padding-block: 3rem 5rem;
+    margin-bottom: 6rem;
+  }
+  .roster {
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+    gap: 16rem;
+  }
+  .moves > .moveRow {
+    padding-block: 3rem;
+    gap: 8rem;
+  }
+  .moves small {
+    font-size: 17rem;
+    margin-top: 1rem;
+  }
+  .rosterFoot {
+    padding-top: 8rem;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 570px) {
+  .roster {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+  .moves small {
+    line-height: 1.02;
+  }
+}
 .showcase.demo {
   grid-template-columns: 100%;
 }

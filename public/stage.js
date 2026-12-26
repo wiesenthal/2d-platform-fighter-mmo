@@ -2356,8 +2356,10 @@ function previewCamera(stage, sequence) {
     top = min('top'),
     bottom = max('bottom')
   const span = Math.max(...views.map((v) => v.bottom - v.top))
-  const scale = Math.min(1.44, 760 / (r - l), Math.max(0.72, 214 / (bottom - top)), 216 / span)
-  const half = 110 / scale
+  // Reserve the top and bottom strips for the state and playback controls.
+  // Follow airborne movement instead of fitting the whole jump in one shot.
+  const scale = Math.min(1.44, 760 / (r - l), Math.max(1.05, 184 / (bottom - top)), 184 / span)
+  const half = 94 / scale
   return views.map((v) => ({
     scale,
     centerX: (l + r) * 0.5,
@@ -2388,6 +2390,7 @@ export function movePreview(canvas, kind, move, settings, sequence, toggleRival)
   canvas.dataset.preview = move
   canvas.art = fighterSprite(kind, 'idle')
   box.classList.add('demo')
+  box.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   const strip = document.createElement('div')
   strip.className = 'demoControls'
   strip.innerHTML =
